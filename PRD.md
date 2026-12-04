@@ -370,7 +370,7 @@ hevycli workout events [flags]
 ```bash
 # List routines
 hevycli routine list [flags]
-  --folder string    Filter by folder ID
+  --folder int       Filter by folder ID
 
 # Get single routine
 hevycli routine get <routine-id>
@@ -380,7 +380,7 @@ hevycli routine create [flags]
   --file string      JSON file with routine data
   --interactive      Use interactive TUI mode
   --title string     Routine title
-  --folder string    Folder ID to place routine in
+  --folder int       Folder ID to place routine in
 
 # Update routine
 hevycli routine update <routine-id> [flags]

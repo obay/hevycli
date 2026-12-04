@@ -1,6 +1,7 @@
 package api
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -9,8 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// newJSONServer serves raw JSON bodies keyed by "METHOD path" and records the
-// requests it receives. Fixtures are raw strings so that wrong Go types cannot
+// newJSONServer serves raw JSON bodies keyed by "METHOD path". Fixtures are raw strings so that wrong Go types cannot
 // round-trip unnoticed.
 func newJSONServer(t *testing.T, routes map[string]string) *httptest.Server {
 	t.Helper()
@@ -89,35 +89,97 @@ func TestRoutineFolderDecode(t *testing.T) {
 }
 
 func TestRoutineFolderRequests(t *testing.T) {
-	srv := newJSONServer(t, map[string]string{
-		"GET /routine_folders/42":    `{"routine_folder":` + folderJSON + `}`,
-		"PUT /routine_folders/42":    `{"routine_folder":` + folderJSON + `}`,
-		"DELETE /routine_folders/42": `{}`,
-	})
+	type seen struct{ method, path, body string }
+	var got []seen
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		got = append(got, seen{r.Method, r.URL.Path, string(b)})
+		if r.URL.Path == "/routine_folders/404" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"routine_folder":` + folderJSON + `}`))
+	}))
+	t.Cleanup(srv.Close)
 	c := NewClient("k", WithBaseURL(srv.URL))
-
-	_, err := c.GetRoutineFolder(42)
-	require.NoError(t, err)
 
 	updated, err := c.UpdateRoutineFolder(42, &UpdateRoutineFolderRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, 42, updated.ID)
-
 	require.NoError(t, c.DeleteRoutineFolder(42))
+
+	require.Len(t, got, 2)
+	assert.Equal(t, "PUT", got[0].method)
+	assert.Equal(t, "/routine_folders/42", got[0].path)
+	assert.NotEmpty(t, got[0].body)
+	assert.Equal(t, seen{"DELETE", "/routine_folders/42", ""}, got[1])
+
+	_, err = c.GetRoutineFolder(404)
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, "NOT_FOUND", apiErr.Code())
 }
 
 func TestRequestError_Decode(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+	}{
+		{"wrong type object", `{"routine_folders":[{"id":{}}]}`},
+		{"string id into int", `{"routine_folders":[{"id":"abc"}]}`},
+		{"truncated json", `{"routine_folders":[`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newJSONServer(t, map[string]string{"GET /routine_folders": tt.body})
+			c := NewClient("k", WithBaseURL(srv.URL))
+
+			_, err := c.GetRoutineFolders(1, 10)
+			var apiErr *APIError
+			require.ErrorAs(t, err, &apiErr)
+			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+			assert.Contains(t, apiErr.Error(), "decoding response")
+		})
+	}
+}
+
+func TestRequestError_DecodeAcrossMethods(t *testing.T) {
+	const bad = `{"routine":{"id":{}}}`
 	srv := newJSONServer(t, map[string]string{
-		"GET /routine_folders": `{"routine_folders":[{"id":{}}]}`,
+		"GET /routines/r1": bad,
+		"POST /routines":   bad,
+		"PUT /routines/r1": bad,
 	})
 	c := NewClient("k", WithBaseURL(srv.URL))
 
+	calls := map[string]func() error{
+		"get":  func() error { _, err := c.GetRoutine("r1"); return err },
+		"post": func() error { _, err := c.CreateRoutine(&CreateRoutineRequest{}); return err },
+		"put":  func() error { _, err := c.UpdateRoutine("r1", &UpdateRoutineRequest{}); return err },
+	}
+	for name, call := range calls {
+		t.Run(name, func(t *testing.T) {
+			var apiErr *APIError
+			require.ErrorAs(t, call(), &apiErr)
+			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+		})
+	}
+}
+
+func TestRequestError_BodyReadStaysNetwork(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		w.Header().Set("Content-Length", "100")
+		_, _ = w.Write([]byte(`{"routine_folders":`))
+	}))
+	t.Cleanup(srv.Close)
+	c := NewClient("k", WithBaseURL(srv.URL))
+
 	_, err := c.GetRoutineFolders(1, 10)
-	require.Error(t, err)
 	var apiErr *APIError
 	require.ErrorAs(t, err, &apiErr)
-	assert.Equal(t, "DECODE_ERROR", apiErr.Code())
-	assert.Contains(t, apiErr.Error(), "decoding response")
+	assert.Equal(t, "NETWORK_ERROR", apiErr.Code())
 }
 
 func TestRequestError_Network(t *testing.T) {
