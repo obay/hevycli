@@ -105,3 +105,30 @@ func TestRoutineFolderRequests(t *testing.T) {
 
 	require.NoError(t, c.DeleteRoutineFolder(42))
 }
+
+func TestRequestError_Decode(t *testing.T) {
+	srv := newJSONServer(t, map[string]string{
+		"GET /routine_folders": `{"routine_folders":[{"id":{}}]}`,
+	})
+	c := NewClient("k", WithBaseURL(srv.URL))
+
+	_, err := c.GetRoutineFolders(1, 10)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+	assert.Contains(t, apiErr.Error(), "decoding response")
+}
+
+func TestRequestError_Network(t *testing.T) {
+	srv := newJSONServer(t, nil)
+	url := srv.URL
+	srv.Close()
+	c := NewClient("k", WithBaseURL(url))
+
+	_, err := c.GetRoutineFolders(1, 10)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, "NETWORK_ERROR", apiErr.Code())
+}
