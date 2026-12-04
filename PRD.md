@@ -276,7 +276,7 @@ Based on research from the official Swagger docs and community implementations:
 {
   "id": "uuid",
   "title": "string",
-  "folder_id": "uuid|null",
+  "folder_id": "int|null",
   "created_at": "ISO8601",
   "updated_at": "ISO8601",
   "exercises": [Exercise]
