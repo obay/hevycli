@@ -1,8 +1,11 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/go-resty/resty/v2"
@@ -46,7 +49,8 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 		SetHeader("User-Agent", UserAgent).
 		SetHeader("Content-Type", "application/json").
 		SetHeader("Accept", "application/json").
-		SetTimeout(DefaultTimeout)
+		SetTimeout(DefaultTimeout).
+		SetJSONUnmarshaler(unmarshalJSON)
 
 	return c
 }
@@ -79,10 +83,7 @@ func (c *Client) ValidateAuth() error {
 		Get("/workouts")
 
 	if err != nil {
-		return &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to connect to API: %v", err),
-		}
+		return requestError("connect to API", err)
 	}
 
 	return c.handleResponse(resp)
@@ -100,10 +101,7 @@ func (c *Client) GetWorkouts(page, pageSize int) (*WorkoutsResponse, error) {
 		Get("/workouts")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch workouts: %v", err),
-		}
+		return nil, requestError("fetch workouts", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -121,10 +119,7 @@ func (c *Client) GetWorkout(id string) (*Workout, error) {
 		Get("/workouts/" + id)
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch workout: %v", err),
-		}
+		return nil, requestError("fetch workout", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -142,10 +137,7 @@ func (c *Client) GetWorkoutCount() (int, error) {
 		Get("/workouts/count")
 
 	if err != nil {
-		return 0, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch workout count: %v", err),
-		}
+		return 0, requestError("fetch workout count", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -167,10 +159,7 @@ func (c *Client) GetRoutines(page, pageSize int) (*RoutinesResponse, error) {
 		Get("/routines")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch routines: %v", err),
-		}
+		return nil, requestError("fetch routines", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -190,10 +179,7 @@ func (c *Client) GetRoutine(id string) (*Routine, error) {
 		Get("/routines/" + id)
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch routine: %v", err),
-		}
+		return nil, requestError("fetch routine", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -215,10 +201,7 @@ func (c *Client) GetExerciseTemplates(page, pageSize int) (*ExerciseTemplatesRes
 		Get("/exercise_templates")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch exercise templates: %v", err),
-		}
+		return nil, requestError("fetch exercise templates", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -240,10 +223,7 @@ func (c *Client) GetRoutineFolders(page, pageSize int) (*RoutineFoldersResponse,
 		Get("/routine_folders")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch routine folders: %v", err),
-		}
+		return nil, requestError("fetch routine folders", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -286,10 +266,7 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 		Post("/workouts")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to create workout: %v", err),
-		}
+		return nil, requestError("create workout", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -308,10 +285,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 		Put("/workouts/" + id)
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to update workout: %v", err),
-		}
+		return nil, requestError("update workout", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -327,10 +301,7 @@ func (c *Client) DeleteWorkout(id string) error {
 		Delete("/workouts/" + id)
 
 	if err != nil {
-		return &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to delete workout: %v", err),
-		}
+		return requestError("delete workout", err)
 	}
 
 	return c.handleResponse(resp)
@@ -345,10 +316,7 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 		Post("/routines")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to create routine: %v", err),
-		}
+		return nil, requestError("create routine", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -367,10 +335,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 		Put("/routines/" + id)
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to update routine: %v", err),
-		}
+		return nil, requestError("update routine", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -389,10 +354,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 		Post("/routine_folders")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to create routine folder: %v", err),
-		}
+		return nil, requestError("create routine folder", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -403,17 +365,14 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 }
 
 // GetRoutineFolder fetches a single routine folder by ID
-func (c *Client) GetRoutineFolder(id string) (*RoutineFolder, error) {
+func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
 	var result RoutineFolderResponse
 	resp, err := c.httpClient.R().
 		SetResult(&result).
-		Get("/routine_folders/" + id)
+		Get("/routine_folders/" + strconv.Itoa(id))
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch routine folder: %v", err),
-		}
+		return nil, requestError("fetch routine folder", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -432,10 +391,7 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 		Post("/exercise_templates")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to create custom exercise: %v", err),
-		}
+		return nil, requestError("create custom exercise", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -453,10 +409,7 @@ func (c *Client) GetExerciseTemplate(id string) (*ExerciseTemplate, error) {
 		Get("/exercise_templates/" + id)
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch exercise template: %v", err),
-		}
+		return nil, requestError("fetch exercise template", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -503,10 +456,7 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 		Get("/workouts/events")
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to fetch workout events: %v", err),
-		}
+		return nil, requestError("fetch workout events", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -522,28 +472,22 @@ func (c *Client) DeleteRoutine(id string) error {
 		Delete("/routines/" + id)
 
 	if err != nil {
-		return &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to delete routine: %v", err),
-		}
+		return requestError("delete routine", err)
 	}
 
 	return c.handleResponse(resp)
 }
 
 // UpdateRoutineFolder updates an existing routine folder
-func (c *Client) UpdateRoutineFolder(id string, req *UpdateRoutineFolderRequest) (*RoutineFolder, error) {
+func (c *Client) UpdateRoutineFolder(id int, req *UpdateRoutineFolderRequest) (*RoutineFolder, error) {
 	var result RoutineFolderResponse
 	resp, err := c.httpClient.R().
 		SetBody(req).
 		SetResult(&result).
-		Put("/routine_folders/" + id)
+		Put("/routine_folders/" + strconv.Itoa(id))
 
 	if err != nil {
-		return nil, &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to update routine folder: %v", err),
-		}
+		return nil, requestError("update routine folder", err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -554,16 +498,49 @@ func (c *Client) UpdateRoutineFolder(id string, req *UpdateRoutineFolderRequest)
 }
 
 // DeleteRoutineFolder deletes a routine folder by ID
-func (c *Client) DeleteRoutineFolder(id string) error {
+func (c *Client) DeleteRoutineFolder(id int) error {
 	resp, err := c.httpClient.R().
-		Delete("/routine_folders/" + id)
+		Delete("/routine_folders/" + strconv.Itoa(id))
 
 	if err != nil {
-		return &APIError{
-			ErrorCode:    "NETWORK_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to delete routine folder: %v", err),
-		}
+		return requestError("delete routine folder", err)
 	}
 
 	return c.handleResponse(resp)
+}
+
+// decodeError marks an error returned while unmarshaling a response body.
+type decodeError struct{ err error }
+
+func (e *decodeError) Error() string { return e.err.Error() }
+func (e *decodeError) Unwrap() error { return e.err }
+
+// unmarshalJSON is the client's JSON unmarshaler. It wraps every failure in a
+// decodeError so that requestError can tell decode failures, including those
+// from custom UnmarshalJSON methods such as time.Time, apart from other errors.
+func unmarshalJSON(data []byte, v any) error {
+	if err := json.Unmarshal(data, v); err != nil {
+		return &decodeError{err: err}
+	}
+	return nil
+}
+
+// requestError converts a failed request into an APIError. A response body
+// that fails to unmarshal is reported as DECODE_ERROR; everything else is
+// NETWORK_ERROR. It relies on the decodeError marker from unmarshalJSON rather
+// than resty's RawResponse, because RawResponse is set before the body is read
+// or un-gzipped and so cannot distinguish a decode failure from a body-read or
+// gzip failure.
+func requestError(action string, err error) *APIError {
+	var decErr *decodeError
+	if errors.As(err, &decErr) {
+		return &APIError{
+			ErrorCode:    "DECODE_ERROR",
+			ErrorMessage: fmt.Sprintf("failed to %s: decoding response: %v", action, err),
+		}
+	}
+	return &APIError{
+		ErrorCode:    "NETWORK_ERROR",
+		ErrorMessage: fmt.Sprintf("failed to %s: %v", action, err),
+	}
 }

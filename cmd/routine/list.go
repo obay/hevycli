@@ -3,6 +3,7 @@ package routine
 import (
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -15,7 +16,7 @@ var (
 	listPage   int
 	listLimit  int
 	listAll    bool
-	listFolder string
+	listFolder int
 )
 
 var listCmd = &cobra.Command{
@@ -34,10 +35,14 @@ func init() {
 	listCmd.Flags().IntVar(&listPage, "page", 1, "Page number for pagination")
 	listCmd.Flags().IntVar(&listLimit, "limit", 10, "Number of routines to fetch")
 	listCmd.Flags().BoolVar(&listAll, "all", false, "Fetch all routines")
-	listCmd.Flags().StringVar(&listFolder, "folder", "", "Filter by folder ID")
+	listCmd.Flags().IntVar(&listFolder, "folder", 0, "Filter by folder ID")
 }
 
 func runList(cmd *cobra.Command, args []string) error {
+	if cmd.Flags().Changed("folder") && listFolder <= 0 {
+		return fmt.Errorf("invalid folder ID %d: must be a positive integer", listFolder)
+	}
+
 	cfg, err := config.Load("")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
@@ -93,14 +98,8 @@ func runList(cmd *cobra.Command, args []string) error {
 	}
 
 	// Filter by folder if specified
-	if listFolder != "" {
-		var filtered []api.Routine
-		for _, r := range allRoutines {
-			if r.FolderID != nil && *r.FolderID == listFolder {
-				filtered = append(filtered, r)
-			}
-		}
-		allRoutines = filtered
+	if cmd.Flags().Changed("folder") {
+		allRoutines = filterByFolder(allRoutines, listFolder)
 	}
 
 	// Format output
@@ -120,7 +119,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		for _, r := range allRoutines {
 			folder := "-"
 			if r.FolderID != nil {
-				folder = *r.FolderID
+				folder = strconv.Itoa(*r.FolderID)
 			}
 
 			updated := r.UpdatedAt.Format(cfg.Display.DateFormat)
@@ -153,4 +152,16 @@ func truncateString(s string, maxLen int) string {
 		return s
 	}
 	return s[:maxLen-3] + "..."
+}
+
+// filterByFolder returns the routines that belong to the folder with the
+// given ID. Routines without a folder never match.
+func filterByFolder(routines []api.Routine, id int) []api.Routine {
+	var filtered []api.Routine
+	for _, r := range routines {
+		if r.FolderID != nil && *r.FolderID == id {
+			filtered = append(filtered, r)
+		}
+	}
+	return filtered
 }
