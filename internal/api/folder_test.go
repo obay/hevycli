@@ -167,6 +167,18 @@ func TestRequestError_DecodeAcrossMethods(t *testing.T) {
 	}
 }
 
+func TestRequestError_CustomUnmarshalerIsDecode(t *testing.T) {
+	srv := newJSONServer(t, map[string]string{
+		"GET /routines/r1": `{"routine":{"id":"r1","created_at":"not-a-time"}}`,
+	})
+	c := NewClient("k", WithBaseURL(srv.URL))
+
+	_, err := c.GetRoutine("r1")
+	var apiErr *APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+}
+
 func TestRequestError_BodyReadStaysNetwork(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
