@@ -3,6 +3,7 @@ package folder
 import (
 	"fmt"
 	"os"
+	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -110,7 +111,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		for _, f := range allFolders {
 			updated := f.UpdatedAt.Format(cfg.Display.DateFormat)
 			table.AddRow(
-				f.ID,
+				strconv.Itoa(f.ID),
 				f.Title,
 				fmt.Sprintf("%d", f.Index),
 				updated,
