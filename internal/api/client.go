@@ -49,7 +49,8 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 		SetHeader("User-Agent", UserAgent).
 		SetHeader("Content-Type", "application/json").
 		SetHeader("Accept", "application/json").
-		SetTimeout(DefaultTimeout)
+		SetTimeout(DefaultTimeout).
+		SetJSONUnmarshaler(unmarshalJSON)
 
 	return c
 }
@@ -508,15 +509,31 @@ func (c *Client) DeleteRoutineFolder(id int) error {
 	return c.handleResponse(resp)
 }
 
-// requestError converts a failed request into an APIError. A JSON decode
-// failure is reported as DECODE_ERROR; everything else is NETWORK_ERROR. It
-// checks the error type rather than resty's RawResponse, because RawResponse
-// is set before the body is read or un-gzipped and so cannot distinguish a
-// decode failure from a body-read or gzip failure.
+// decodeError marks an error returned while unmarshaling a response body.
+type decodeError struct{ err error }
+
+func (e *decodeError) Error() string { return e.err.Error() }
+func (e *decodeError) Unwrap() error { return e.err }
+
+// unmarshalJSON is the client's JSON unmarshaler. It wraps every failure in a
+// decodeError so that requestError can tell decode failures, including those
+// from custom UnmarshalJSON methods such as time.Time, apart from other errors.
+func unmarshalJSON(data []byte, v any) error {
+	if err := json.Unmarshal(data, v); err != nil {
+		return &decodeError{err: err}
+	}
+	return nil
+}
+
+// requestError converts a failed request into an APIError. A response body
+// that fails to unmarshal is reported as DECODE_ERROR; everything else is
+// NETWORK_ERROR. It relies on the decodeError marker from unmarshalJSON rather
+// than resty's RawResponse, because RawResponse is set before the body is read
+// or un-gzipped and so cannot distinguish a decode failure from a body-read or
+// gzip failure.
 func requestError(action string, err error) *APIError {
-	var typeErr *json.UnmarshalTypeError
-	var syntaxErr *json.SyntaxError
-	if errors.As(err, &typeErr) || errors.As(err, &syntaxErr) {
+	var decErr *decodeError
+	if errors.As(err, &decErr) {
 		return &APIError{
 			ErrorCode:    "DECODE_ERROR",
 			ErrorMessage: fmt.Sprintf("failed to %s: decoding response: %v", action, err),
