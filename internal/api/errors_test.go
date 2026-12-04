@@ -57,6 +57,7 @@ func TestAPIError_ExitCode(t *testing.T) {
 		{"NETWORK_ERROR", ExitNetworkError},
 		{"NOT_FOUND", ExitNotFound},
 		{"VALIDATION_ERROR", ExitValidationError},
+		{"DECODE_ERROR", ExitGeneralError},
 		{"UNKNOWN_ERROR", ExitGeneralError},
 	}
 
