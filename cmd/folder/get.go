@@ -20,8 +20,8 @@ var getCmd = &cobra.Command{
 	Long: `Get detailed information about a specific routine folder.
 
 Examples:
-  hevycli folder get 12345    # Get folder by ID
-  hevycli folder get 12345 -o json   # Output as JSON`,
+  hevycli folder get 12345             # Get folder by ID
+  hevycli folder get 12345 -o json     # Output as JSON`,
 	Args: cmdutil.RequireArgs(1, "<folder-id>"),
 	RunE: runGet,
 }

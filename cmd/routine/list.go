@@ -39,6 +39,10 @@ func init() {
 }
 
 func runList(cmd *cobra.Command, args []string) error {
+	if cmd.Flags().Changed("folder") && listFolder <= 0 {
+		return fmt.Errorf("invalid folder ID %d: must be a positive integer", listFolder)
+	}
+
 	cfg, err := config.Load("")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
