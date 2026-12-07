@@ -38,14 +38,18 @@ func (w *Workout) TotalSets() int {
 	return total
 }
 
-// Exercise represents an exercise within a workout
+// Exercise represents an exercise within a workout or routine.
 type Exercise struct {
 	Index              int    `json:"index"`
 	Title              string `json:"title"`
 	Notes              string `json:"notes,omitempty"`
 	ExerciseTemplateID string `json:"exercise_template_id"`
 	SupersetID         *int   `json:"superset_id,omitempty"`
-	Sets               []Set  `json:"sets"`
+	// RestSeconds is only returned for routine exercises. It must survive a
+	// get-edit-update round trip, because routine updates replace the whole
+	// routine.
+	RestSeconds *int  `json:"rest_seconds,omitempty"`
+	Sets        []Set `json:"sets"`
 }
 
 // Set represents a single set of an exercise
@@ -56,7 +60,10 @@ type Set struct {
 	Reps            *int     `json:"reps,omitempty"`
 	DistanceMeters  *float64 `json:"distance_meters,omitempty"`
 	DurationSeconds *int     `json:"duration_seconds,omitempty"`
-	RPE             *float64 `json:"rpe,omitempty"`
+	CustomMetric    *float64 `json:"custom_metric,omitempty"`
+	// RepRange is only returned for routine sets.
+	RepRange *RepRange `json:"rep_range,omitempty"`
+	RPE      *float64  `json:"rpe,omitempty"`
 }
 
 // SetType represents the type of set
@@ -200,11 +207,14 @@ type UpdateWorkoutRequest struct {
 
 // UpdateWorkoutData represents the workout data for update
 type UpdateWorkoutData struct {
-	Title       string                  `json:"title"`
-	Description *string                 `json:"description,omitempty"`
-	StartTime   string                  `json:"start_time"`
-	EndTime     string                  `json:"end_time"`
-	Exercises   []CreateWorkoutExercise `json:"exercises"`
+	Title       string  `json:"title"`
+	Description *string `json:"description,omitempty"`
+	StartTime   string  `json:"start_time"`
+	EndTime     string  `json:"end_time"`
+	// IsPrivate must be set on every update: the API treats an omitted
+	// value as false and makes the workout public. GET does not return it.
+	IsPrivate *bool                   `json:"is_private,omitempty"`
+	Exercises []CreateWorkoutExercise `json:"exercises"`
 }
 
 // CreateRoutineRequest represents the request body for POST /routines
@@ -245,8 +255,8 @@ type CreateRoutineSet struct {
 
 // RepRange represents a range of reps for a set
 type RepRange struct {
-	Start *int `json:"start,omitempty"`
-	End   *int `json:"end,omitempty"`
+	Start *float64 `json:"start,omitempty"`
+	End   *float64 `json:"end,omitempty"`
 }
 
 // UpdateRoutineRequest represents the request body for PUT /routines/{id}
@@ -257,6 +267,7 @@ type UpdateRoutineRequest struct {
 // UpdateRoutineData represents the routine data for update
 type UpdateRoutineData struct {
 	Title     string                  `json:"title"`
+	FolderID  *int                    `json:"folder_id,omitempty"`
 	Notes     *string                 `json:"notes,omitempty"`
 	Exercises []CreateRoutineExercise `json:"exercises"`
 }
