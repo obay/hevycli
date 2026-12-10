@@ -13,6 +13,13 @@ import (
 	tuiExercise "github.com/obay/hevycli/internal/tui/exercise"
 )
 
+const (
+	// maxListPageSize is the largest pageSize GET /exercise_templates accepts.
+	maxListPageSize = 100
+	// defaultListLimit is the page size of a bare page-mode request.
+	defaultListLimit = 10
+)
+
 var (
 	listPage  int
 	listLimit int
@@ -24,20 +31,95 @@ var listCmd = &cobra.Command{
 	Short: "List exercise templates",
 	Long: `List exercise templates from the Hevy database.
 
+In a terminal, without a mode flag and without JSON output, an interactive
+table opens. Otherwise the first page (10 templates) is shown. To fetch more,
+choose one of:
+
+  --all             every template, all pages
+  --page, --limit   one page (up to 100 templates per page)
+
+--all cannot be combined with --page or --limit.
+
 Examples:
-  hevycli exercise list              # List exercises
-  hevycli exercise list --all        # List all exercises (may be slow)
+  hevycli exercise list              # Interactive table (terminal) or first page
+  hevycli exercise list --all        # Every template
+  hevycli exercise list --page 2 --limit 50
   hevycli exercise list -o json      # Output as JSON`,
 	RunE: runList,
 }
 
 func init() {
-	listCmd.Flags().IntVar(&listPage, "page", 1, "Page number for pagination")
-	listCmd.Flags().IntVar(&listLimit, "limit", 10, "Number of exercises to fetch")
-	listCmd.Flags().BoolVar(&listAll, "all", false, "Fetch all exercises (warning: may be slow)")
+	registerListFlags(listCmd)
+}
+
+// registerListFlags adds the list flags to cmd. --all cannot be combined
+// with --page or --limit.
+func registerListFlags(cmd *cobra.Command) {
+	flags := cmd.Flags()
+	flags.IntVar(&listPage, "page", 1, "Fetch one page: page number")
+	flags.IntVar(&listLimit, "limit", defaultListLimit, "Fetch one page: templates per page (1-100)")
+	flags.BoolVar(&listAll, "all", false, "Fetch every exercise template")
+
+	cmd.MarkFlagsMutuallyExclusive("all", "page")
+	cmd.MarkFlagsMutuallyExclusive("all", "limit")
+}
+
+// listOptions are the parsed fetch options of exercise list.
+type listOptions struct {
+	all   bool
+	page  int
+	limit int
+}
+
+// validate checks the page flags. They only matter in page mode.
+func (o listOptions) validate() error {
+	if o.all {
+		return nil
+	}
+	return cmdutil.ValidatePageFlags(o.page, o.limit, maxListPageSize)
+}
+
+// useInteractiveTable reports whether the interactive TUI should open: in a
+// terminal, with JSON output not requested and no mode flag given.
+func useInteractiveTable(interactive bool, outputFmt string, modeFlagSet bool) bool {
+	return interactive && outputFmt != "json" && !modeFlagSet
+}
+
+// fetchExercises fetches every template with all, otherwise one page. The
+// result is never nil, so it encodes as [] in JSON.
+func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplate, error) {
+	var exercises []api.ExerciseTemplate
+	if opts.all {
+		var err error
+		exercises, err = cmdutil.FetchAllPages(func(page int) ([]api.ExerciseTemplate, int, int, error) {
+			resp, err := client.GetExerciseTemplates(page, maxListPageSize)
+			if err != nil {
+				return nil, 0, 0, err
+			}
+			return resp.ExerciseTemplates, resp.Page, resp.PageCount, nil
+		}, nil)
+		if err != nil {
+			return nil, err
+		}
+	} else {
+		resp, err := client.GetExerciseTemplates(opts.page, opts.limit)
+		if err != nil {
+			return nil, err
+		}
+		exercises = resp.ExerciseTemplates
+	}
+	if exercises == nil {
+		exercises = []api.ExerciseTemplate{}
+	}
+	return exercises, nil
 }
 
 func runList(cmd *cobra.Command, args []string) error {
+	opts := listOptions{all: listAll, page: listPage, limit: listLimit}
+	if err := opts.validate(); err != nil {
+		return err
+	}
+
 	cfg, err := config.Load("")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
@@ -56,17 +138,10 @@ func runList(cmd *cobra.Command, args []string) error {
 		outputFmt, _ = cmd.Flags().GetString("output")
 	}
 
-	// Use interactive TUI if:
-	// - Running in interactive terminal
-	// - Not explicitly requesting JSON output
-	// - Not using pagination flags (--page, --limit, --all)
-	useInteractive := cmdutil.IsInteractive() &&
-		outputFmt != "json" &&
-		!cmd.Flags().Changed("page") &&
-		!cmd.Flags().Changed("limit") &&
-		!cmd.Flags().Changed("all")
-
-	if useInteractive {
+	modeFlagSet := cmd.Flags().Changed("page") ||
+		cmd.Flags().Changed("limit") ||
+		cmd.Flags().Changed("all")
+	if useInteractiveTable(cmdutil.IsInteractive(), outputFmt, modeFlagSet) {
 		result, err := tuiExercise.RunTable(client)
 		if err != nil {
 			return fmt.Errorf("failed to run interactive table: %w", err)
@@ -86,42 +161,9 @@ func runList(cmd *cobra.Command, args []string) error {
 		Writer:  os.Stdout,
 	})
 
-	var allExercises []api.ExerciseTemplate
-
-	if listAll {
-		// Fetch all exercises with pagination
-		page := 1
-		for {
-			resp, err := client.GetExerciseTemplates(page, 10)
-			if err != nil {
-				return fmt.Errorf("failed to fetch exercises: %w", err)
-			}
-			allExercises = append(allExercises, resp.ExerciseTemplates...)
-
-			if page >= resp.PageCount || resp.PageCount == 0 {
-				break
-			}
-			page++
-
-			// Progress indicator
-			if !cmd.Flags().Changed("output") || outputFmt == "table" {
-				fmt.Printf("\rFetching exercises... page %d/%d", page, resp.PageCount)
-			}
-		}
-		if !cmd.Flags().Changed("output") || outputFmt == "table" {
-			fmt.Print("\r                                    \r")
-		}
-	} else {
-		pageSize := listLimit
-		if pageSize > 10 {
-			pageSize = 10
-		}
-
-		resp, err := client.GetExerciseTemplates(listPage, pageSize)
-		if err != nil {
-			return fmt.Errorf("failed to fetch exercises: %w", err)
-		}
-		allExercises = resp.ExerciseTemplates
+	allExercises, err := fetchExercises(client, opts)
+	if err != nil {
+		return fmt.Errorf("failed to fetch exercises: %w", err)
 	}
 
 	// Format output
