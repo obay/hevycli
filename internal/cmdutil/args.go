@@ -42,3 +42,10 @@ func IsInteractive() bool {
 func NeedsMissingArg(args []string, required int) bool {
 	return len(args) < required && IsInteractive()
 }
+
+// ConfigPath returns the value of the global --config flag, or "" when it is
+// unset, so every command loads the same account's config file.
+func ConfigPath(cmd *cobra.Command) string {
+	path, _ := cmd.Flags().GetString("config")
+	return path
+}

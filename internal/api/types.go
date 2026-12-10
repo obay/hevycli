@@ -184,6 +184,25 @@ type WorkoutsResponse struct {
 	Workouts  []Workout `json:"workouts"`
 }
 
+// UnmarshalJSON requires the "workouts" array and the paging fields, so a response
+// that dropped or renamed one cannot pass for an empty or one-page feed.
+// (Explicit "page_count": 0 is valid: the API reports it for an empty feed.)
+func (r *WorkoutsResponse) UnmarshalJSON(data []byte) error {
+	type plain WorkoutsResponse
+	var check struct {
+		List      json.RawMessage `json:"workouts"`
+		Page      json.RawMessage `json:"page"`
+		PageCount json.RawMessage `json:"page_count"`
+	}
+	if err := json.Unmarshal(data, &check); err != nil {
+		return err
+	}
+	if missing(check.List) || missing(check.Page) || missing(check.PageCount) {
+		return errors.New(`workouts response has no "workouts", "page" or "page_count"`)
+	}
+	return json.Unmarshal(data, (*plain)(r))
+}
+
 // WorkoutCountResponse represents the /workouts/count endpoint response
 type WorkoutCountResponse struct {
 	WorkoutCount int `json:"workout_count"`
@@ -196,6 +215,25 @@ type RoutinesResponse struct {
 	Routines  []Routine `json:"routines"`
 }
 
+// UnmarshalJSON requires the "routines" array and the paging fields, so a response
+// that dropped or renamed one cannot pass for an empty or one-page feed.
+// (Explicit "page_count": 0 is valid: the API reports it for an empty feed.)
+func (r *RoutinesResponse) UnmarshalJSON(data []byte) error {
+	type plain RoutinesResponse
+	var check struct {
+		List      json.RawMessage `json:"routines"`
+		Page      json.RawMessage `json:"page"`
+		PageCount json.RawMessage `json:"page_count"`
+	}
+	if err := json.Unmarshal(data, &check); err != nil {
+		return err
+	}
+	if missing(check.List) || missing(check.Page) || missing(check.PageCount) {
+		return errors.New(`routines response has no "routines", "page" or "page_count"`)
+	}
+	return json.Unmarshal(data, (*plain)(r))
+}
+
 // RoutineFoldersResponse represents the /routine_folders endpoint response
 type RoutineFoldersResponse struct {
 	Page           int             `json:"page"`
@@ -203,11 +241,49 @@ type RoutineFoldersResponse struct {
 	RoutineFolders []RoutineFolder `json:"routine_folders"`
 }
 
+// UnmarshalJSON requires the "routine_folders" array and the paging fields, so a response
+// that dropped or renamed one cannot pass for an empty or one-page feed.
+// (Explicit "page_count": 0 is valid: the API reports it for an empty feed.)
+func (r *RoutineFoldersResponse) UnmarshalJSON(data []byte) error {
+	type plain RoutineFoldersResponse
+	var check struct {
+		List      json.RawMessage `json:"routine_folders"`
+		Page      json.RawMessage `json:"page"`
+		PageCount json.RawMessage `json:"page_count"`
+	}
+	if err := json.Unmarshal(data, &check); err != nil {
+		return err
+	}
+	if missing(check.List) || missing(check.Page) || missing(check.PageCount) {
+		return errors.New(`routine folders response has no "routine_folders", "page" or "page_count"`)
+	}
+	return json.Unmarshal(data, (*plain)(r))
+}
+
 // ExerciseTemplatesResponse represents the /exercise_templates endpoint response
 type ExerciseTemplatesResponse struct {
 	Page              int                `json:"page"`
 	PageCount         int                `json:"page_count"`
 	ExerciseTemplates []ExerciseTemplate `json:"exercise_templates"`
+}
+
+// UnmarshalJSON requires the "exercise_templates" array and the paging fields, so a response
+// that dropped or renamed one cannot pass for an empty or one-page feed.
+// (Explicit "page_count": 0 is valid: the API reports it for an empty feed.)
+func (r *ExerciseTemplatesResponse) UnmarshalJSON(data []byte) error {
+	type plain ExerciseTemplatesResponse
+	var check struct {
+		List      json.RawMessage `json:"exercise_templates"`
+		Page      json.RawMessage `json:"page"`
+		PageCount json.RawMessage `json:"page_count"`
+	}
+	if err := json.Unmarshal(data, &check); err != nil {
+		return err
+	}
+	if missing(check.List) || missing(check.Page) || missing(check.PageCount) {
+		return errors.New(`exercise templates response has no "exercise_templates", "page" or "page_count"`)
+	}
+	return json.Unmarshal(data, (*plain)(r))
 }
 
 // WorkoutEventsResponse represents the /workouts/events endpoint response

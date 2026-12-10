@@ -4,23 +4,16 @@ import (
 	"fmt"
 
 	"github.com/obay/hevycli/internal/api"
-	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
-// pickerPageSize is the largest pageSize GET /workouts accepts.
-const pickerPageSize = 10
+// shortIDLen is how many leading characters of a workout ID the picker shows.
+const shortIDLen = 8
 
 // loadWorkoutOptions returns every workout as a picker option, fetching all
 // pages at the API's maximum page size.
 func loadWorkoutOptions(client *api.Client) ([]prompt.SelectOption, error) {
-	workouts, err := cmdutil.FetchAllPages(func(page int) ([]api.Workout, int, int, error) {
-		resp, err := client.GetWorkouts(page, pickerPageSize)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		return resp.Workouts, resp.Page, resp.PageCount, nil
-	}, nil)
+	workouts, err := fetchAllWorkouts(client, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -29,8 +22,18 @@ func loadWorkoutOptions(client *api.Client) ([]prompt.SelectOption, error) {
 		options[i] = prompt.SelectOption{
 			ID:          w.ID,
 			Title:       w.Title,
-			Description: w.StartTime.Local().Format("Jan 2, 2006") + " • " + fmt.Sprintf("%d exercises", len(w.Exercises)),
+			Description: workoutDescription(w),
 		}
 	}
 	return options, nil
+}
+
+// workoutDescription describes w in the picker. The start time and short ID
+// tell apart workouts that share a title, day and exercise count.
+func workoutDescription(w api.Workout) string {
+	id := w.ID
+	if len(id) > shortIDLen {
+		id = id[:shortIDLen]
+	}
+	return fmt.Sprintf("%s • %d exercises • %s", w.StartTime.Local().Format("Jan 2, 2006 15:04"), len(w.Exercises), id)
 }

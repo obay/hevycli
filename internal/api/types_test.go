@@ -420,3 +420,44 @@ func TestWorkoutEventsDecode_RequiresEventsArray(t *testing.T) {
 		})
 	}
 }
+
+func TestListResponsesDecode_RequireListAndPaging(t *testing.T) {
+	decoders := []struct {
+		name   string
+		key    string
+		decode func(body string) error
+	}{
+		{"workouts", "workouts", func(b string) error { return json.Unmarshal([]byte(b), &WorkoutsResponse{}) }},
+		{"routines", "routines", func(b string) error { return json.Unmarshal([]byte(b), &RoutinesResponse{}) }},
+		{"routine_folders", "routine_folders", func(b string) error { return json.Unmarshal([]byte(b), &RoutineFoldersResponse{}) }},
+		{"exercise_templates", "exercise_templates", func(b string) error { return json.Unmarshal([]byte(b), &ExerciseTemplatesResponse{}) }},
+	}
+	for _, d := range decoders {
+		t.Run(d.name, func(t *testing.T) {
+			tests := []struct {
+				name    string
+				body    string
+				wantErr bool
+			}{
+				{name: "empty feed", body: `{"page": 1, "page_count": 0, "` + d.key + `": []}`},
+				{name: "full", body: `{"page": 1, "page_count": 2, "` + d.key + `": []}`},
+				{name: "empty object", body: `{}`, wantErr: true},
+				{name: "list missing", body: `{"page": 1, "page_count": 1}`, wantErr: true},
+				{name: "list null", body: `{"page": 1, "page_count": 1, "` + d.key + `": null}`, wantErr: true},
+				{name: "page_count missing", body: `{"page": 1, "` + d.key + `": []}`, wantErr: true},
+				{name: "page null", body: `{"page": null, "page_count": 1, "` + d.key + `": []}`, wantErr: true},
+			}
+			for _, tt := range tests {
+				t.Run(tt.name, func(t *testing.T) {
+					err := d.decode(tt.body)
+					if tt.wantErr {
+						require.Error(t, err)
+						assert.Contains(t, err.Error(), "response has no")
+						return
+					}
+					require.NoError(t, err)
+				})
+			}
+		})
+	}
+}

@@ -35,6 +35,10 @@ one of:
 
 --all cannot be combined with --page or --limit.
 
+Fetching every page is not a consistent snapshot: a folder added while it pages can
+shift an item onto the next page (it is returned once), and an item can be
+missed. Run the command again to check; this cannot be ruled out.
+
 Examples:
   hevycli folder list                   # First page of folders
   hevycli folder list --all             # Every folder
@@ -78,29 +82,39 @@ func (o listOptions) validate() error {
 // is never nil, so it encodes as [] in JSON.
 func fetchFolders(client *api.Client, opts listOptions) ([]api.RoutineFolder, error) {
 	var folders []api.RoutineFolder
+	var err error
 	if opts.all {
-		var err error
-		folders, err = cmdutil.FetchAllPages(func(page int) ([]api.RoutineFolder, int, int, error) {
-			resp, err := client.GetRoutineFolders(page, maxListPageSize)
-			if err != nil {
-				return nil, 0, 0, err
-			}
-			return resp.RoutineFolders, resp.Page, resp.PageCount, nil
-		}, nil)
-		if err != nil {
-			return nil, err
-		}
+		folders, err = fetchAllFolders(client)
 	} else {
-		resp, err := client.GetRoutineFolders(opts.page, opts.limit)
-		if err != nil {
-			return nil, err
+		var resp *api.RoutineFoldersResponse
+		resp, err = client.GetRoutineFolders(opts.page, opts.limit)
+		if resp != nil {
+			folders = resp.RoutineFolders
 		}
-		folders = resp.RoutineFolders
+	}
+	if err != nil {
+		return nil, err
 	}
 	if folders == nil {
 		folders = []api.RoutineFolder{}
 	}
 	return folders, nil
+}
+
+// fetchAllFolders pages through GET /routine_folders until the last page.
+func fetchAllFolders(client *api.Client) ([]api.RoutineFolder, error) {
+	items, err := cmdutil.FetchAllPages(func(page int) ([]api.RoutineFolder, int, int, error) {
+		resp, err := client.GetRoutineFolders(page, maxListPageSize)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return resp.RoutineFolders, resp.Page, resp.PageCount, nil
+	}, nil)
+	if err != nil {
+		return nil, err
+	}
+	// A record inserted between requests can shift one onto the next page.
+	return cmdutil.DedupByID(items, func(f api.RoutineFolder) string { return strconv.Itoa(f.ID) }), nil
 }
 
 func runList(cmd *cobra.Command, args []string) error {
@@ -109,7 +123,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}

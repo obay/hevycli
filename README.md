@@ -79,7 +79,8 @@ hevycli workout events --page 2   # One page of changes
 #### Listing and fetch modes
 
 Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the
-first page (10 items) when run bare. To fetch more, choose one fetch mode. The
+first page (10 items) when run bare, except that in a terminal a bare
+`exercise list` opens an interactive table (see the caveats). To fetch more, choose one fetch mode. The
 modes cannot be combined with each other:
 
 - `--all`: every item, all pages.
@@ -96,9 +97,15 @@ Caveats:
 - `--since` relies on the API returning workouts newest first, and stops
   paging after the first page that holds a workout older than the date.
 - In a terminal, a bare `exercise list` opens an interactive table. With
-  `-o json`, a mode flag, or no terminal, it prints the first page or the
-  chosen mode.
-- An empty result is `[]` in JSON output.
+  `-o json`, config `output_format: json`, `HEVYCLI_OUTPUT_FORMAT=json`, any of
+  `--all`/`--page`/`--limit`, or no terminal, it prints the
+  first page or the chosen mode.
+- An empty result gives an empty list, for example
+  `{"workouts": [], "count": 0}` in JSON output.
+- `--until` alone pages through every workout; `--since` stops early.
+- Fetching every page is not a consistent snapshot. An item added while paging
+  can shift another onto the next page (it is returned once), and an item can
+  be missed. Run the command again to check; this cannot be ruled out.
 
 #### Workout events
 
@@ -136,7 +143,8 @@ hevycli routine builder           # Interactive routine builder
 ### Exercises
 
 ```bash
-hevycli exercise list             # List exercise templates
+hevycli exercise list             # Interactive table (terminal) or first page
+hevycli exercise list --all       # Every template
 hevycli exercise get <id>         # Get exercise details
 hevycli exercise search "bench"   # Search exercises
 hevycli exercise create --title "My Exercise" --type weight_reps --muscle chest
@@ -146,7 +154,8 @@ hevycli exercise interactive      # Interactive exercise browser
 ### Folders
 
 ```bash
-hevycli folder list               # List routine folders
+hevycli folder list               # First page of folders
+hevycli folder list --all         # Every folder
 hevycli folder get <id>           # Get folder details
 hevycli folder create "Name"      # Create new folder
 ```
@@ -236,7 +245,7 @@ hevycli is designed for AI agent consumption:
 
 ```bash
 # Fetch workout history as structured JSON
-hevycli workout list --since 2024-12-01 --output json
+hevycli workout list --since 2024-12-01 --output json  # every workout since the date (UTC)
 
 # Analyze exercise progress
 hevycli stats progress "Bench Press" --output json
