@@ -9,7 +9,9 @@ var Cmd = &cobra.Command{
 	Long: `View and manage your Hevy workout routines (templates).
 
 Examples:
-  hevycli routine list                  # List all routines
+  hevycli routine list                  # First page of routines
+  hevycli routine list --all            # Every routine
+  hevycli routine list --folder 123     # Every routine in a folder
   hevycli routine get <id>              # Get routine details
   hevycli routine create --file r.json  # Create from JSON
   hevycli routine update <id> --file r.json  # Update routine
