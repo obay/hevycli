@@ -62,8 +62,10 @@ Download pre-built binaries from the [Releases](https://github.com/obay/hevycli/
 ### Workouts
 
 ```bash
-hevycli workout list              # List recent workouts
-hevycli workout list --all        # List all workouts
+hevycli workout list              # First page (10 most recent workouts)
+hevycli workout list --all        # Every workout
+hevycli workout list --since 2024-07-01 --until 2024-07-31  # Workouts in a date range
+hevycli workout list --page 2 --limit 5  # One page
 hevycli workout get <id>          # Get workout details
 hevycli workout count             # Get total workout count
 hevycli workout create --file w.json   # Create from JSON
@@ -73,6 +75,30 @@ hevycli workout events --since 2025-01-01  # Changes (updates, deletes) since a 
 hevycli workout events --all      # All changes in your history
 hevycli workout events --page 2   # One page of changes
 ```
+
+#### Listing and fetch modes
+
+Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the
+first page (10 items) when run bare. To fetch more, choose one fetch mode. The
+modes cannot be combined with each other:
+
+- `--all`: every item, all pages.
+- `--page N --limit M`: one page. `--limit` is 1 to 10, or 1 to 100 for
+  `exercise list`. Values outside the range are rejected, not clamped.
+- `workout list --since DATE --until DATE`: every workout in a date range.
+  `--since` and `--until` can be combined with each other.
+- `routine list --folder ID`: every routine in a folder.
+
+Caveats:
+
+- `--since` and `--until` are `YYYY-MM-DD` at midnight UTC, not midnight in your
+  time zone. `--until` includes the whole day. An invalid date is an error.
+- `--since` relies on the API returning workouts newest first, and stops
+  paging after the first page that holds a workout older than the date.
+- In a terminal, a bare `exercise list` opens an interactive table. With
+  `-o json`, a mode flag, or no terminal, it prints the first page or the
+  chosen mode.
+- An empty result is `[]` in JSON output.
 
 #### Workout events
 
@@ -98,7 +124,9 @@ Caveats:
 ### Routines
 
 ```bash
-hevycli routine list              # List all routines
+hevycli routine list              # First page of routines
+hevycli routine list --all        # Every routine
+hevycli routine list --folder 123 # Every routine in a folder
 hevycli routine get <id>          # Get routine details
 hevycli routine create --file r.json   # Create from JSON
 hevycli routine update <id> --file r.json  # Update routine
