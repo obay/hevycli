@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
@@ -23,7 +24,7 @@ Examples:
 }
 
 func runCount(cmd *cobra.Command, args []string) error {
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}

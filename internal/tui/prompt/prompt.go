@@ -3,6 +3,7 @@ package prompt
 import (
 	"fmt"
 	"strings"
+	"unicode"
 
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textinput"
@@ -130,9 +131,20 @@ type selectItem struct {
 	option SelectOption
 }
 
-func (i selectItem) Title() string       { return i.option.Title }
-func (i selectItem) Description() string { return i.option.Description }
+func (i selectItem) Title() string       { return sanitize(i.option.Title) }
+func (i selectItem) Description() string { return sanitize(i.option.Description) }
 func (i selectItem) FilterValue() string { return i.option.Title }
+
+// sanitize replaces control characters with spaces, so a stored title cannot
+// inject terminal escape sequences into the picker rows.
+func sanitize(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
+}
 
 // Select prompts the user to select from a list of options
 func Select(title string, options []SelectOption, help string) (*SelectOption, error) {
@@ -261,13 +273,22 @@ func SearchSelect(config SearchSelectConfig) (*SelectOption, error) {
 	}
 
 	if m, ok := finalModel.(searchSelectModel); ok {
-		if m.cancelled {
-			return nil, fmt.Errorf("cancelled")
-		}
-		return m.selected, nil
+		return m.result()
 	}
 
 	return nil, fmt.Errorf("unexpected model type")
+}
+
+// result returns the selection, or an error when the picker ended without
+// one: cancelled, quit by a signal, or failed to load its options.
+func (m searchSelectModel) result() (*SelectOption, error) {
+	if m.loadErr != nil {
+		return nil, m.loadErr
+	}
+	if m.cancelled || m.selected == nil {
+		return nil, fmt.Errorf("cancelled")
+	}
+	return m.selected, nil
 }
 
 // searchSelectModel is the model for search and select
@@ -278,7 +299,7 @@ type searchSelectModel struct {
 	allOptions []SelectOption
 	filtered   []SelectOption
 	loading    bool
-	err        error
+	loadErr    error
 	selected   *SelectOption
 	cancelled  bool
 	width      int
@@ -365,13 +386,16 @@ func (m searchSelectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case optionsLoadedMsg:
 		m.allOptions = msg.options
-		m.filtered = msg.options
 		m.loading = false
-		m.updateList()
+		// Re-apply any query typed while loading so the visible filter and
+		// the selectable items agree.
+		m.filterOptions()
+		m.list.ResetSelected()
 
 	case loadErrMsg:
-		m.err = msg.err
+		m.loadErr = msg.err
 		m.loading = false
+		return m, tea.Quit
 	}
 
 	// Update text input
@@ -427,8 +451,8 @@ func (m searchSelectModel) View() string {
 	if m.loading {
 		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading..."))
 		b.WriteString("\n")
-	} else if m.err != nil {
-		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.err)))
+	} else if m.loadErr != nil {
+		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.loadErr)))
 		b.WriteString("\n")
 	} else {
 		// Results count

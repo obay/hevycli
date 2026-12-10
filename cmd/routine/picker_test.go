@@ -36,3 +36,12 @@ func TestLoadRoutineOptions(t *testing.T) {
 		assert.LessOrEqual(t, size, 10)
 	}
 }
+
+func TestRoutineDescriptionDistinguishesDuplicates(t *testing.T) {
+	folder := 7
+	a := routineDescription(api.Routine{ID: "a", Title: "Push"})
+	b := routineDescription(api.Routine{ID: "b", Title: "Push", FolderID: &folder})
+	assert.NotEqual(t, a, b)
+	assert.Contains(t, b, "folder 7")
+	assert.Contains(t, b, "b")
+}

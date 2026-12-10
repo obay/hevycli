@@ -40,6 +40,10 @@ choose one of:
 
 --all cannot be combined with --page or --limit.
 
+Fetching every page is not a consistent snapshot: a template added while it pages can
+shift an item onto the next page (it is returned once), and an item can be
+missed. Run the command again to check; this cannot be ruled out.
+
 Examples:
   hevycli exercise list              # Interactive table (terminal) or first page
   hevycli exercise list --all        # Every template
@@ -85,33 +89,49 @@ func useInteractiveTable(interactive bool, outputFmt string, modeFlagSet bool) b
 	return interactive && outputFmt != "json" && !modeFlagSet
 }
 
+// modeFlagSet reports whether any fetch mode flag was given.
+func modeFlagSet(cmd *cobra.Command) bool {
+	flags := cmd.Flags()
+	return flags.Changed("page") || flags.Changed("limit") || flags.Changed("all")
+}
+
 // fetchExercises fetches every template with all, otherwise one page. The
 // result is never nil, so it encodes as [] in JSON.
 func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplate, error) {
 	var exercises []api.ExerciseTemplate
+	var err error
 	if opts.all {
-		var err error
-		exercises, err = cmdutil.FetchAllPages(func(page int) ([]api.ExerciseTemplate, int, int, error) {
-			resp, err := client.GetExerciseTemplates(page, maxListPageSize)
-			if err != nil {
-				return nil, 0, 0, err
-			}
-			return resp.ExerciseTemplates, resp.Page, resp.PageCount, nil
-		}, nil)
-		if err != nil {
-			return nil, err
-		}
+		exercises, err = fetchAllExercises(client)
 	} else {
-		resp, err := client.GetExerciseTemplates(opts.page, opts.limit)
-		if err != nil {
-			return nil, err
+		var resp *api.ExerciseTemplatesResponse
+		resp, err = client.GetExerciseTemplates(opts.page, opts.limit)
+		if resp != nil {
+			exercises = resp.ExerciseTemplates
 		}
-		exercises = resp.ExerciseTemplates
+	}
+	if err != nil {
+		return nil, err
 	}
 	if exercises == nil {
 		exercises = []api.ExerciseTemplate{}
 	}
 	return exercises, nil
+}
+
+// fetchAllExercises pages through GET /exercise_templates until the last page.
+func fetchAllExercises(client *api.Client) ([]api.ExerciseTemplate, error) {
+	items, err := cmdutil.FetchAllPages(func(page int) ([]api.ExerciseTemplate, int, int, error) {
+		resp, err := client.GetExerciseTemplates(page, maxListPageSize)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return resp.ExerciseTemplates, resp.Page, resp.PageCount, nil
+	}, nil)
+	if err != nil {
+		return nil, err
+	}
+	// A record inserted between requests can shift one onto the next page.
+	return cmdutil.DedupByID(items, func(e api.ExerciseTemplate) string { return e.ID }), nil
 }
 
 func runList(cmd *cobra.Command, args []string) error {
@@ -120,7 +140,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
@@ -138,10 +158,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		outputFmt, _ = cmd.Flags().GetString("output")
 	}
 
-	modeFlagSet := cmd.Flags().Changed("page") ||
-		cmd.Flags().Changed("limit") ||
-		cmd.Flags().Changed("all")
-	if useInteractiveTable(cmdutil.IsInteractive(), outputFmt, modeFlagSet) {
+	if useInteractiveTable(cmdutil.IsInteractive(), outputFmt, modeFlagSet(cmd)) {
 		result, err := tuiExercise.RunTable(client)
 		if err != nil {
 			return fmt.Errorf("failed to run interactive table: %w", err)
@@ -210,8 +227,9 @@ func runList(cmd *cobra.Command, args []string) error {
 }
 
 func truncateString(s string, maxLen int) string {
-	if len(s) <= maxLen {
+	r := []rune(s)
+	if len(r) <= maxLen {
 		return s
 	}
-	return s[:maxLen-3] + "..."
+	return string(r[:maxLen-3]) + "..."
 }

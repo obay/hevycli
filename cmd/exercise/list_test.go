@@ -150,3 +150,22 @@ func TestUseInteractiveTable(t *testing.T) {
 		})
 	}
 }
+
+func TestFetchExercisesErrors(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	for _, opts := range []listOptions{{all: true}, {page: 1, limit: 10}} {
+		got, err := fetchExercises(client, opts)
+		require.Error(t, err)
+		assert.Nil(t, got)
+	}
+}
+
+func TestTruncateString(t *testing.T) {
+	assert.Equal(t, "short", truncateString("short", 30))
+	assert.Equal(t, "ééééé...", truncateString("ééééééééééé", 8))
+}

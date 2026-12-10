@@ -5,23 +5,13 @@ import (
 	"strconv"
 
 	"github.com/obay/hevycli/internal/api"
-	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/tui/prompt"
 )
-
-// pickerPageSize is the largest pageSize GET /routine_folders accepts.
-const pickerPageSize = 10
 
 // loadFolderOptions returns every routine folder as a picker option, fetching
 // all pages at the API's maximum page size.
 func loadFolderOptions(client *api.Client) ([]prompt.SelectOption, error) {
-	folders, err := cmdutil.FetchAllPages(func(page int) ([]api.RoutineFolder, int, int, error) {
-		resp, err := client.GetRoutineFolders(page, pickerPageSize)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		return resp.RoutineFolders, resp.Page, resp.PageCount, nil
-	}, nil)
+	folders, err := fetchAllFolders(client)
 	if err != nil {
 		return nil, err
 	}
