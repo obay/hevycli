@@ -69,7 +69,31 @@ hevycli workout count             # Get total workout count
 hevycli workout create --file w.json   # Create from JSON
 hevycli workout update <id> --file w.json  # Update workout
 hevycli workout start             # Start interactive session
+hevycli workout events --since 2025-01-01  # Changes (updates, deletes) since a date
+hevycli workout events --all      # All changes in your history
+hevycli workout events --page 2   # One page of changes
 ```
+
+#### Workout events
+
+`workout events` lists workout updates and deletions, newest first, for syncing
+a local copy. Choose exactly one way to fetch: `--since DATE`, `--all`, or
+`--page`/`--limit`. They cannot be combined.
+
+Caveats:
+
+- `--since DATE` means midnight UTC on that date, not midnight in your time
+  zone. West of UTC (for example US Pacific) it also returns changes from the
+  previous local evening; east of UTC it misses changes from the first hours
+  of that local day. For an exact local day, pass the day before and drop
+  events older than your local midnight.
+- The Hevy API returns no events at all when `since` is omitted, although its
+  spec says it defaults to 1970-01-01. hevycli works around this: `--all` and
+  `--page`/`--limit` send `since=1970-01-01T00:00:00Z` explicitly. Keep this in
+  mind if you call `GET /v1/workouts/events` directly.
+- `--since` and `--all` fetch page after page. They are not a consistent
+  snapshot: a workout changed while they run can be skipped. Running the same
+  command again and comparing reduces such gaps.
 
 ### Routines
 

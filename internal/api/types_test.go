@@ -349,3 +349,74 @@ func TestSetDecode_RoundsDecimals(t *testing.T) {
 		assert.Error(t, json.Unmarshal([]byte(`{"reps": "eight"}`), &s))
 	})
 }
+
+func TestWorkoutEventsDecode(t *testing.T) {
+	const body = `{"page": 1, "page_count": 2, "events": [
+		{"type": "updated", "workout": {"id": "w1", "title": "Push", "start_time": "2026-12-01T10:00:00Z", "end_time": "2026-12-01T11:00:00Z", "created_at": "2026-12-01T11:00:00Z", "updated_at": "2026-12-05T08:00:00Z", "exercises": []}},
+		{"type": "deleted", "id": "w2", "deleted_at": "2026-12-04T09:30:00Z"}
+	]}`
+
+	var resp WorkoutEventsResponse
+	require.NoError(t, json.Unmarshal([]byte(body), &resp))
+	assert.Equal(t, 2, resp.PageCount)
+	require.Len(t, resp.WorkoutEvents, 2)
+
+	updated := resp.WorkoutEvents[0]
+	assert.Equal(t, EventTypeUpdated, updated.Type)
+	assert.Equal(t, "w1", updated.WorkoutID())
+	assert.Equal(t, time.Date(2026, 12, 5, 8, 0, 0, 0, time.UTC), updated.Time())
+
+	deleted := resp.WorkoutEvents[1]
+	assert.Equal(t, EventTypeDeleted, deleted.Type)
+	assert.Nil(t, deleted.Workout)
+	assert.Equal(t, "w2", deleted.WorkoutID())
+	assert.Equal(t, time.Date(2026, 12, 4, 9, 30, 0, 0, time.UTC), deleted.Time())
+
+	assert.True(t, WorkoutEvent{Type: EventTypeDeleted}.Time().IsZero())
+}
+
+func TestWorkoutDecode_KeepsRoutineID(t *testing.T) {
+	const body = `{"id": "w1", "title": "Pull", "routine_id": "r9",
+		"start_time": "2026-12-01T10:00:00Z", "end_time": "2026-12-01T11:00:00Z",
+		"created_at": "2026-12-01T11:00:00Z", "updated_at": "2026-12-01T11:00:00Z",
+		"exercises": []}`
+
+	var w Workout
+	require.NoError(t, json.Unmarshal([]byte(body), &w))
+	require.NotNil(t, w.RoutineID)
+	assert.Equal(t, "r9", *w.RoutineID)
+
+	out, err := json.Marshal(w)
+	require.NoError(t, err)
+	var printed map[string]any
+	require.NoError(t, json.Unmarshal(out, &printed))
+	assert.Equal(t, "r9", printed["routine_id"])
+}
+
+func TestWorkoutEventsDecode_RequiresEventsArray(t *testing.T) {
+	tests := []struct {
+		name    string
+		body    string
+		wantErr bool
+	}{
+		{name: "empty array", body: `{"page": 1, "page_count": 0, "events": []}`},
+		{name: "missing", body: `{"page": 1, "page_count": 1}`, wantErr: true},
+		{name: "null", body: `{"page": 1, "page_count": 1, "events": null}`, wantErr: true},
+		{name: "old key", body: `{"page": 1, "page_count": 1, "workout_events": []}`, wantErr: true},
+		{name: "page_count missing", body: `{"page": 1, "events": []}`, wantErr: true},
+		{name: "page null", body: `{"page": null, "page_count": 1, "events": []}`, wantErr: true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var resp WorkoutEventsResponse
+			err := json.Unmarshal([]byte(tt.body), &resp)
+			if tt.wantErr {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "workout events response has no")
+				return
+			}
+			require.NoError(t, err)
+			assert.Empty(t, resp.WorkoutEvents)
+		})
+	}
+}
