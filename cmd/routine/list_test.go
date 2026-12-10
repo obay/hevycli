@@ -118,7 +118,7 @@ func routinesClient(t *testing.T, pages [][][2]int, pageSizes *[]string) *api.Cl
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 		*pageSizes = append(*pageSizes, r.URL.Query().Get("pageSize"))
-		var items []map[string]any
+		items := []map[string]any{}
 		if page >= 1 && page <= len(pages) {
 			for _, rt := range pages[page-1] {
 				items = append(items, map[string]any{"id": fmt.Sprintf("r%d", rt[0]), "folder_id": rt[1]})
@@ -183,4 +183,50 @@ func TestFetchRoutines(t *testing.T) {
 		assert.NotNil(t, got)
 		assert.Empty(t, got)
 	})
+}
+
+// failingClient serves a valid two-page feed but answers failPage with a
+// 500. A failPage of 0 fails every page.
+func failingClient(t *testing.T, failPage int) *api.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		if failPage == 0 || page == failPage {
+			http.Error(w, "boom", http.StatusInternalServerError)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		body := `{"page": ` + strconv.Itoa(page) + `, "page_count": 2, "routines": [{"id": "r", "folder_id": 1}]}`
+		_, _ = w.Write([]byte(body))
+	}))
+	t.Cleanup(srv.Close)
+	return api.NewClient("k", api.WithBaseURL(srv.URL))
+}
+
+func TestFetchRoutinesErrors(t *testing.T) {
+	tests := []struct {
+		name     string
+		failPage int
+		opts     listOptions
+	}{
+		{name: "page mode", opts: listOptions{page: 1, limit: 10}},
+		{name: "all", opts: listOptions{all: true}},
+		{name: "folder fails on page 2", failPage: 2, opts: listOptions{folder: 1, folderSet: true}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := fetchRoutines(failingClient(t, tt.failPage), tt.opts)
+			require.Error(t, err)
+			assert.Nil(t, got)
+		})
+	}
+}
+
+func TestFetchRoutinesOutOfRangePage(t *testing.T) {
+	var sizes []string
+	client := routinesClient(t, [][][2]int{{{1, 1}}}, &sizes)
+	got, err := fetchRoutines(client, listOptions{page: 5, limit: 10})
+	require.NoError(t, err)
+	assert.NotNil(t, got)
+	assert.Empty(t, got)
 }

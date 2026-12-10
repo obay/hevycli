@@ -119,7 +119,7 @@ func TestFetchFolders(t *testing.T) {
 	t.Run("empty feed gives an empty slice", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"page": 1, "page_count": 0, "routine_folders": null}`)
+			fmt.Fprint(w, `{"page": 1, "page_count": 0, "routine_folders": []}`)
 		}))
 		defer srv.Close()
 
@@ -131,4 +131,32 @@ func TestFetchFolders(t *testing.T) {
 			assert.Empty(t, got)
 		}
 	})
+}
+
+func TestFetchFoldersErrors(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "boom", http.StatusInternalServerError)
+	}))
+	defer srv.Close()
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	for _, opts := range []listOptions{{all: true}, {page: 1, limit: 10}} {
+		got, err := fetchFolders(client, opts)
+		require.Error(t, err)
+		assert.Nil(t, got)
+	}
+}
+
+func TestFetchFoldersOutOfRangePage(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"page": 5, "page_count": 1, "routine_folders": []}`))
+	}))
+	defer srv.Close()
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	got, err := fetchFolders(client, listOptions{page: 5, limit: 10})
+	require.NoError(t, err)
+	assert.NotNil(t, got)
+	assert.Empty(t, got)
 }

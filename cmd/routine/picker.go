@@ -4,23 +4,13 @@ import (
 	"fmt"
 
 	"github.com/obay/hevycli/internal/api"
-	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/tui/prompt"
 )
-
-// pickerPageSize is the largest pageSize GET /routines accepts.
-const pickerPageSize = 10
 
 // loadRoutineOptions returns every routine as a picker option, fetching all
 // pages at the API's maximum page size.
 func loadRoutineOptions(client *api.Client) ([]prompt.SelectOption, error) {
-	routines, err := cmdutil.FetchAllPages(func(page int) ([]api.Routine, int, int, error) {
-		resp, err := client.GetRoutines(page, pickerPageSize)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		return resp.Routines, resp.Page, resp.PageCount, nil
-	}, nil)
+	routines, err := fetchAllRoutines(client)
 	if err != nil {
 		return nil, err
 	}
@@ -29,8 +19,18 @@ func loadRoutineOptions(client *api.Client) ([]prompt.SelectOption, error) {
 		options[i] = prompt.SelectOption{
 			ID:          r.ID,
 			Title:       r.Title,
-			Description: fmt.Sprintf("%d exercises", len(r.Exercises)),
+			Description: routineDescription(r),
 		}
 	}
 	return options, nil
+}
+
+// routineDescription describes r in the picker. The folder and ID tell apart
+// routines that share a title and exercise count.
+func routineDescription(r api.Routine) string {
+	desc := fmt.Sprintf("%d exercises", len(r.Exercises))
+	if r.FolderID != nil {
+		desc += fmt.Sprintf(" - folder %d", *r.FolderID)
+	}
+	return desc + " - " + r.ID
 }

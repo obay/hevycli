@@ -1,0 +1,75 @@
+package prompt
+
+import (
+	"errors"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+)
+
+func TestSearchSelectAppliesQueryTypedWhileLoading(t *testing.T) {
+	var m tea.Model = newSearchSelectModel(SearchSelectConfig{})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("pull")})
+	m, _ = m.Update(optionsLoadedMsg{options: []SelectOption{
+		{ID: "1", Title: "Legs"},
+		{ID: "2", Title: "Pull day"},
+	}})
+
+	m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, cmd)
+	got := m.(searchSelectModel)
+	require.NotNil(t, got.selected)
+	assert.Equal(t, "2", got.selected.ID)
+	assert.Len(t, got.filtered, 1)
+}
+
+func TestSearchSelectNoMatchDoesNotSelect(t *testing.T) {
+	var m tea.Model = newSearchSelectModel(SearchSelectConfig{})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("zzz")})
+	m, _ = m.Update(optionsLoadedMsg{options: []SelectOption{{ID: "1", Title: "Legs"}}})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	assert.Nil(t, m.(searchSelectModel).selected)
+}
+
+func TestSearchSelectResult(t *testing.T) {
+	t.Run("quit without a selection is an error", func(t *testing.T) {
+		sel, err := newSearchSelectModel(SearchSelectConfig{}).result()
+		assert.Nil(t, sel)
+		assert.EqualError(t, err, "cancelled")
+	})
+
+	t.Run("selection", func(t *testing.T) {
+		m := newSearchSelectModel(SearchSelectConfig{})
+		m.selected = &SelectOption{ID: "1"}
+		sel, err := m.result()
+		require.NoError(t, err)
+		assert.Equal(t, "1", sel.ID)
+	})
+}
+
+func TestSearchSelectLoadErrorQuitsWithError(t *testing.T) {
+	boom := errors.New("api down")
+	var m tea.Model = newSearchSelectModel(SearchSelectConfig{})
+	m, cmd := m.Update(loadErrMsg{err: boom})
+	require.NotNil(t, cmd)
+	assert.IsType(t, tea.QuitMsg{}, cmd())
+
+	// Esc after the failure must not replace the API error.
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEsc})
+	sel, err := m.(searchSelectModel).result()
+	assert.Nil(t, sel)
+	assert.ErrorIs(t, err, boom)
+}
+
+func TestSelectItemSanitizesControlCharacters(t *testing.T) {
+	item := selectItem{option: SelectOption{
+		ID:          "1",
+		Title:       "Leg\x1b[2Jday\n",
+		Description: "a\rb\x07",
+	}}
+	assert.Equal(t, "Leg [2Jday ", item.Title())
+	assert.Equal(t, "a b ", item.Description())
+	assert.Equal(t, "Leg\x1b[2Jday\n", item.option.Title, "the option itself is unchanged")
+}

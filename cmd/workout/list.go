@@ -47,6 +47,10 @@ Dates are YYYY-MM-DD at UTC midnight. --until includes the whole day.
 --since relies on the API returning workouts newest first: it stops paging
 after the first page that holds a workout older than the date.
 
+Fetching every page is not a consistent snapshot: a workout added while it
+pages can shift an item onto the next page (it is returned once), and an item
+can be missed. Run the command again to check; this cannot be ruled out.
+
 Examples:
   hevycli workout list                    # First page of workouts
   hevycli workout list --all              # Every workout
@@ -81,19 +85,19 @@ func registerListFlags(cmd *cobra.Command) {
 	cmd.MarkFlagsMutuallyExclusive("until", "limit")
 }
 
+// day is the length of the --until day, which the range includes whole.
+const day = 24 * time.Hour
+
 // listOptions are the parsed fetch options of workout list.
 type listOptions struct {
-	all      bool
-	page     int
-	limit    int
-	since    string
-	until    string
-	sinceSet bool
-	untilSet bool
+	all   bool
+	page  int
+	limit int
+	dates dateRange
 }
 
-// dateRange holds the parsed --since and --until bounds. A bound is only
-// applied when its has flag is set.
+// dateRange holds the parsed --since and --until bounds. A bound is applied
+// only when its has flag is set, so any valid date works as a bound.
 type dateRange struct {
 	since    time.Time
 	until    time.Time // exclusive: midnight after the --until day
@@ -101,34 +105,38 @@ type dateRange struct {
 	hasUntil bool
 }
 
-// dateRange parses the date flags. A flag that was set must hold a valid
+// parseDateRange parses the date flags. A flag that was set must hold a valid
 // YYYY-MM-DD date, so --since= and --until= are errors.
-func (o listOptions) dateRange() (dateRange, error) {
+func parseDateRange(since string, sinceSet bool, until string, untilSet bool) (dateRange, error) {
 	var r dateRange
-	if o.sinceSet {
-		t, err := time.Parse(dateLayout, o.since)
+	if sinceSet {
+		t, err := time.Parse(dateLayout, since)
 		if err != nil {
-			return r, fmt.Errorf("invalid --since %q: use YYYY-MM-DD", o.since)
+			return r, fmt.Errorf("invalid --since %q: use YYYY-MM-DD", since)
 		}
 		r.since, r.hasSince = t, true
 	}
-	if o.untilSet {
-		t, err := time.Parse(dateLayout, o.until)
+	if untilSet {
+		t, err := time.Parse(dateLayout, until)
 		if err != nil {
-			return r, fmt.Errorf("invalid --until %q: use YYYY-MM-DD", o.until)
+			return r, fmt.Errorf("invalid --until %q: use YYYY-MM-DD", until)
 		}
-		r.until, r.hasUntil = t.Add(24*time.Hour), true
+		r.until, r.hasUntil = t.Add(day), true
+	}
+	if r.hasSince && r.hasUntil && !r.since.Before(r.until) {
+		return r, fmt.Errorf("--since %s is after --until %s", since, until)
 	}
 	return r, nil
 }
 
-// validate checks the date flags and, in page mode only, the page flags.
+// isZero reports whether neither bound is set.
+func (r dateRange) isZero() bool {
+	return !r.hasSince && !r.hasUntil
+}
+
+// validate checks the page flags, in page mode only.
 func (o listOptions) validate() error {
-	if o.sinceSet || o.untilSet {
-		_, err := o.dateRange()
-		return err
-	}
-	if o.all {
+	if o.all || !o.dates.isZero() {
 		return nil
 	}
 	return cmdutil.ValidatePageFlags(o.page, o.limit, maxListPageSize)
@@ -138,48 +146,18 @@ func (o listOptions) validate() error {
 // a date range with since/until, otherwise one page. The result is never nil,
 // so it encodes as [] in JSON. Date-range results are sorted newest first.
 func fetchWorkouts(client *api.Client, opts listOptions) ([]api.Workout, error) {
-	dates, err := opts.dateRange()
+	var workouts []api.Workout
+	var err error
+	switch {
+	case !opts.dates.isZero():
+		workouts, err = fetchDateRange(client, opts.dates)
+	case opts.all:
+		workouts, err = fetchAllWorkouts(client, nil)
+	default:
+		workouts, err = fetchWorkoutsPage(client, opts.page, opts.limit)
+	}
 	if err != nil {
 		return nil, err
-	}
-
-	var workouts []api.Workout
-	if opts.all || dates.hasSince || dates.hasUntil {
-		var stop func([]api.Workout) bool
-		if dates.hasSince {
-			// The API returns workouts newest first, so a page holding a
-			// workout older than --since is the last one that can match.
-			stop = func(page []api.Workout) bool {
-				for _, w := range page {
-					if w.StartTime.Before(dates.since) {
-						return true
-					}
-				}
-				return false
-			}
-		}
-		workouts, err = cmdutil.FetchAllPages(func(page int) ([]api.Workout, int, int, error) {
-			resp, err := client.GetWorkouts(page, maxListPageSize)
-			if err != nil {
-				return nil, 0, 0, err
-			}
-			return resp.Workouts, resp.Page, resp.PageCount, nil
-		}, stop)
-		if err != nil {
-			return nil, err
-		}
-		if dates.hasSince || dates.hasUntil {
-			workouts = filterByDate(workouts, dates)
-			sort.SliceStable(workouts, func(i, j int) bool {
-				return workouts[i].StartTime.After(workouts[j].StartTime)
-			})
-		}
-	} else {
-		resp, err := client.GetWorkouts(opts.page, opts.limit)
-		if err != nil {
-			return nil, err
-		}
-		workouts = resp.Workouts
 	}
 	if workouts == nil {
 		workouts = []api.Workout{}
@@ -187,21 +165,75 @@ func fetchWorkouts(client *api.Client, opts listOptions) ([]api.Workout, error) 
 	return workouts, nil
 }
 
-func runList(cmd *cobra.Command, args []string) error {
-	opts := listOptions{
-		all:      listAll,
-		page:     listPage,
-		limit:    listLimit,
-		since:    listSince,
-		until:    listUntil,
-		sinceSet: cmd.Flags().Changed("since"),
-		untilSet: cmd.Flags().Changed("until"),
+// fetchDateRange returns the workouts within r, newest first.
+func fetchDateRange(client *api.Client, r dateRange) ([]api.Workout, error) {
+	workouts, err := fetchAllWorkouts(client, r.stopFunc())
+	if err != nil {
+		return nil, err
 	}
+	workouts = filterByDate(workouts, r)
+	sort.SliceStable(workouts, func(i, j int) bool {
+		return workouts[i].StartTime.After(workouts[j].StartTime)
+	})
+	return workouts, nil
+}
+
+// fetchWorkoutsPage returns one page of GET /workouts.
+func fetchWorkoutsPage(client *api.Client, page, limit int) ([]api.Workout, error) {
+	resp, err := client.GetWorkouts(page, limit)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Workouts, nil
+}
+
+// fetchAllWorkouts pages through GET /workouts until the last page or stop.
+func fetchAllWorkouts(client *api.Client, stop func([]api.Workout) bool) ([]api.Workout, error) {
+	items, err := cmdutil.FetchAllPages(func(page int) ([]api.Workout, int, int, error) {
+		resp, err := client.GetWorkouts(page, maxListPageSize)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return resp.Workouts, resp.Page, resp.PageCount, nil
+	}, stop)
+	if err != nil {
+		return nil, err
+	}
+	// A record inserted between requests can shift one onto the next page.
+	return cmdutil.DedupByID(items, func(w api.Workout) string { return w.ID }), nil
+}
+
+// stopFunc returns a paging stop check for --since, or nil without it. The
+// API returns workouts newest first, so a page holding a workout older than
+// --since is the last one that can match. Workouts without a start time are
+// ignored.
+func (r dateRange) stopFunc() func([]api.Workout) bool {
+	if !r.hasSince {
+		return nil
+	}
+	return func(page []api.Workout) bool {
+		for _, w := range page {
+			if !w.StartTime.IsZero() && w.StartTime.Before(r.since) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
+func runList(cmd *cobra.Command, args []string) error {
+	dates, err := parseDateRange(
+		listSince, cmd.Flags().Changed("since"),
+		listUntil, cmd.Flags().Changed("until"))
+	if err != nil {
+		return err
+	}
+	opts := listOptions{all: listAll, page: listPage, limit: listLimit, dates: dates}
 	if err := opts.validate(); err != nil {
 		return err
 	}
 
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
@@ -276,6 +308,10 @@ func runList(cmd *cobra.Command, args []string) error {
 func filterByDate(workouts []api.Workout, r dateRange) []api.Workout {
 	var filtered []api.Workout
 	for _, w := range workouts {
+		// Workouts without a start time have an unknown date.
+		if w.StartTime.IsZero() {
+			continue
+		}
 		if r.hasSince && w.StartTime.Before(r.since) {
 			continue
 		}
@@ -298,8 +334,9 @@ func formatDuration(d time.Duration) string {
 }
 
 func truncateString(s string, maxLen int) string {
-	if len(s) <= maxLen {
+	r := []rune(s)
+	if len(r) <= maxLen {
 		return s
 	}
-	return s[:maxLen-3] + "..."
+	return string(r[:maxLen-3]) + "..."
 }

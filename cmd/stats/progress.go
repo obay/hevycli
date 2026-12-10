@@ -78,7 +78,7 @@ func runProgress(cmd *cobra.Command, args []string) error {
 		exerciseName = args[0]
 	} else {
 		// Interactive mode - let user search and select an exercise
-		cfg, err := config.Load("")
+		cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 		if err != nil {
 			return fmt.Errorf("failed to load config: %w", err)
 		}
@@ -125,7 +125,7 @@ func runProgress(cmd *cobra.Command, args []string) error {
 		exerciseName = selected.ID // ID is the title in this case
 	}
 
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}

@@ -37,6 +37,10 @@ one of:
 
 --all, --folder and --page/--limit cannot be combined with each other.
 
+Fetching every page is not a consistent snapshot: a routine added while it pages can
+shift an item onto the next page (it is returned once), and an item can be
+missed. Run the command again to check; this cannot be ruled out.
+
 Examples:
   hevycli routine list                  # First page of routines
   hevycli routine list --all            # Every routine
@@ -94,32 +98,43 @@ func (o listOptions) validate() error {
 // is never nil, so it encodes as [] in JSON.
 func fetchRoutines(client *api.Client, opts listOptions) ([]api.Routine, error) {
 	var routines []api.Routine
-	if opts.all || opts.folderSet {
-		var err error
-		routines, err = cmdutil.FetchAllPages(func(page int) ([]api.Routine, int, int, error) {
-			resp, err := client.GetRoutines(page, maxListPageSize)
-			if err != nil {
-				return nil, 0, 0, err
-			}
-			return resp.Routines, resp.Page, resp.PageCount, nil
-		}, nil)
-		if err != nil {
-			return nil, err
+	var err error
+	switch {
+	case opts.folderSet:
+		routines, err = fetchAllRoutines(client)
+		routines = filterByFolder(routines, opts.folder)
+	case opts.all:
+		routines, err = fetchAllRoutines(client)
+	default:
+		var resp *api.RoutinesResponse
+		resp, err = client.GetRoutines(opts.page, opts.limit)
+		if resp != nil {
+			routines = resp.Routines
 		}
-		if opts.folderSet {
-			routines = filterByFolder(routines, opts.folder)
-		}
-	} else {
-		resp, err := client.GetRoutines(opts.page, opts.limit)
-		if err != nil {
-			return nil, err
-		}
-		routines = resp.Routines
+	}
+	if err != nil {
+		return nil, err
 	}
 	if routines == nil {
 		routines = []api.Routine{}
 	}
 	return routines, nil
+}
+
+// fetchAllRoutines pages through GET /routines until the last page.
+func fetchAllRoutines(client *api.Client) ([]api.Routine, error) {
+	items, err := cmdutil.FetchAllPages(func(page int) ([]api.Routine, int, int, error) {
+		resp, err := client.GetRoutines(page, maxListPageSize)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return resp.Routines, resp.Page, resp.PageCount, nil
+	}, nil)
+	if err != nil {
+		return nil, err
+	}
+	// A record inserted between requests can shift one onto the next page.
+	return cmdutil.DedupByID(items, func(r api.Routine) string { return r.ID }), nil
 }
 
 func runList(cmd *cobra.Command, args []string) error {
@@ -134,7 +149,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}

@@ -62,7 +62,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		query = strings.ToLower(query)
 	}
 
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
