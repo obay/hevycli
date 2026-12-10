@@ -9,8 +9,8 @@ var Cmd = &cobra.Command{
 	Long: `View and manage your Hevy workouts.
 
 Examples:
-  hevycli workout list              # List recent workouts
-  hevycli workout list --all        # List all workouts
+  hevycli workout list              # First page of workouts
+  hevycli workout list --all        # Every workout
   hevycli workout get <id>          # Get workout details
   hevycli workout count             # Get total workout count
   hevycli workout create --file w.json  # Create from JSON
