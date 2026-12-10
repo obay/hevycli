@@ -14,7 +14,8 @@ var Cmd = &cobra.Command{
 	Long: `View and manage your Hevy routine folders.
 
 Examples:
-  hevycli folder list             # List all folders
+  hevycli folder list             # List the first page of folders
+  hevycli folder list --all       # List every folder
   hevycli folder get <id>         # Get folder details
   hevycli folder create "Name"    # Create new folder`,
 }
