@@ -3,7 +3,6 @@ package folder
 import (
 	"fmt"
 	"os"
-	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -52,19 +51,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 			Placeholder: "Search folders...",
 			Help:        "Type to filter by folder title",
 			LoadFunc: func() ([]prompt.SelectOption, error) {
-				folders, err := client.GetRoutineFolders(1, 20)
-				if err != nil {
-					return nil, err
-				}
-				options := make([]prompt.SelectOption, len(folders.RoutineFolders))
-				for i, f := range folders.RoutineFolders {
-					options[i] = prompt.SelectOption{
-						ID:          strconv.Itoa(f.ID),
-						Title:       f.Title,
-						Description: fmt.Sprintf("Index: %d", f.Index),
-					}
-				}
-				return options, nil
+				return loadFolderOptions(client)
 			},
 		})
 		if err != nil {

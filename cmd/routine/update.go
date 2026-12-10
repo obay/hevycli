@@ -69,19 +69,7 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 			Placeholder: "Search routines...",
 			Help:        "Type to filter by routine title",
 			LoadFunc: func() ([]prompt.SelectOption, error) {
-				routines, err := client.GetRoutines(1, 20)
-				if err != nil {
-					return nil, err
-				}
-				options := make([]prompt.SelectOption, len(routines.Routines))
-				for i, r := range routines.Routines {
-					options[i] = prompt.SelectOption{
-						ID:          r.ID,
-						Title:       r.Title,
-						Description: fmt.Sprintf("%d exercises", len(r.Exercises)),
-					}
-				}
-				return options, nil
+				return loadRoutineOptions(client)
 			},
 		})
 		if err != nil {
