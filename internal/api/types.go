@@ -14,6 +14,7 @@ type Workout struct {
 	ID          string     `json:"id"`
 	Title       string     `json:"title"`
 	Description string     `json:"description,omitempty"`
+	RoutineID   *string    `json:"routine_id,omitempty"`
 	StartTime   time.Time  `json:"start_time"`
 	EndTime     time.Time  `json:"end_time"`
 	CreatedAt   time.Time  `json:"created_at"`
@@ -135,12 +136,35 @@ type ExerciseTemplate struct {
 	IsCustom              bool     `json:"is_custom"`
 }
 
-// WorkoutEvent represents a change event for workout sync
+// WorkoutEvent is one entry of GET /workouts/events. An "updated" event
+// carries the full workout; a "deleted" event carries only the workout ID and
+// the deletion time.
 type WorkoutEvent struct {
-	ID        string    `json:"id"`
-	Type      EventType `json:"type"`
-	WorkoutID string    `json:"workout_id"`
-	Timestamp time.Time `json:"timestamp"`
+	Type      EventType  `json:"type"`
+	Workout   *Workout   `json:"workout,omitempty"`
+	ID        string     `json:"id,omitempty"`
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+}
+
+// WorkoutID returns the ID of the workout the event refers to.
+func (e WorkoutEvent) WorkoutID() string {
+	if e.Workout != nil {
+		return e.Workout.ID
+	}
+	return e.ID
+}
+
+// Time returns when the change happened: the workout's update time for an
+// updated event, or the deletion time for a deleted event. It returns the
+// zero time when the event carries neither.
+func (e WorkoutEvent) Time() time.Time {
+	if e.Workout != nil {
+		return e.Workout.UpdatedAt
+	}
+	if e.DeletedAt != nil {
+		return *e.DeletedAt
+	}
+	return time.Time{}
 }
 
 // EventType represents the type of workout event
@@ -190,7 +214,30 @@ type ExerciseTemplatesResponse struct {
 type WorkoutEventsResponse struct {
 	Page          int            `json:"page"`
 	PageCount     int            `json:"page_count"`
-	WorkoutEvents []WorkoutEvent `json:"workout_events"`
+	WorkoutEvents []WorkoutEvent `json:"events"`
+}
+
+// UnmarshalJSON requires the "events" array and the paging fields. Without the
+// check, a response that renamed or dropped a field would decode as an empty
+// or one-page feed, which is how an earlier key mismatch went unnoticed.
+// (Explicit "page_count": 0 is valid: the API reports it for an empty feed.)
+func (r *WorkoutEventsResponse) UnmarshalJSON(data []byte) error {
+	type plain WorkoutEventsResponse
+	var check struct {
+		Events    json.RawMessage `json:"events"`
+		Page      json.RawMessage `json:"page"`
+		PageCount json.RawMessage `json:"page_count"`
+	}
+	if err := json.Unmarshal(data, &check); err != nil {
+		return err
+	}
+	if missing(check.Events) {
+		return errors.New(`workout events response has no "events" array`)
+	}
+	if missing(check.Page) || missing(check.PageCount) {
+		return errors.New(`workout events response has no "page" or "page_count"`)
+	}
+	return json.Unmarshal(data, (*plain)(r))
 }
 
 // missing reports whether a JSON field was absent or null.

@@ -1,9 +1,11 @@
 package api
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -301,4 +303,54 @@ func TestRequestError_Network(t *testing.T) {
 	var apiErr *APIError
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, "NETWORK_ERROR", apiErr.Code())
+}
+
+func TestGetWorkoutEvents_MissingEventsIsDecodeError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"page": 1, "page_count": 1, "workout_events": []}`))
+	}))
+	defer srv.Close()
+
+	_, err := NewClient("k", WithBaseURL(srv.URL)).GetWorkoutEvents(time.Now(), 1, 10)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.True(t, errors.As(err, &apiErr))
+	assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+}
+
+func TestGetWorkoutEvents_NonJSONBodyIsDecodeError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html>maintenance</html>`))
+	}))
+	defer srv.Close()
+
+	_, err := NewClient("k", WithBaseURL(srv.URL)).GetWorkoutEvents(time.Now(), 2, 10)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.True(t, errors.As(err, &apiErr))
+	assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+}
+
+func TestGetWorkoutEvents_SinceParam(t *testing.T) {
+	var queries []map[string][]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.Query())
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"page": 1, "page_count": 0, "events": []}`))
+	}))
+	defer srv.Close()
+	c := NewClient("k", WithBaseURL(srv.URL))
+
+	_, err := c.GetWorkoutEvents(time.Time{}, 1, 10)
+	require.NoError(t, err)
+	_, err = c.GetWorkoutEvents(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), 1, 10)
+	require.NoError(t, err)
+
+	require.Len(t, queries, 2)
+	// The live API returns nothing when since is omitted, so a zero since must
+	// be sent as the documented default.
+	assert.Equal(t, []string{"1970-01-01T00:00:00Z"}, queries[0]["since"])
+	assert.Equal(t, []string{"2025-01-01T00:00:00Z"}, queries[1]["since"])
 }

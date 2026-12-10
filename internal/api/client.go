@@ -431,15 +431,23 @@ func (c *Client) GetAllWorkouts() ([]Workout, error) {
 	return allWorkouts, nil
 }
 
-// GetWorkoutEvents fetches workout events (updates/deletes) since a given time
+// GetWorkoutEvents fetches workout events (updates/deletes) since a given time.
+// A zero since fetches all events.
 func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*WorkoutEventsResponse, error) {
 	var result WorkoutEventsResponse
+	// A zero since means "no lower bound". The spec says an omitted since
+	// defaults to 1970-01-01, but the live API then returns no events, so send
+	// that default explicitly.
+	if since.IsZero() {
+		since = time.Unix(0, 0).UTC()
+	}
+	params := map[string]string{
+		"page":     fmt.Sprintf("%d", page),
+		"pageSize": fmt.Sprintf("%d", pageSize),
+		"since":    since.Format(time.RFC3339),
+	}
 	resp, err := c.httpClient.R().
-		SetQueryParams(map[string]string{
-			"page":     fmt.Sprintf("%d", page),
-			"pageSize": fmt.Sprintf("%d", pageSize),
-			"since":    since.Format(time.RFC3339),
-		}).
+		SetQueryParams(params).
 		SetResult(&result).
 		Get("/workouts/events")
 
@@ -449,6 +457,12 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 
 	if err := c.handleResponse(resp); err != nil {
 		return nil, err
+	}
+
+	// A non-JSON body (for example an HTML error page with status 200) is not
+	// decoded at all, so the "events" check in UnmarshalJSON never runs.
+	if result.WorkoutEvents == nil {
+		return nil, requestError("fetch workout events", &decodeError{errors.New("response is not a JSON workout events page")})
 	}
 
 	return &result, nil
