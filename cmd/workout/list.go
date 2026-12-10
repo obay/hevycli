@@ -3,14 +3,22 @@ package workout
 import (
 	"fmt"
 	"os"
+	"sort"
 	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
+
+// maxListPageSize is the largest pageSize GET /workouts accepts.
+const maxListPageSize = 10
+
+// dateLayout is the layout of the --since and --until flags.
+const dateLayout = "2006-01-02"
 
 var (
 	listLimit int
@@ -23,26 +31,176 @@ var (
 var listCmd = &cobra.Command{
 	Use:   "list",
 	Short: "List workouts",
-	Long: `List your Hevy workouts with pagination support.
+	Long: `List your Hevy workouts, newest first.
+
+Without flags, the first page (10 workouts) is shown. To fetch more, choose
+one of:
+
+  --all             every workout, all pages
+  --since, --until  every workout in a date range (pages through the history)
+  --page, --limit   one page (up to 10 workouts per page)
+
+--all, --since/--until and --page/--limit cannot be combined with each other.
+--since and --until may be combined.
+
+Dates are YYYY-MM-DD at UTC midnight. --until includes the whole day.
+--since relies on the API returning workouts newest first: it stops paging
+after the first page that holds a workout older than the date.
 
 Examples:
-  hevycli workout list                    # List recent workouts (default: 10)
-  hevycli workout list --limit 5          # List 5 workouts
-  hevycli workout list --all              # List all workouts
-  hevycli workout list --since 2024-01-01 # List workouts since date
+  hevycli workout list                    # First page of workouts
+  hevycli workout list --all              # Every workout
+  hevycli workout list --since 2024-01-01 # Workouts since a date
+  hevycli workout list --since 2024-07-01 --until 2024-07-31
+  hevycli workout list --page 2 --limit 5
   hevycli workout list -o json            # Output as JSON`,
 	RunE: runList,
 }
 
 func init() {
-	listCmd.Flags().IntVar(&listLimit, "limit", 10, "Number of workouts to fetch (max 10 per page)")
-	listCmd.Flags().IntVar(&listPage, "page", 1, "Page number for pagination")
-	listCmd.Flags().BoolVar(&listAll, "all", false, "Fetch all workouts (auto-pagination)")
-	listCmd.Flags().StringVar(&listSince, "since", "", "Filter workouts since date (YYYY-MM-DD)")
-	listCmd.Flags().StringVar(&listUntil, "until", "", "Filter workouts until date (YYYY-MM-DD)")
+	registerListFlags(listCmd)
+}
+
+// registerListFlags adds the list flags to cmd. The fetch modes --all,
+// --since/--until and --page/--limit are mutually exclusive.
+func registerListFlags(cmd *cobra.Command) {
+	flags := cmd.Flags()
+	flags.IntVar(&listPage, "page", 1, "Fetch one page: page number")
+	flags.IntVar(&listLimit, "limit", maxListPageSize, "Fetch one page: workouts per page (1-10)")
+	flags.BoolVar(&listAll, "all", false, "Fetch every workout")
+	flags.StringVar(&listSince, "since", "", "Fetch every workout since date (YYYY-MM-DD, UTC)")
+	flags.StringVar(&listUntil, "until", "", "Fetch every workout until the end of date (YYYY-MM-DD, UTC)")
+
+	cmd.MarkFlagsMutuallyExclusive("all", "page")
+	cmd.MarkFlagsMutuallyExclusive("all", "limit")
+	cmd.MarkFlagsMutuallyExclusive("all", "since")
+	cmd.MarkFlagsMutuallyExclusive("all", "until")
+	cmd.MarkFlagsMutuallyExclusive("since", "page")
+	cmd.MarkFlagsMutuallyExclusive("since", "limit")
+	cmd.MarkFlagsMutuallyExclusive("until", "page")
+	cmd.MarkFlagsMutuallyExclusive("until", "limit")
+}
+
+// listOptions are the parsed fetch options of workout list.
+type listOptions struct {
+	all      bool
+	page     int
+	limit    int
+	since    string
+	until    string
+	sinceSet bool
+	untilSet bool
+}
+
+// dateRange holds the parsed --since and --until bounds. A bound is only
+// applied when its has flag is set.
+type dateRange struct {
+	since    time.Time
+	until    time.Time // exclusive: midnight after the --until day
+	hasSince bool
+	hasUntil bool
+}
+
+// dateRange parses the date flags. A flag that was set must hold a valid
+// YYYY-MM-DD date, so --since= and --until= are errors.
+func (o listOptions) dateRange() (dateRange, error) {
+	var r dateRange
+	if o.sinceSet {
+		t, err := time.Parse(dateLayout, o.since)
+		if err != nil {
+			return r, fmt.Errorf("invalid --since %q: use YYYY-MM-DD", o.since)
+		}
+		r.since, r.hasSince = t, true
+	}
+	if o.untilSet {
+		t, err := time.Parse(dateLayout, o.until)
+		if err != nil {
+			return r, fmt.Errorf("invalid --until %q: use YYYY-MM-DD", o.until)
+		}
+		r.until, r.hasUntil = t.Add(24*time.Hour), true
+	}
+	return r, nil
+}
+
+// validate checks the date flags and, in page mode only, the page flags.
+func (o listOptions) validate() error {
+	if o.sinceSet || o.untilSet {
+		_, err := o.dateRange()
+		return err
+	}
+	if o.all {
+		return nil
+	}
+	return cmdutil.ValidatePageFlags(o.page, o.limit, maxListPageSize)
+}
+
+// fetchWorkouts fetches workouts according to opts: every workout with all,
+// a date range with since/until, otherwise one page. The result is never nil,
+// so it encodes as [] in JSON. Date-range results are sorted newest first.
+func fetchWorkouts(client *api.Client, opts listOptions) ([]api.Workout, error) {
+	dates, err := opts.dateRange()
+	if err != nil {
+		return nil, err
+	}
+
+	var workouts []api.Workout
+	if opts.all || dates.hasSince || dates.hasUntil {
+		var stop func([]api.Workout) bool
+		if dates.hasSince {
+			// The API returns workouts newest first, so a page holding a
+			// workout older than --since is the last one that can match.
+			stop = func(page []api.Workout) bool {
+				for _, w := range page {
+					if w.StartTime.Before(dates.since) {
+						return true
+					}
+				}
+				return false
+			}
+		}
+		workouts, err = cmdutil.FetchAllPages(func(page int) ([]api.Workout, int, int, error) {
+			resp, err := client.GetWorkouts(page, maxListPageSize)
+			if err != nil {
+				return nil, 0, 0, err
+			}
+			return resp.Workouts, resp.Page, resp.PageCount, nil
+		}, stop)
+		if err != nil {
+			return nil, err
+		}
+		if dates.hasSince || dates.hasUntil {
+			workouts = filterByDate(workouts, dates)
+			sort.SliceStable(workouts, func(i, j int) bool {
+				return workouts[i].StartTime.After(workouts[j].StartTime)
+			})
+		}
+	} else {
+		resp, err := client.GetWorkouts(opts.page, opts.limit)
+		if err != nil {
+			return nil, err
+		}
+		workouts = resp.Workouts
+	}
+	if workouts == nil {
+		workouts = []api.Workout{}
+	}
+	return workouts, nil
 }
 
 func runList(cmd *cobra.Command, args []string) error {
+	opts := listOptions{
+		all:      listAll,
+		page:     listPage,
+		limit:    listLimit,
+		since:    listSince,
+		until:    listUntil,
+		sinceSet: cmd.Flags().Changed("since"),
+		untilSet: cmd.Flags().Changed("until"),
+	}
+	if err := opts.validate(); err != nil {
+		return err
+	}
+
 	cfg, err := config.Load("")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
@@ -67,40 +225,9 @@ func runList(cmd *cobra.Command, args []string) error {
 		Writer:  os.Stdout,
 	})
 
-	var allWorkouts []api.Workout
-
-	if listAll {
-		// Fetch all workouts with pagination
-		page := 1
-		for {
-			resp, err := client.GetWorkouts(page, 10)
-			if err != nil {
-				return fmt.Errorf("failed to fetch workouts: %w", err)
-			}
-			allWorkouts = append(allWorkouts, resp.Workouts...)
-
-			if page >= resp.PageCount {
-				break
-			}
-			page++
-		}
-	} else {
-		// Fetch single page
-		pageSize := listLimit
-		if pageSize > 10 {
-			pageSize = 10 // API max is 10
-		}
-
-		resp, err := client.GetWorkouts(listPage, pageSize)
-		if err != nil {
-			return fmt.Errorf("failed to fetch workouts: %w", err)
-		}
-		allWorkouts = resp.Workouts
-	}
-
-	// Filter by date if specified
-	if listSince != "" || listUntil != "" {
-		allWorkouts = filterByDate(allWorkouts, listSince, listUntil)
+	allWorkouts, err := fetchWorkouts(client, opts)
+	if err != nil {
+		return fmt.Errorf("failed to fetch workouts: %w", err)
 	}
 
 	// Format output
@@ -144,36 +271,19 @@ func runList(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func filterByDate(workouts []api.Workout, since, until string) []api.Workout {
+// filterByDate returns the workouts that start within the date range:
+// at or after since, and before the midnight following the until day.
+func filterByDate(workouts []api.Workout, r dateRange) []api.Workout {
 	var filtered []api.Workout
-
-	var sinceDate, untilDate time.Time
-	var hasSince, hasUntil bool
-
-	if since != "" {
-		if t, err := time.Parse("2006-01-02", since); err == nil {
-			sinceDate = t
-			hasSince = true
-		}
-	}
-
-	if until != "" {
-		if t, err := time.Parse("2006-01-02", until); err == nil {
-			untilDate = t.Add(24 * time.Hour) // Include the entire day
-			hasUntil = true
-		}
-	}
-
 	for _, w := range workouts {
-		if hasSince && w.StartTime.Before(sinceDate) {
+		if r.hasSince && w.StartTime.Before(r.since) {
 			continue
 		}
-		if hasUntil && w.StartTime.After(untilDate) {
+		if r.hasUntil && !w.StartTime.Before(r.until) {
 			continue
 		}
 		filtered = append(filtered, w)
 	}
-
 	return filtered
 }
 
