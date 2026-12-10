@@ -1,9 +1,16 @@
 package routine
 
 import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strconv"
 	"testing"
 
+	"github.com/spf13/cobra"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
 )
@@ -33,4 +40,147 @@ func TestFilterByFolder(t *testing.T) {
 			assert.Equal(t, tt.want, got)
 		})
 	}
+}
+
+// TestListFetchModes checks that the fetch modes are mutually exclusive.
+func TestListFetchModes(t *testing.T) {
+	tests := []struct {
+		name    string
+		args    []string
+		wantErr string
+	}{
+		{name: "bare"},
+		{name: "all", args: []string{"--all"}},
+		{name: "page and limit", args: []string{"--page", "2", "--limit", "5"}},
+		{name: "folder", args: []string{"--folder", "3"}},
+		{name: "all and page", args: []string{"--all", "--page", "2"}, wantErr: "[all page] were all set"},
+		{name: "all and limit", args: []string{"--all", "--limit", "5"}, wantErr: "[all limit] were all set"},
+		{name: "folder and page", args: []string{"--folder", "3", "--page", "2"}, wantErr: "[folder page] were all set"},
+		{name: "folder and limit", args: []string{"--folder", "3", "--limit", "2"}, wantErr: "[folder limit] were all set"},
+		{name: "folder and all", args: []string{"--folder", "3", "--all"}, wantErr: "[all folder] were all set"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			cmd := &cobra.Command{
+				Use:           "list",
+				SilenceUsage:  true,
+				SilenceErrors: true,
+				RunE:          func(*cobra.Command, []string) error { return nil },
+			}
+			registerListFlags(cmd)
+			cmd.SetArgs(tt.args)
+
+			err := cmd.Execute()
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
+		})
+	}
+}
+
+func TestListOptionsValidate(t *testing.T) {
+	tests := []struct {
+		name    string
+		opts    listOptions
+		wantErr string
+	}{
+		{name: "defaults", opts: listOptions{page: 1, limit: 10}},
+		{name: "limit 11", opts: listOptions{page: 1, limit: 11}, wantErr: "invalid --limit 11: must be between 1 and 10"},
+		{name: "limit 0", opts: listOptions{page: 1, limit: 0}, wantErr: "invalid --limit 0"},
+		{name: "page 0", opts: listOptions{page: 0, limit: 10}, wantErr: "invalid --page 0: must be a positive integer"},
+		{name: "all skips page checks", opts: listOptions{all: true, page: 1, limit: 10}},
+		{name: "folder", opts: listOptions{folder: 5, folderSet: true}},
+		{name: "folder 0", opts: listOptions{folder: 0, folderSet: true}, wantErr: "invalid folder ID 0"},
+		{name: "folder negative", opts: listOptions{folder: -1, folderSet: true}, wantErr: "invalid folder ID -1"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			err := tt.opts.validate()
+			if tt.wantErr == "" {
+				assert.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.Contains(t, err.Error(), tt.wantErr)
+		})
+	}
+}
+
+// routinesClient serves the given pages of routines, each routine being
+// {id, folder_id}, and records the requested pageSize values.
+func routinesClient(t *testing.T, pages [][][2]int, pageSizes *[]string) *api.Client {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+		*pageSizes = append(*pageSizes, r.URL.Query().Get("pageSize"))
+		var items []map[string]any
+		if page >= 1 && page <= len(pages) {
+			for _, rt := range pages[page-1] {
+				items = append(items, map[string]any{"id": fmt.Sprintf("r%d", rt[0]), "folder_id": rt[1]})
+			}
+		}
+		body, _ := json.Marshal(map[string]any{"page": page, "page_count": len(pages), "routines": items})
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write(body)
+	}))
+	t.Cleanup(srv.Close)
+	return api.NewClient("k", api.WithBaseURL(srv.URL))
+}
+
+func TestFetchRoutines(t *testing.T) {
+	pages := [][][2]int{{{1, 1}, {2, 2}}, {{3, 2}, {4, 1}}}
+
+	t.Run("folder finds routine on page 2", func(t *testing.T) {
+		var sizes []string
+		client := routinesClient(t, pages, &sizes)
+		got, err := fetchRoutines(client, listOptions{folder: 2, folderSet: true})
+		require.NoError(t, err)
+		require.Len(t, got, 2)
+		assert.Equal(t, "r2", got[0].ID)
+		assert.Equal(t, "r3", got[1].ID)
+		assert.Equal(t, []string{"10", "10"}, sizes)
+	})
+
+	t.Run("no-match folder gives empty slice", func(t *testing.T) {
+		var sizes []string
+		client := routinesClient(t, pages, &sizes)
+		got, err := fetchRoutines(client, listOptions{folder: 99, folderSet: true})
+		require.NoError(t, err)
+		assert.NotNil(t, got)
+		assert.Empty(t, got)
+		out, err := json.Marshal(got)
+		require.NoError(t, err)
+		assert.Equal(t, "[]", string(out))
+	})
+
+	t.Run("all fetches every page", func(t *testing.T) {
+		var sizes []string
+		client := routinesClient(t, pages, &sizes)
+		got, err := fetchRoutines(client, listOptions{all: true})
+		require.NoError(t, err)
+		assert.Len(t, got, 4)
+	})
+
+	t.Run("page mode requests one page", func(t *testing.T) {
+		var sizes []string
+		client := routinesClient(t, pages, &sizes)
+		got, err := fetchRoutines(client, listOptions{page: 2, limit: 3})
+		require.NoError(t, err)
+		assert.Len(t, got, 2)
+		assert.Equal(t, []string{"3"}, sizes)
+	})
+
+	t.Run("empty feed gives empty slice", func(t *testing.T) {
+		var sizes []string
+		client := routinesClient(t, nil, &sizes)
+		got, err := fetchRoutines(client, listOptions{page: 1, limit: 10})
+		require.NoError(t, err)
+		assert.NotNil(t, got)
+		assert.Empty(t, got)
+	})
 }
