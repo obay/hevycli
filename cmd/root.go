@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"fmt"
 	"os"
 
@@ -13,6 +14,7 @@ import (
 	"github.com/obay/hevycli/cmd/routine"
 	"github.com/obay/hevycli/cmd/stats"
 	"github.com/obay/hevycli/cmd/workout"
+	"github.com/obay/hevycli/internal/api"
 	internalConfig "github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
@@ -66,8 +68,19 @@ func Execute() {
 		} else {
 			fmt.Fprintln(os.Stderr, "Error:", err)
 		}
-		os.Exit(1)
+		os.Exit(exitCode(err))
 	}
+}
+
+// exitCode returns the process exit code for err: the code mapped from the
+// first *api.APIError in err's chain, or api.ExitGeneralError otherwise.
+// Commands wrap API errors with %w, so a type assertion is not enough.
+func exitCode(err error) int {
+	var apiErr *api.APIError
+	if errors.As(err, &apiErr) {
+		return apiErr.ExitCode()
+	}
+	return api.ExitGeneralError
 }
 
 func init() {
