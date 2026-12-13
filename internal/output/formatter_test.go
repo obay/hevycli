@@ -1,6 +1,8 @@
 package output
 
 import (
+	"errors"
+	"fmt"
 	"os"
 	"testing"
 
@@ -81,6 +83,21 @@ func TestJSONFormatter_FormatError(t *testing.T) {
 	result := f.FormatError(assert.AnError)
 	assert.Contains(t, result, `"error"`)
 	assert.Contains(t, result, `"message"`)
+}
+
+// codedError mimics api.APIError without importing the api package.
+type codedError struct{ code string }
+
+func (e *codedError) Error() string { return e.code + ": boom" }
+func (e *codedError) Code() string  { return e.code }
+
+func TestJSONFormatter_FormatError_Code(t *testing.T) {
+	f := NewJSONFormatter(Options{})
+
+	wrapped := fmt.Errorf("failed to fetch routine: %w", &codedError{code: "NOT_FOUND"})
+	assert.Contains(t, f.FormatError(wrapped), `"code": "NOT_FOUND"`)
+
+	assert.NotContains(t, f.FormatError(errors.New("plain")), `"code"`)
 }
 
 func TestPlainFormatter_Format(t *testing.T) {
