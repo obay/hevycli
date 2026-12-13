@@ -67,10 +67,10 @@ func TestEventType_Values(t *testing.T) {
 	assert.Equal(t, EventType("deleted"), EventTypeDeleted)
 }
 
-// routineAPIJSON mirrors a GET /routines/{id} response body, including the
-// fields an update must carry back: rest_seconds, custom_metric, rep_range
+// routineAPIBody mirrors the routine in a GET /routines/{id} response, including
+// the fields an update must carry back: rest_seconds, custom_metric, rep_range
 // and a whole-number distance_meters (the request types take whole meters).
-const routineAPIJSON = `{"routine": {
+const routineAPIBody = `{
 	"id": "r1",
 	"title": "Pull",
 	"folder_id": 42,
@@ -94,11 +94,28 @@ const routineAPIJSON = `{"routine": {
 			"rep_range": {"start": 8, "end": 12.5}
 		}]
 	}]
-}}`
+}`
+
+// routineResponseForms wraps routineAPIBody in each shape RoutineResponse must
+// accept: the wrapped object (the spec) and the one-item array the API returns
+// for create and update.
+var routineResponseForms = map[string]string{
+	"object": `{"routine": ` + routineAPIBody + `}`,
+	"array":  `{"routine": [` + routineAPIBody + `]}`,
+}
 
 func TestRoutineDecode_KeepsUpdateFields(t *testing.T) {
+	for name, data := range routineResponseForms {
+		t.Run(name, func(t *testing.T) {
+			testRoutineDecodeKeepsUpdateFields(t, data)
+		})
+	}
+}
+
+func testRoutineDecodeKeepsUpdateFields(t *testing.T, data string) {
+	t.Helper()
 	var resp RoutineResponse
-	require.NoError(t, json.Unmarshal([]byte(routineAPIJSON), &resp))
+	require.NoError(t, json.Unmarshal([]byte(data), &resp))
 
 	ex := resp.Routine.Exercises[0]
 	require.NotNil(t, ex.RestSeconds)
@@ -118,8 +135,17 @@ func TestRoutineDecode_KeepsUpdateFields(t *testing.T) {
 // the JSON hevycli prints for a routine must decode into an update request
 // without dropping fields, because PUT /routines/{id} replaces the routine.
 func TestRoutineGetEditUpdate_RoundTrip(t *testing.T) {
+	for name, data := range routineResponseForms {
+		t.Run(name, func(t *testing.T) {
+			testRoutineGetEditUpdateRoundTrip(t, data)
+		})
+	}
+}
+
+func testRoutineGetEditUpdateRoundTrip(t *testing.T, data string) {
+	t.Helper()
 	var resp RoutineResponse
-	require.NoError(t, json.Unmarshal([]byte(routineAPIJSON), &resp))
+	require.NoError(t, json.Unmarshal([]byte(data), &resp))
 
 	printed, err := json.Marshal(resp.Routine)
 	require.NoError(t, err)
@@ -213,4 +239,70 @@ func putBody(t *testing.T, req any, key string) map[string]any {
 	body, ok := wrapped[key]
 	require.True(t, ok, "request body has no %q key", key)
 	return body
+}
+
+func TestRoutineResponse_Shapes(t *testing.T) {
+	const r = `{"id":"r1","title":"Pull"}`
+	tests := []struct {
+		name    string
+		data    string
+		wantErr string
+	}{
+		{name: "object", data: `{"routine":` + r + `}`},
+		{name: "one-item array", data: `{"routine":[` + r + `]}`},
+		{name: "empty array", data: `{"routine":[]}`, wantErr: "has 0 items, want 1"},
+		{name: "two items", data: `{"routine":[` + r + `,` + r + `]}`, wantErr: "has 2 items, want 1"},
+		{name: "null", data: `{"routine":null}`, wantErr: `has no "routine"`},
+		{name: "bare routine", data: r, wantErr: `has no "routine"`},
+		{name: "empty object", data: `{"routine":{}}`, wantErr: `has no "id"`},
+		{name: "empty item", data: `{"routine":[{}]}`, wantErr: `has no "id"`},
+		{name: "null item", data: `{"routine":[null]}`, wantErr: `has no "id"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var resp RoutineResponse
+			err := json.Unmarshal([]byte(tt.data), &resp)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "routine response "+tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "r1", resp.Routine.ID)
+			assert.Equal(t, "Pull", resp.Routine.Title)
+		})
+	}
+}
+
+func TestWorkoutResponse_Shapes(t *testing.T) {
+	const w = `{"id":"w1","title":"Legs"}`
+	tests := []struct {
+		name    string
+		data    string
+		wantErr string
+	}{
+		{name: "object", data: `{"workout":` + w + `}`},
+		{name: "one-item array", data: `{"workout":[` + w + `]}`},
+		{name: "bare workout", data: w},
+		{name: "null with bare id", data: `{"workout":null,"id":"w1","title":"Legs"}`},
+		{name: "empty array", data: `{"workout":[]}`, wantErr: "has 0 items, want 1"},
+		{name: "two items", data: `{"workout":[` + w + `,` + w + `]}`, wantErr: "has 2 items, want 1"},
+		{name: "null", data: `{"workout":null}`, wantErr: `has no "workout" or "id"`},
+		{name: "empty body", data: `{}`, wantErr: `has no "workout" or "id"`},
+		{name: "empty item", data: `{"workout":[{}]}`, wantErr: `has no "workout" or "id"`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var resp WorkoutResponse
+			err := json.Unmarshal([]byte(tt.data), &resp)
+			if tt.wantErr != "" {
+				require.Error(t, err)
+				assert.Contains(t, err.Error(), "workout response "+tt.wantErr)
+				return
+			}
+			require.NoError(t, err)
+			assert.Equal(t, "w1", resp.Workout.ID)
+			assert.Equal(t, "Legs", resp.Workout.Title)
+		})
+	}
 }
