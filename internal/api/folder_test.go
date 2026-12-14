@@ -107,13 +107,11 @@ func TestRoutineFolderRequests(t *testing.T) {
 	updated, err := c.UpdateRoutineFolder(42, &UpdateRoutineFolderRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, 42, updated.ID)
-	require.NoError(t, c.DeleteRoutineFolder(42))
 
-	require.Len(t, got, 2)
+	require.Len(t, got, 1)
 	assert.Equal(t, "PUT", got[0].method)
 	assert.Equal(t, "/routine_folders/42", got[0].path)
 	assert.NotEmpty(t, got[0].body)
-	assert.Equal(t, seen{"DELETE", "/routine_folders/42", ""}, got[1])
 
 	_, err = c.GetRoutineFolder(404)
 	var apiErr *APIError

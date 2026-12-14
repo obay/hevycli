@@ -105,6 +105,24 @@ func init() {
 	rootCmd.AddCommand(stats.Cmd)
 	rootCmd.AddCommand(completion.Cmd)
 	rootCmd.AddCommand(versionCmd)
+
+	rejectUnknownSubcommands(rootCmd)
+}
+
+// rejectUnknownSubcommands makes every command group below root fail on an
+// unknown subcommand, such as the removed "workout delete". Without this,
+// cobra prints the group's help and exits 0 for a group that has no Run, so
+// a script would read the typo or removed command as a success.
+func rejectUnknownSubcommands(root *cobra.Command) {
+	for _, c := range root.Commands() {
+		if c.HasSubCommands() && !c.Runnable() {
+			c.Args = cobra.NoArgs
+			c.RunE = func(cmd *cobra.Command, args []string) error {
+				return cmd.Help()
+			}
+		}
+		rejectUnknownSubcommands(c)
+	}
 }
 
 // initializeApp loads configuration and sets up the formatter

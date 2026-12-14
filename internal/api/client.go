@@ -295,18 +295,6 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 	return &result.Workout, nil
 }
 
-// DeleteWorkout deletes a workout by ID
-func (c *Client) DeleteWorkout(id string) error {
-	resp, err := c.httpClient.R().
-		Delete("/workouts/" + id)
-
-	if err != nil {
-		return requestError("delete workout", err)
-	}
-
-	return c.handleResponse(resp)
-}
-
 // CreateRoutine creates a new routine
 func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 	var result RoutineResponse
@@ -466,18 +454,6 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 	return &result, nil
 }
 
-// DeleteRoutine deletes a routine by ID
-func (c *Client) DeleteRoutine(id string) error {
-	resp, err := c.httpClient.R().
-		Delete("/routines/" + id)
-
-	if err != nil {
-		return requestError("delete routine", err)
-	}
-
-	return c.handleResponse(resp)
-}
-
 // UpdateRoutineFolder updates an existing routine folder
 func (c *Client) UpdateRoutineFolder(id int, req *UpdateRoutineFolderRequest) (*RoutineFolder, error) {
 	var result RoutineFolderResponse
@@ -495,18 +471,6 @@ func (c *Client) UpdateRoutineFolder(id int, req *UpdateRoutineFolderRequest) (*
 	}
 
 	return &result.RoutineFolder, nil
-}
-
-// DeleteRoutineFolder deletes a routine folder by ID
-func (c *Client) DeleteRoutineFolder(id int) error {
-	resp, err := c.httpClient.R().
-		Delete("/routine_folders/" + strconv.Itoa(id))
-
-	if err != nil {
-		return requestError("delete routine folder", err)
-	}
-
-	return c.handleResponse(resp)
 }
 
 // decodeError marks an error returned while unmarshaling a response body.
