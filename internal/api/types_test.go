@@ -306,3 +306,46 @@ func TestWorkoutResponse_Shapes(t *testing.T) {
 		})
 	}
 }
+
+func TestSetDecode_RoundsDecimals(t *testing.T) {
+	intPtr := func(n int) *int { return &n }
+	tests := []struct {
+		name         string
+		data         string
+		wantReps     *int
+		wantDuration *int
+	}{
+		{name: "whole", data: `{"reps": 8, "duration_seconds": 45}`, wantReps: intPtr(8), wantDuration: intPtr(45)},
+		{name: "round down", data: `{"reps": 8.4}`, wantReps: intPtr(8)},
+		{name: "half rounds up", data: `{"reps": 8.5, "duration_seconds": 45.5}`, wantReps: intPtr(9), wantDuration: intPtr(46)},
+		{name: "null", data: `{"reps": null, "duration_seconds": null}`},
+		{name: "missing", data: `{}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var s Set
+			require.NoError(t, json.Unmarshal([]byte(tt.data), &s))
+			assert.Equal(t, tt.wantReps, s.Reps)
+			assert.Equal(t, tt.wantDuration, s.DurationSeconds)
+		})
+	}
+
+	t.Run("other fields unchanged", func(t *testing.T) {
+		var s Set
+		data := `{"index": 2, "type": "warmup", "weight_kg": 60.5, "reps": 7.6, "rpe": 8.5, "distance_meters": 30, "custom_metric": 1.5, "rep_range": {"start": 8, "end": 12}}`
+		require.NoError(t, json.Unmarshal([]byte(data), &s))
+		assert.Equal(t, 2, s.Index)
+		assert.Equal(t, SetTypeWarmup, s.SetType)
+		assert.Equal(t, 60.5, *s.WeightKg)
+		assert.Equal(t, 8, *s.Reps)
+		assert.Equal(t, 8.5, *s.RPE)
+		assert.Equal(t, 30.0, *s.DistanceMeters)
+		assert.Equal(t, 1.5, *s.CustomMetric)
+		assert.Equal(t, 12.0, *s.RepRange.End)
+	})
+
+	t.Run("non-number is an error", func(t *testing.T) {
+		var s Set
+		assert.Error(t, json.Unmarshal([]byte(`{"reps": "eight"}`), &s))
+	})
+}
