@@ -4,14 +4,12 @@ import "fmt"
 
 // Exit codes for different error types
 const (
-	ExitSuccess         = 0
-	ExitGeneralError    = 1
-	ExitInvalidArgs     = 2
-	ExitAuthError       = 3
-	ExitRateLimited     = 4
-	ExitNetworkError    = 5
-	ExitNotFound        = 6
-	ExitValidationError = 7
+	ExitSuccess      = 0
+	ExitGeneralError = 1
+	ExitAuthError    = 3
+	ExitRateLimited  = 4
+	ExitNetworkError = 5
+	ExitNotFound     = 6
 )
 
 // APIError represents an error from the Hevy API
@@ -45,8 +43,6 @@ func (e *APIError) ExitCode() int {
 		return ExitNetworkError
 	case "NOT_FOUND":
 		return ExitNotFound
-	case "VALIDATION_ERROR":
-		return ExitValidationError
 	default:
 		return ExitGeneralError
 	}
