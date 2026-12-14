@@ -18,23 +18,25 @@ type ExerciseItem struct {
 	exercise api.ExerciseTemplate
 }
 
-func (i ExerciseItem) Title() string       { return i.exercise.Title }
-func (i ExerciseItem) Description() string { return i.exercise.PrimaryMuscleGroup + " • " + i.exercise.Equipment }
+func (i ExerciseItem) Title() string { return i.exercise.Title }
+func (i ExerciseItem) Description() string {
+	return i.exercise.PrimaryMuscleGroup + " • " + i.exercise.Equipment
+}
 func (i ExerciseItem) FilterValue() string { return i.exercise.Title }
 
 // SearchModel is the interactive exercise search model
 type SearchModel struct {
-	client     *api.Client
-	textInput  textinput.Model
-	list       list.Model
-	exercises  []api.ExerciseTemplate
-	filtered   []api.ExerciseTemplate
-	loading    bool
-	err        error
-	selected   *api.ExerciseTemplate
-	quitting   bool
-	width      int
-	height     int
+	client    *api.Client
+	textInput textinput.Model
+	list      list.Model
+	exercises []api.ExerciseTemplate
+	filtered  []api.ExerciseTemplate
+	loading   bool
+	err       error
+	selected  *api.ExerciseTemplate
+	quitting  bool
+	width     int
+	height    int
 }
 
 // NewSearchModel creates a new exercise search model

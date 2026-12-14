@@ -52,18 +52,18 @@ type SummaryStats struct {
 		TotalDurationHours     float64 `json:"total_duration_hours"`
 	} `json:"workouts"`
 	Volume struct {
-		TotalKg            float64 `json:"total_kg"`
-		AveragePerWorkout  float64 `json:"average_per_workout_kg"`
+		TotalKg           float64 `json:"total_kg"`
+		AveragePerWorkout float64 `json:"average_per_workout_kg"`
 	} `json:"volume"`
 	Exercises struct {
-		UniqueCount   int                 `json:"unique_count"`
-		TotalSets     int                 `json:"total_sets"`
-		MostFrequent  []ExerciseFrequency `json:"most_frequent"`
+		UniqueCount  int                 `json:"unique_count"`
+		TotalSets    int                 `json:"total_sets"`
+		MostFrequent []ExerciseFrequency `json:"most_frequent"`
 	} `json:"exercises"`
 	Consistency struct {
-		WorkoutsPerWeek    float64 `json:"workouts_per_week"`
-		LongestStreakDays  int     `json:"longest_streak_days"`
-		CurrentStreakDays  int     `json:"current_streak_days"`
+		WorkoutsPerWeek   float64 `json:"workouts_per_week"`
+		LongestStreakDays int     `json:"longest_streak_days"`
+		CurrentStreakDays int     `json:"current_streak_days"`
 	} `json:"consistency"`
 }
 

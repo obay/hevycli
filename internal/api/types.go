@@ -138,8 +138,8 @@ type RoutinesResponse struct {
 
 // RoutineFoldersResponse represents the /routine_folders endpoint response
 type RoutineFoldersResponse struct {
-	Page          int             `json:"page"`
-	PageCount     int             `json:"page_count"`
+	Page           int             `json:"page"`
+	PageCount      int             `json:"page_count"`
 	RoutineFolders []RoutineFolder `json:"routine_folders"`
 }
 
@@ -331,14 +331,14 @@ type RoutineFolderResponse struct {
 type ExerciseType string
 
 const (
-	ExerciseTypeWeightReps           ExerciseType = "weight_reps"
-	ExerciseTypeRepsOnly             ExerciseType = "reps_only"
-	ExerciseTypeBodyweightReps       ExerciseType = "bodyweight_reps"
-	ExerciseTypeBodyweightAssisted   ExerciseType = "bodyweight_assisted_reps"
-	ExerciseTypeDuration             ExerciseType = "duration"
-	ExerciseTypeWeightDuration       ExerciseType = "weight_duration"
-	ExerciseTypeDistanceDuration     ExerciseType = "distance_duration"
-	ExerciseTypeShortDistanceWeight  ExerciseType = "short_distance_weight"
+	ExerciseTypeWeightReps          ExerciseType = "weight_reps"
+	ExerciseTypeRepsOnly            ExerciseType = "reps_only"
+	ExerciseTypeBodyweightReps      ExerciseType = "bodyweight_reps"
+	ExerciseTypeBodyweightAssisted  ExerciseType = "bodyweight_assisted_reps"
+	ExerciseTypeDuration            ExerciseType = "duration"
+	ExerciseTypeWeightDuration      ExerciseType = "weight_duration"
+	ExerciseTypeDistanceDuration    ExerciseType = "distance_duration"
+	ExerciseTypeShortDistanceWeight ExerciseType = "short_distance_weight"
 )
 
 // MuscleGroup represents muscle groups for exercises
