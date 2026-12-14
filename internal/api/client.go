@@ -454,25 +454,6 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 	return &result, nil
 }
 
-// UpdateRoutineFolder updates an existing routine folder
-func (c *Client) UpdateRoutineFolder(id int, req *UpdateRoutineFolderRequest) (*RoutineFolder, error) {
-	var result RoutineFolderResponse
-	resp, err := c.httpClient.R().
-		SetBody(req).
-		SetResult(&result).
-		Put("/routine_folders/" + strconv.Itoa(id))
-
-	if err != nil {
-		return nil, requestError("update routine folder", err)
-	}
-
-	if err := c.handleResponse(resp); err != nil {
-		return nil, err
-	}
-
-	return &result.RoutineFolder, nil
-}
-
 // decodeError marks an error returned while unmarshaling a response body.
 type decodeError struct{ err error }
 
