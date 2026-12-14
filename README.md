@@ -200,12 +200,10 @@ hevycli workout create --file /tmp/workout.json --output json
 |------|---------|
 | 0 | Success |
 | 1 | General error |
-| 2 | Invalid arguments (reserved; argument errors currently exit 1) |
 | 3 | API authentication error |
 | 4 | API rate limit exceeded |
 | 5 | Network error |
 | 6 | Resource not found |
-| 7 | Validation error |
 
 ### Error Codes
 

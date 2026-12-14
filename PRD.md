@@ -704,12 +704,10 @@ hevycli workout update <id> --file /tmp/updated.json --output json
 |------|---------|
 | 0 | Success |
 | 1 | General error |
-| 2 | Invalid arguments |
 | 3 | API authentication error |
 | 4 | API rate limit exceeded |
 | 5 | Network error |
 | 6 | Resource not found |
-| 7 | Validation error |
 
 ---
 
