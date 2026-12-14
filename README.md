@@ -9,7 +9,7 @@ A powerful command-line interface for the [Hevy](https://www.hevyapp.com/) fitne
 
 ## Features
 
-- **Full CRUD Operations** - Manage workouts, routines, exercises, and folders
+- **Read and write** - View, create and update workouts and routines; view and create folders and custom exercises. The Hevy API cannot delete anything or rename folders; do that in the Hevy app
 - **Analytics & Stats** - Track progress, view personal records, workout summaries
 - **Interactive TUI** - Terminal UI for workout sessions, exercise search, routine builder
 - **Multiple Output Formats** - JSON, table, and plain text for scripting

@@ -1,7 +1,6 @@
 package api
 
 import (
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -88,32 +87,12 @@ func TestRoutineFolderDecode(t *testing.T) {
 	assert.Equal(t, 42, created.ID)
 }
 
-func TestRoutineFolderRequests(t *testing.T) {
-	type seen struct{ method, path, body string }
-	var got []seen
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		got = append(got, seen{r.Method, r.URL.Path, string(b)})
-		if r.URL.Path == "/routine_folders/404" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"routine_folder":` + folderJSON + `}`))
-	}))
+func TestGetRoutineFolder_NotFound(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 	c := NewClient("k", WithBaseURL(srv.URL))
 
-	updated, err := c.UpdateRoutineFolder(42, &UpdateRoutineFolderRequest{})
-	require.NoError(t, err)
-	assert.Equal(t, 42, updated.ID)
-
-	require.Len(t, got, 1)
-	assert.Equal(t, "PUT", got[0].method)
-	assert.Equal(t, "/routine_folders/42", got[0].path)
-	assert.NotEmpty(t, got[0].body)
-
-	_, err = c.GetRoutineFolder(404)
+	_, err := c.GetRoutineFolder(404)
 	var apiErr *APIError
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, "NOT_FOUND", apiErr.Code())

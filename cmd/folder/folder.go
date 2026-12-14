@@ -16,8 +16,7 @@ var Cmd = &cobra.Command{
 Examples:
   hevycli folder list             # List all folders
   hevycli folder get <id>         # Get folder details
-  hevycli folder create "Name"    # Create new folder
-  hevycli folder update <id> --title "New Name"  # Update folder`,
+  hevycli folder create "Name"    # Create new folder`,
 }
 
 // parseFolderID parses a folder ID given on the command line or returned by
@@ -33,5 +32,5 @@ func parseFolderID(s string) (int, error) {
 func init() {
 	Cmd.AddCommand(listCmd)
 	Cmd.AddCommand(getCmd)
-	// createCmd and updateCmd are added in their respective init()
+	// createCmd is added in its init()
 }
