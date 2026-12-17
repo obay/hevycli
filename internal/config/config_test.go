@@ -3,6 +3,7 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -133,4 +134,16 @@ func TestEnsureConfigDir(t *testing.T) {
 	// Verify directory exists
 	_, err = os.Stat(ConfigDir())
 	assert.NoError(t, err)
+}
+
+// HEV-7: no test in this package may read or write the developer's real
+// ~/.hevycli. Every test must see a home directory under the temp dir.
+func TestTestsUseTemporaryHome(t *testing.T) {
+	tmp, err := filepath.EvalSymlinks(os.TempDir())
+	require.NoError(t, err)
+	dir, err := filepath.EvalSymlinks(filepath.Dir(ConfigDir()))
+	require.NoError(t, err, "home directory used by ConfigDir must exist")
+
+	assert.True(t, strings.HasPrefix(dir, tmp+string(filepath.Separator)),
+		"ConfigDir() = %q must be under the temp dir %q, not the real home", ConfigDir(), tmp)
 }
