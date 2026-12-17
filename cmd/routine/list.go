@@ -114,26 +114,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		}
 		fmt.Println(out)
 	} else {
-		table := output.NewSimpleTable([]string{"ID", "Title", "Exercises", "Folder", "Updated"})
-
-		for _, r := range allRoutines {
-			folder := "-"
-			if r.FolderID != nil {
-				folder = strconv.Itoa(*r.FolderID)
-			}
-
-			updated := r.UpdatedAt.Format(cfg.Display.DateFormat)
-
-			table.AddRow(
-				r.ID,
-				truncateString(r.Title, 30),
-				fmt.Sprintf("%d", len(r.Exercises)),
-				truncateString(folder, 15),
-				updated,
-			)
-		}
-
-		out, err := formatter.Format(table)
+		out, err := formatter.Format(routineTable(allRoutines, cfg))
 		if err != nil {
 			return err
 		}
@@ -145,6 +126,30 @@ func runList(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+// routineTable builds the human-readable routine list.
+func routineTable(routines []api.Routine, cfg *config.Config) *output.SimpleTable {
+	table := output.NewSimpleTable([]string{"ID", "Title", "Exercises", "Folder", "Updated"})
+
+	for _, r := range routines {
+		folder := "-"
+		if r.FolderID != nil {
+			folder = strconv.Itoa(*r.FolderID)
+		}
+
+		updated := r.UpdatedAt.Format(cfg.Display.DateFormat)
+
+		table.AddRow(
+			r.ID,
+			truncateString(r.Title, 30),
+			fmt.Sprintf("%d", len(r.Exercises)),
+			truncateString(folder, 15),
+			updated,
+		)
+	}
+
+	return table
 }
 
 func truncateString(s string, maxLen int) string {

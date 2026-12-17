@@ -106,19 +106,7 @@ func runList(cmd *cobra.Command, args []string) error {
 			return nil
 		}
 
-		table := output.NewSimpleTable([]string{"ID", "Title", "Index", "Updated"})
-
-		for _, f := range allFolders {
-			updated := f.UpdatedAt.Format(cfg.Display.DateFormat)
-			table.AddRow(
-				strconv.Itoa(f.ID),
-				f.Title,
-				fmt.Sprintf("%d", f.Index),
-				updated,
-			)
-		}
-
-		out, err := formatter.Format(table)
+		out, err := formatter.Format(folderTable(allFolders, cfg))
 		if err != nil {
 			return err
 		}
@@ -130,4 +118,21 @@ func runList(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+// folderTable builds the human-readable folder list.
+func folderTable(folders []api.RoutineFolder, cfg *config.Config) *output.SimpleTable {
+	table := output.NewSimpleTable([]string{"ID", "Title", "Index", "Updated"})
+
+	for _, f := range folders {
+		updated := f.UpdatedAt.Format(cfg.Display.DateFormat)
+		table.AddRow(
+			strconv.Itoa(f.ID),
+			f.Title,
+			fmt.Sprintf("%d", f.Index),
+			updated,
+		)
+	}
+
+	return table
 }
