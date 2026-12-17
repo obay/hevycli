@@ -208,6 +208,20 @@ hevycli workout create --file /tmp/workout.json --output json
 | 6 | Resource not found |
 | 7 | Validation error |
 
+### Error Codes
+
+With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ...}}`. The `code` is one of:
+
+| Code | Exit code | Meaning |
+|------|-----------|---------|
+| `INVALID_API_KEY` | 3 | The API key is missing, invalid or expired |
+| `FORBIDDEN` | 1 | Access forbidden (the Hevy API requires Hevy Pro) |
+| `NOT_FOUND` | 6 | The resource does not exist |
+| `RATE_LIMITED` | 4 | Too many requests; try again later |
+| `API_ERROR` | 1 | The API returned another error status |
+| `NETWORK_ERROR` | 5 | The request could not be sent or its response could not be read |
+| `DECODE_ERROR` | 1 | The response was received but did not match the expected format |
+
 ## Development
 
 ### Build from Source
