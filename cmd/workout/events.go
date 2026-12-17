@@ -135,7 +135,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 				event.ID,
 				event.WorkoutID,
 				typeStr,
-				event.Timestamp.Format("2006-01-02 15:04:05"),
+				event.Timestamp.Local().Format("2006-01-02 15:04:05"),
 			}
 		}
 
