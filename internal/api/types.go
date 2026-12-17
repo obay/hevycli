@@ -1,6 +1,11 @@
 package api
 
-import "time"
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"time"
+)
 
 // Workout represents a workout session
 type Workout struct {
@@ -207,10 +212,13 @@ type CreateRoutineRequest struct {
 	Routine CreateRoutineData `json:"routine"`
 }
 
-// CreateRoutineData represents the routine data for creation
+// CreateRoutineData represents the routine data for creation. FolderID is
+// always sent: null puts the routine in the default "My Routines" folder, and
+// the API rejects a request that leaves the key out ("Invalid routine folder
+// id: undefined").
 type CreateRoutineData struct {
 	Title     string                  `json:"title"`
-	FolderID  *int                    `json:"folder_id,omitempty"`
+	FolderID  *int                    `json:"folder_id"`
 	Notes     *string                 `json:"notes,omitempty"`
 	Exercises []CreateRoutineExercise `json:"exercises"`
 }
@@ -278,9 +286,38 @@ type WorkoutResponse struct {
 	Workout Workout `json:"workout"`
 }
 
-// RoutineResponse represents the response from POST/PUT /routines
+// RoutineResponse represents the response from POST/PUT /routines.
+// The API wraps the routine in an array ({"routine": [ {...} ]}); a single
+// object is accepted too.
 type RoutineResponse struct {
 	Routine Routine `json:"routine"`
+}
+
+// UnmarshalJSON decodes "routine" as either an array holding one routine or a
+// single routine object. A response without a routine is an error.
+func (r *RoutineResponse) UnmarshalJSON(data []byte) error {
+	var raw struct {
+		Routine json.RawMessage `json:"routine"`
+	}
+	if err := json.Unmarshal(data, &raw); err != nil {
+		return err
+	}
+	body := bytes.TrimSpace(raw.Routine)
+	if len(body) == 0 || bytes.Equal(body, []byte("null")) {
+		return errors.New("response has no routine")
+	}
+	if body[0] == '[' {
+		var list []Routine
+		if err := json.Unmarshal(body, &list); err != nil {
+			return err
+		}
+		if len(list) == 0 {
+			return errors.New("response has an empty routine array")
+		}
+		r.Routine = list[0]
+		return nil
+	}
+	return json.Unmarshal(body, &r.Routine)
 }
 
 // RoutineFolderResponse represents the response from POST /routine_folders
