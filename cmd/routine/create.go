@@ -43,8 +43,12 @@ The JSON file should contain the routine data in the following format:
   }
 }
 
+folder_id is a folder ID from 'hevycli folder list', or null for the default
+"My Routines" folder. --folder overrides it.
+
 Examples:
-  hevycli routine create --file routine.json           # Create from JSON file
+  hevycli routine create --file routine.json --folder 42  # Create in folder 42
+  hevycli routine create --file routine.json         # Create from JSON file
   hevycli routine create --file routine.json -o json   # Output as JSON`,
 	RunE: runRoutineCreate,
 }
