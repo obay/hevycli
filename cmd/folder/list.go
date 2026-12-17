@@ -125,7 +125,7 @@ func folderTable(folders []api.RoutineFolder, cfg *config.Config) *output.Simple
 	table := output.NewSimpleTable([]string{"ID", "Title", "Index", "Updated"})
 
 	for _, f := range folders {
-		updated := f.UpdatedAt.Format(cfg.Display.DateFormat)
+		updated := f.UpdatedAt.Local().Format(cfg.Display.DateFormat)
 		table.AddRow(
 			strconv.Itoa(f.ID),
 			f.Title,

@@ -138,7 +138,7 @@ func routineTable(routines []api.Routine, cfg *config.Config) *output.SimpleTabl
 			folder = strconv.Itoa(*r.FolderID)
 		}
 
-		updated := r.UpdatedAt.Format(cfg.Display.DateFormat)
+		updated := r.UpdatedAt.Local().Format(cfg.Display.DateFormat)
 
 		table.AddRow(
 			r.ID,
