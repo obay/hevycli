@@ -217,7 +217,7 @@ func computeProgress(workouts []api.Workout, exerciseName, metric string, start,
 			continue
 		}
 
-		dateStr := w.StartTime.Format("2006-01-02")
+		dateStr := localDay(w.StartTime)
 
 		for _, ex := range w.Exercises {
 			// Case-insensitive partial match

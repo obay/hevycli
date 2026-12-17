@@ -148,8 +148,8 @@ func runSummary(cmd *cobra.Command, args []string) error {
 
 func computeSummaryStats(workouts []api.Workout, start, end time.Time) SummaryStats {
 	var stats SummaryStats
-	stats.Period.Start = start.Format("2006-01-02")
-	stats.Period.End = end.Format("2006-01-02")
+	stats.Period.Start = localDay(start)
+	stats.Period.End = localDay(end)
 	stats.Workouts.Total = len(workouts)
 
 	if len(workouts) == 0 {
@@ -168,7 +168,7 @@ func computeSummaryStats(workouts []api.Workout, start, end time.Time) SummarySt
 		totalDurationMinutes += duration
 
 		// Track workout dates for streak calculation
-		workoutDates[w.StartTime.Format("2006-01-02")] = true
+		workoutDates[localDay(w.StartTime)] = true
 
 		// Process exercises
 		for _, ex := range w.Exercises {
@@ -267,8 +267,8 @@ func calculateStreaks(workoutDates map[string]bool, endDate time.Time) (longest,
 	}
 
 	// Calculate current streak (from today going back)
-	today := endDate.Format("2006-01-02")
-	yesterday := endDate.AddDate(0, 0, -1).Format("2006-01-02")
+	today := localDay(endDate)
+	yesterday := localDay(endDate.AddDate(0, 0, -1))
 
 	if !workoutDates[today] && !workoutDates[yesterday] {
 		return longestStreak, 0
@@ -277,7 +277,7 @@ func calculateStreaks(workoutDates map[string]bool, endDate time.Time) (longest,
 	currentActiveStreak := 0
 	checkDate := endDate
 	for {
-		dateStr := checkDate.Format("2006-01-02")
+		dateStr := localDay(checkDate)
 		if workoutDates[dateStr] {
 			currentActiveStreak++
 			checkDate = checkDate.AddDate(0, 0, -1)
