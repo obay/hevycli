@@ -38,11 +38,16 @@ func init() {
 	listCmd.Flags().IntVar(&listLimit, "limit", 10, "Number of workouts to fetch (max 10 per page)")
 	listCmd.Flags().IntVar(&listPage, "page", 1, "Page number for pagination")
 	listCmd.Flags().BoolVar(&listAll, "all", false, "Fetch all workouts (auto-pagination)")
-	listCmd.Flags().StringVar(&listSince, "since", "", "Filter workouts since date (YYYY-MM-DD)")
-	listCmd.Flags().StringVar(&listUntil, "until", "", "Filter workouts until date (YYYY-MM-DD)")
+	listCmd.Flags().StringVar(&listSince, "since", "", "Filter workouts starting on or after this local day (YYYY-MM-DD)")
+	listCmd.Flags().StringVar(&listUntil, "until", "", "Filter workouts starting on or before this local day (YYYY-MM-DD)")
 }
 
 func runList(cmd *cobra.Command, args []string) error {
+	since, until, err := parseDateRange(listSince, listUntil)
+	if err != nil {
+		return err
+	}
+
 	cfg, err := config.Load("")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
@@ -100,7 +105,7 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	// Filter by date if specified
 	if listSince != "" || listUntil != "" {
-		allWorkouts = filterByDate(allWorkouts, listSince, listUntil)
+		allWorkouts = filterByDate(allWorkouts, since, until)
 	}
 
 	// Format output
@@ -142,39 +147,6 @@ func runList(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
-}
-
-func filterByDate(workouts []api.Workout, since, until string) []api.Workout {
-	var filtered []api.Workout
-
-	var sinceDate, untilDate time.Time
-	var hasSince, hasUntil bool
-
-	if since != "" {
-		if t, err := time.Parse("2006-01-02", since); err == nil {
-			sinceDate = t
-			hasSince = true
-		}
-	}
-
-	if until != "" {
-		if t, err := time.Parse("2006-01-02", until); err == nil {
-			untilDate = t.Add(24 * time.Hour) // Include the entire day
-			hasUntil = true
-		}
-	}
-
-	for _, w := range workouts {
-		if hasSince && w.StartTime.Before(sinceDate) {
-			continue
-		}
-		if hasUntil && w.StartTime.After(untilDate) {
-			continue
-		}
-		filtered = append(filtered, w)
-	}
-
-	return filtered
 }
 
 func formatDuration(d time.Duration) string {

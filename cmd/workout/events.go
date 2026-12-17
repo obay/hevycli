@@ -36,7 +36,7 @@ Examples:
 }
 
 func init() {
-	eventsCmd.Flags().StringVar(&eventsSince, "since", "", "Get events since date (YYYY-MM-DD)")
+	eventsCmd.Flags().StringVar(&eventsSince, "since", "", "Get events since the start of this local day (YYYY-MM-DD)")
 	eventsCmd.Flags().StringVar(&eventsType, "type", "", "Filter by event type: updated, deleted")
 	eventsCmd.Flags().IntVar(&eventsLimit, "limit", 10, "Number of events to fetch")
 	eventsCmd.Flags().IntVar(&eventsPage, "page", 1, "Page number")
@@ -45,6 +45,11 @@ func init() {
 }
 
 func runEvents(cmd *cobra.Command, args []string) error {
+	sinceTime, err := parseLocalDate("since", eventsSince)
+	if err != nil {
+		return err
+	}
+
 	cfg, err := config.Load("")
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
@@ -56,12 +61,6 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	}
 
 	client := api.NewClient(apiKey)
-
-	// Parse the since date
-	sinceTime, err := time.Parse("2006-01-02", eventsSince)
-	if err != nil {
-		return fmt.Errorf("invalid date format, use YYYY-MM-DD: %w", err)
-	}
 
 	// Determine output format
 	outputFmt := cfg.Display.OutputFormat
@@ -76,7 +75,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	})
 
 	// Fetch events
-	resp, err := client.GetWorkoutEvents(sinceTime, eventsPage, eventsLimit)
+	resp, err := client.GetWorkoutEvents(sinceTime.UTC(), eventsPage, eventsLimit)
 	if err != nil {
 		return fmt.Errorf("failed to fetch workout events: %w", err)
 	}
