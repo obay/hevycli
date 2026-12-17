@@ -41,9 +41,13 @@ jobs:
         with:
           go-version: stable
 
+      # Pin the linter. Action v6 tops out at golangci-lint v1.64.8, built
+      # with Go 1.24, which cannot type-check code under the newer Go that
+      # setup-go installs and reports every third-party import as undefined.
+      # Bump this pin when setup-go's stable Go outruns it.
       - name: golangci-lint
-        uses: golangci/golangci-lint-action@v6
+        uses: golangci/golangci-lint-action@v9
         with:
-          version: latest
+          version: v2.16.0
           args: --timeout=5m
         continue-on-error: true
