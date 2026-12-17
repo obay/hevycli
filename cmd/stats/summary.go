@@ -109,7 +109,7 @@ func runSummary(cmd *cobra.Command, args []string) error {
 	case "year":
 		startDate = now.AddDate(-1, 0, 0)
 	case "all":
-		startDate = time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC)
+		startDate = time.Date(2000, 1, 1, 0, 0, 0, 0, time.Local)
 	default:
 		return fmt.Errorf("invalid period: %s (use week, month, year, or all)", summaryPeriod)
 	}
