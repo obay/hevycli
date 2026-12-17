@@ -133,7 +133,7 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 	exerciseRecords := make(map[string]*exerciseRecord)
 
 	for _, w := range workouts {
-		dateStr := w.StartTime.Format("2006-01-02")
+		dateStr := localDay(w.StartTime)
 
 		for _, ex := range w.Exercises {
 			// Apply exercise filter if specified
