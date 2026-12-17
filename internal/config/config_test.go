@@ -128,14 +128,74 @@ func TestGetAPIKey(t *testing.T) {
 }
 
 func TestConfigDir(t *testing.T) {
-	dir := ConfigDir()
+	dir, err := ConfigDir()
+	require.NoError(t, err)
 	assert.Contains(t, dir, ".hevycli")
 }
 
 func TestConfigPath(t *testing.T) {
-	path := ConfigPath()
+	path, err := ConfigPath()
+	require.NoError(t, err)
 	assert.Contains(t, path, ".hevycli")
 	assert.Contains(t, path, "config.yaml")
+}
+
+// unsetHome makes os.UserHomeDir fail and moves the test into an empty
+// working directory, so a relative ".hevycli" would land there.
+func unsetHome(t *testing.T) string {
+	t.Helper()
+	t.Setenv("HOME", "")
+	t.Setenv("USERPROFILE", "") // os.UserHomeDir on Windows
+	t.Setenv("home", "")        // os.UserHomeDir on Plan 9
+	cwd := t.TempDir()
+	t.Chdir(cwd)
+	return cwd
+}
+
+// HEV-10: with no home directory, the config location is an error, never a
+// path relative to the current directory.
+func TestConfigDirErrorsWhenHomeUnset(t *testing.T) {
+	unsetHome(t)
+
+	dir, err := ConfigDir()
+	require.Error(t, err)
+	assert.Empty(t, dir)
+
+	path, err := ConfigPath()
+	require.Error(t, err)
+	assert.Empty(t, path)
+}
+
+// HEV-10: EnsureConfigDir and Save report the error and create nothing in the
+// current directory.
+func TestEnsureConfigDirAndSaveErrorWhenHomeUnset(t *testing.T) {
+	cwd := unsetHome(t)
+
+	require.Error(t, EnsureConfigDir())
+	require.Error(t, Save(DefaultConfig()))
+
+	_, err := os.Stat(filepath.Join(cwd, ".hevycli"))
+	assert.True(t, os.IsNotExist(err), "no .hevycli may be created in the current directory")
+}
+
+// HEV-10: Load never reads a config file relative to the current directory.
+// Without a home directory it uses defaults and environment variables only, so
+// HEVYCLI_API_KEY keeps working in contexts with no HOME.
+func TestLoadIgnoresRelativeConfigWhenHomeUnset(t *testing.T) {
+	cwd := unsetHome(t)
+	t.Setenv("HEVYCLI_API_KEY", "")
+	require.NoError(t, os.MkdirAll(filepath.Join(cwd, ".hevycli"), 0700))
+	require.NoError(t, os.WriteFile(filepath.Join(cwd, ".hevycli", "config.yaml"),
+		[]byte("api:\n  key: relative-key\n"), 0600))
+
+	cfg, err := Load("")
+	require.NoError(t, err)
+	assert.Empty(t, cfg.API.Key, "config must not be read from ./.hevycli")
+
+	t.Setenv("HEVYCLI_API_KEY", "env-key")
+	cfg, err = Load("")
+	require.NoError(t, err)
+	assert.Equal(t, "env-key", cfg.API.Key)
 }
 
 func TestEnsureConfigDir(t *testing.T) {
@@ -147,7 +207,9 @@ func TestEnsureConfigDir(t *testing.T) {
 	require.NoError(t, err)
 
 	want := filepath.Join(home, ".hevycli")
-	assert.Equal(t, want, ConfigDir())
+	got, err := ConfigDir()
+	require.NoError(t, err)
+	assert.Equal(t, want, got)
 	info, err := os.Stat(want)
 	require.NoError(t, err)
 	assert.True(t, info.IsDir())
@@ -159,9 +221,11 @@ func TestEnsureConfigDir(t *testing.T) {
 func TestTestsUseTemporaryHome(t *testing.T) {
 	tmp, err := filepath.EvalSymlinks(os.TempDir())
 	require.NoError(t, err)
-	dir, err := filepath.EvalSymlinks(filepath.Dir(ConfigDir()))
+	cfgDir, err := ConfigDir()
+	require.NoError(t, err)
+	dir, err := filepath.EvalSymlinks(filepath.Dir(cfgDir))
 	require.NoError(t, err, "home directory used by ConfigDir must exist")
 
 	assert.True(t, strings.HasPrefix(dir, tmp+string(filepath.Separator)),
-		"ConfigDir() = %q must be under the temp dir %q, not the real home", ConfigDir(), tmp)
+		"ConfigDir() = %q must be under the temp dir %q, not the real home", cfgDir, tmp)
 }
