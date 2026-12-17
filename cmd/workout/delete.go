@@ -69,7 +69,7 @@ func runDelete(cmd *cobra.Command, args []string) error {
 					options[i] = prompt.SelectOption{
 						ID:          w.ID,
 						Title:       w.Title,
-						Description: w.StartTime.Format("Jan 2, 2006") + " • " + fmt.Sprintf("%d exercises", len(w.Exercises)),
+						Description: w.StartTime.Local().Format("Jan 2, 2006") + " • " + fmt.Sprintf("%d exercises", len(w.Exercises)),
 					}
 				}
 				return options, nil
