@@ -47,20 +47,32 @@ func DefaultConfig() *Config {
 	}
 }
 
-// ConfigDir returns the configuration directory path
-func ConfigDir() string {
-	home, _ := os.UserHomeDir()
-	return filepath.Join(home, ".hevycli")
+// ConfigDir returns the configuration directory path, ~/.hevycli. It returns
+// an error when the home directory cannot be determined (for example HOME is
+// unset), rather than a path relative to the current directory.
+func ConfigDir() (string, error) {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return "", fmt.Errorf("cannot locate the config directory: %w", err)
+	}
+	return filepath.Join(home, ".hevycli"), nil
 }
 
 // ConfigPath returns the full path to config file
-func ConfigPath() string {
-	return filepath.Join(ConfigDir(), "config.yaml")
+func ConfigPath() (string, error) {
+	dir, err := ConfigDir()
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "config.yaml"), nil
 }
 
 // EnsureConfigDir creates config directory if it doesn't exist
 func EnsureConfigDir() error {
-	dir := ConfigDir()
+	dir, err := ConfigDir()
+	if err != nil {
+		return err
+	}
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
@@ -71,13 +83,17 @@ func EnsureConfigDir() error {
 func Load(cfgFile string) (*Config, error) {
 	v := viper.New()
 
-	// Set config file location
+	// Set config file location. Without a home directory there is no default
+	// config file: only defaults and environment variables apply.
+	readFile := true
 	if cfgFile != "" {
 		v.SetConfigFile(cfgFile)
-	} else {
-		v.AddConfigPath(ConfigDir())
+	} else if dir, err := ConfigDir(); err == nil {
+		v.AddConfigPath(dir)
 		v.SetConfigName("config")
 		v.SetConfigType("yaml")
+	} else {
+		readFile = false
 	}
 
 	// Set defaults
@@ -100,11 +116,13 @@ func Load(cfgFile string) (*Config, error) {
 	_ = v.BindEnv("display.color", "HEVYCLI_COLOR")
 
 	// Read config file (ignore if not found)
-	if err := v.ReadInConfig(); err != nil {
-		if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
-			// Only return error if it's not a "file not found" error
-			if !os.IsNotExist(err) {
-				return nil, fmt.Errorf("failed to read config: %w", err)
+	if readFile {
+		if err := v.ReadInConfig(); err != nil {
+			if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
+				// Only return error if it's not a "file not found" error
+				if !os.IsNotExist(err) {
+					return nil, fmt.Errorf("failed to read config: %w", err)
+				}
 			}
 		}
 	}
@@ -125,7 +143,11 @@ func LoadFrom(cfgFile string) (*Config, error) {
 
 // Save writes the configuration to the default config path
 func Save(cfg *Config) error {
-	return SaveTo(cfg, ConfigPath())
+	path, err := ConfigPath()
+	if err != nil {
+		return err
+	}
+	return SaveTo(cfg, path)
 }
 
 // SaveTo writes the configuration to a specific file path

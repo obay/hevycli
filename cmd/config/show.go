@@ -50,7 +50,11 @@ func runShow(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to format config: %w", err)
 	}
 
-	fmt.Printf("# Configuration file: %s\n", config.ConfigPath())
+	if path, err := config.ConfigPath(); err == nil {
+		fmt.Printf("# Configuration file: %s\n", path)
+	} else {
+		fmt.Printf("# Configuration file: none (%v)\n", err)
+	}
 	fmt.Println()
 	fmt.Print(string(out))
 

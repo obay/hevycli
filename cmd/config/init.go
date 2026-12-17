@@ -38,11 +38,15 @@ func runInit(cmd *cobra.Command, args []string) error {
 	if err := config.EnsureConfigDir(); err != nil {
 		return fmt.Errorf("failed to create config directory: %w", err)
 	}
+	cfgPath, err := config.ConfigPath()
+	if err != nil {
+		return err
+	}
 
 	// Check if config already exists
 	existingCfg, err := config.Load("")
 	if err == nil && existingCfg.API.Key != "" {
-		fmt.Printf("Existing configuration found at %s\n", config.ConfigPath())
+		fmt.Printf("Existing configuration found at %s\n", cfgPath)
 		fmt.Print("Do you want to overwrite it? [y/N]: ")
 		answer, _ := reader.ReadString('\n')
 		answer = strings.TrimSpace(strings.ToLower(answer))
@@ -102,7 +106,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Println()
-	fmt.Printf("Configuration saved to %s\n", config.ConfigPath())
+	fmt.Printf("Configuration saved to %s\n", cfgPath)
 	fmt.Println()
 	fmt.Println("You're all set! Try these commands:")
 	fmt.Println("  hevycli config show     # View your configuration")
