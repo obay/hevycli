@@ -108,8 +108,8 @@ func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Fo
 		fmt.Printf("Folder: %d\n", *r.FolderID)
 	}
 
-	fmt.Printf("Created: %s\n", r.CreatedAt.Format(cfg.Display.DateFormat))
-	fmt.Printf("Updated: %s\n", r.UpdatedAt.Format(cfg.Display.DateFormat))
+	fmt.Printf("Created: %s\n", r.CreatedAt.Local().Format(cfg.Display.DateFormat))
+	fmt.Printf("Updated: %s\n", r.UpdatedAt.Local().Format(cfg.Display.DateFormat))
 
 	fmt.Printf("\nExercises (%d):\n", len(r.Exercises))
 	fmt.Println(strings.Repeat("-", 60))

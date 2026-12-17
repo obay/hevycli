@@ -132,6 +132,6 @@ func printFolderDetails(f *api.RoutineFolder, cfg *config.Config) {
 	fmt.Printf("Folder: %s\n", f.Title)
 	fmt.Printf("ID: %d\n", f.ID)
 	fmt.Printf("Index: %d\n", f.Index)
-	fmt.Printf("Created: %s\n", f.CreatedAt.Format(cfg.Display.DateFormat))
-	fmt.Printf("Updated: %s\n", f.UpdatedAt.Format(cfg.Display.DateFormat))
+	fmt.Printf("Created: %s\n", f.CreatedAt.Local().Format(cfg.Display.DateFormat))
+	fmt.Printf("Updated: %s\n", f.UpdatedAt.Local().Format(cfg.Display.DateFormat))
 }
