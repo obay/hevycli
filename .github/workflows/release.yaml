@@ -22,6 +22,19 @@ jobs:
         with:
           go-version: stable
 
+      # The tap and the bucket are separate repositories, which this
+      # repository's own token cannot write to. The obay-tap-publisher
+      # GitHub App mints a token that lasts one hour and can write only to
+      # obay/homebrew-tap and obay/scoop-bucket, so nothing has to be rotated.
+      - name: Get a token for the tap and the bucket
+        id: tap-token
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.TAP_APP_CLIENT_ID }}
+          private-key: ${{ secrets.TAP_APP_PRIVATE_KEY }}
+          owner: obay
+          repositories: homebrew-tap,scoop-bucket
+
       - name: Run GoReleaser
         uses: goreleaser/goreleaser-action@v6
         with:
@@ -30,5 +43,5 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
-          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          HOMEBREW_TAP_TOKEN: ${{ steps.tap-token.outputs.token }}
+          SCOOP_BUCKET_TOKEN: ${{ steps.tap-token.outputs.token }}
