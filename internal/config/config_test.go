@@ -10,6 +10,20 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// TestMain points HOME at a throwaway directory for the whole package, so no
+// test can read or write the developer's real ~/.hevycli.
+func TestMain(m *testing.M) {
+	home, err := os.MkdirTemp("", "hevycli-config-test-home-")
+	if err != nil {
+		panic(err)
+	}
+	os.Setenv("HOME", home)
+	os.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
+	code := m.Run()
+	os.RemoveAll(home)
+	os.Exit(code)
+}
+
 func TestDefaultConfig(t *testing.T) {
 	cfg := DefaultConfig()
 
@@ -108,8 +122,7 @@ func TestGetAPIKey(t *testing.T) {
 	assert.Equal(t, "config-key", cfg.GetAPIKey())
 
 	// Test env var takes precedence
-	os.Setenv("HEVYCLI_API_KEY", "env-key")
-	defer os.Unsetenv("HEVYCLI_API_KEY")
+	t.Setenv("HEVYCLI_API_KEY", "env-key")
 
 	assert.Equal(t, "env-key", cfg.GetAPIKey())
 }
@@ -126,14 +139,19 @@ func TestConfigPath(t *testing.T) {
 }
 
 func TestEnsureConfigDir(t *testing.T) {
-	// This test uses the actual home directory
-	// In a real test suite, you'd mock this
-	err := EnsureConfigDir()
-	assert.NoError(t, err)
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
 
-	// Verify directory exists
-	_, err = os.Stat(ConfigDir())
-	assert.NoError(t, err)
+	err := EnsureConfigDir()
+	require.NoError(t, err)
+
+	want := filepath.Join(home, ".hevycli")
+	assert.Equal(t, want, ConfigDir())
+	info, err := os.Stat(want)
+	require.NoError(t, err)
+	assert.True(t, info.IsDir())
+	assert.Equal(t, os.FileMode(0700), info.Mode().Perm())
 }
 
 // HEV-7: no test in this package may read or write the developer's real
