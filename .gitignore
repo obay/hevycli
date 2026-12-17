@@ -1,0 +1,8 @@
+# Claude Code session state, including session worktrees in .claude/worktrees/
+/.claude/
+
+# Binary built by `go build` in the repository root
+/hevycli
+
+# Go test coverage profile
+/coverage.out
