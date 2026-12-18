@@ -13,6 +13,16 @@ The same path applies to every pull request, whether it comes from an outside co
 3. **The maintainer approves each merge.** A pull request merges only after the maintainer has approved it. A reviewer's recommendation alone is not approval.
 4. **The pull request is rebased onto current `main` and merged with a rebase merge.** If the reviewer asked for changes, the author makes them and the pull request goes back to step 2.
 
+### AI trailers in outside contributions
+
+An outside contributor's commit messages are their own statement about how the change was made. Trailers such as `Co-Authored-By: Claude …` or a `Claude-Session:` link are accepted as written:
+
+- **The reviewer does not ask for them to be removed or added**, and does not block a pull request because of them.
+- **The merge does not rewrite them.** The rebase merge keeps each commit message as the contributor wrote it; nobody squashes or edits a contributor's message to drop a trailer.
+- **They change nothing about review.** The person who opens the pull request owns the change, and an AI-assisted change gets the same review as any other.
+
+New commits from the maintainer and the maintainer's sessions carry no AI trailers; that rule binds them, not outside contributors. Commits already on `main` stay as they are: published history is never rewritten.
+
 ## What CI checks, and what enforces it
 
 CI runs on every pull request to `main` (`.github/workflows/ci.yaml`):
