@@ -1,10 +1,11 @@
 package api
 
 import (
-	"io"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -88,34 +89,12 @@ func TestRoutineFolderDecode(t *testing.T) {
 	assert.Equal(t, 42, created.ID)
 }
 
-func TestRoutineFolderRequests(t *testing.T) {
-	type seen struct{ method, path, body string }
-	var got []seen
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		got = append(got, seen{r.Method, r.URL.Path, string(b)})
-		if r.URL.Path == "/routine_folders/404" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"routine_folder":` + folderJSON + `}`))
-	}))
+func TestGetRoutineFolder_NotFound(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 	c := NewClient("k", WithBaseURL(srv.URL))
 
-	updated, err := c.UpdateRoutineFolder(42, &UpdateRoutineFolderRequest{})
-	require.NoError(t, err)
-	assert.Equal(t, 42, updated.ID)
-	require.NoError(t, c.DeleteRoutineFolder(42))
-
-	require.Len(t, got, 2)
-	assert.Equal(t, "PUT", got[0].method)
-	assert.Equal(t, "/routine_folders/42", got[0].path)
-	assert.NotEmpty(t, got[0].body)
-	assert.Equal(t, seen{"DELETE", "/routine_folders/42", ""}, got[1])
-
-	_, err = c.GetRoutineFolder(404)
+	_, err := c.GetRoutineFolder(404)
 	var apiErr *APIError
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, "NOT_FOUND", apiErr.Code())
@@ -167,6 +146,125 @@ func TestRequestError_DecodeAcrossMethods(t *testing.T) {
 	}
 }
 
+// TestWriteResponses_RoundTrip checks the write methods against the reply
+// shapes the API returns: a one-item array for routine writes (obay/hevycli#2,
+// #6) and workout create, and a bare workout for workout update (the spec).
+func TestWriteResponses_RoundTrip(t *testing.T) {
+	const routine = `{"id":"r1","title":"Pull"}`
+	const workout = `{"id":"w1","title":"Legs"}`
+	srv := newJSONServer(t, map[string]string{
+		"POST /routines":   `{"routine":[` + routine + `]}`,
+		"PUT /routines/r1": `{"routine":[` + routine + `]}`,
+		"POST /workouts":   `{"workout":[` + workout + `]}`,
+		"PUT /workouts/w1": workout,
+	})
+	c := NewClient("k", WithBaseURL(srv.URL))
+
+	tests := []struct {
+		name      string
+		call      func() (id, title string, err error)
+		wantID    string
+		wantTitle string
+	}{
+		{
+			name: "create routine",
+			call: func() (string, string, error) {
+				r, err := c.CreateRoutine(&CreateRoutineRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return r.ID, r.Title, nil
+			},
+			wantID: "r1", wantTitle: "Pull",
+		},
+		{
+			name: "update routine",
+			call: func() (string, string, error) {
+				r, err := c.UpdateRoutine("r1", &UpdateRoutineRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return r.ID, r.Title, nil
+			},
+			wantID: "r1", wantTitle: "Pull",
+		},
+		{
+			name: "create workout",
+			call: func() (string, string, error) {
+				w, err := c.CreateWorkout(&CreateWorkoutRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return w.ID, w.Title, nil
+			},
+			wantID: "w1", wantTitle: "Legs",
+		},
+		{
+			name: "update workout",
+			call: func() (string, string, error) {
+				w, err := c.UpdateWorkout("w1", &UpdateWorkoutRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return w.ID, w.Title, nil
+			},
+			wantID: "w1", wantTitle: "Legs",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			id, title, err := tt.call()
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantID, id)
+			assert.Equal(t, tt.wantTitle, title)
+		})
+	}
+}
+
+// TestRequestError_BadWriteShapes checks that write replies with no usable
+// record report DECODE_ERROR instead of printing an empty record.
+func TestRequestError_BadWriteShapes(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		call func(c *Client) error
+	}{
+		{
+			name: "create routine empty array",
+			body: `{"routine":[]}`,
+			call: func(c *Client) error { _, err := c.CreateRoutine(&CreateRoutineRequest{}); return err },
+		},
+		{
+			name: "update routine two items",
+			body: `{"routine":[{"id":"r1"},{"id":"r2"}]}`,
+			call: func(c *Client) error { _, err := c.UpdateRoutine("r1", &UpdateRoutineRequest{}); return err },
+		},
+		{
+			name: "create workout no record",
+			body: `{"title":"x"}`,
+			call: func(c *Client) error { _, err := c.CreateWorkout(&CreateWorkoutRequest{}); return err },
+		},
+		{
+			name: "update workout no record",
+			body: `{"title":"x"}`,
+			call: func(c *Client) error { _, err := c.UpdateWorkout("w1", &UpdateWorkoutRequest{}); return err },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newJSONServer(t, map[string]string{
+				"POST /routines":   tt.body,
+				"PUT /routines/r1": tt.body,
+				"POST /workouts":   tt.body,
+				"PUT /workouts/w1": tt.body,
+			})
+			var apiErr *APIError
+			require.ErrorAs(t, tt.call(NewClient("k", WithBaseURL(srv.URL))), &apiErr)
+			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+		})
+	}
+}
+
 func TestRequestError_CustomUnmarshalerIsDecode(t *testing.T) {
 	srv := newJSONServer(t, map[string]string{
 		"GET /routines/r1": `{"routine":{"id":"r1","created_at":"not-a-time"}}`,
@@ -205,4 +303,54 @@ func TestRequestError_Network(t *testing.T) {
 	var apiErr *APIError
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, "NETWORK_ERROR", apiErr.Code())
+}
+
+func TestGetWorkoutEvents_MissingEventsIsDecodeError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"page": 1, "page_count": 1, "workout_events": []}`))
+	}))
+	defer srv.Close()
+
+	_, err := NewClient("k", WithBaseURL(srv.URL)).GetWorkoutEvents(time.Now(), 1, 10)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.True(t, errors.As(err, &apiErr))
+	assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+}
+
+func TestGetWorkoutEvents_NonJSONBodyIsDecodeError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html")
+		_, _ = w.Write([]byte(`<html>maintenance</html>`))
+	}))
+	defer srv.Close()
+
+	_, err := NewClient("k", WithBaseURL(srv.URL)).GetWorkoutEvents(time.Now(), 2, 10)
+	require.Error(t, err)
+	var apiErr *APIError
+	require.True(t, errors.As(err, &apiErr))
+	assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+}
+
+func TestGetWorkoutEvents_SinceParam(t *testing.T) {
+	var queries []map[string][]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		queries = append(queries, r.URL.Query())
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"page": 1, "page_count": 0, "events": []}`))
+	}))
+	defer srv.Close()
+	c := NewClient("k", WithBaseURL(srv.URL))
+
+	_, err := c.GetWorkoutEvents(time.Time{}, 1, 10)
+	require.NoError(t, err)
+	_, err = c.GetWorkoutEvents(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), 1, 10)
+	require.NoError(t, err)
+
+	require.Len(t, queries, 2)
+	// The live API returns nothing when since is omitted, so a zero since must
+	// be sent as the documented default.
+	assert.Equal(t, []string{"1970-01-01T00:00:00Z"}, queries[0]["since"])
+	assert.Equal(t, []string{"2025-01-01T00:00:00Z"}, queries[1]["since"])
 }

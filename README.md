@@ -9,7 +9,7 @@ A powerful command-line interface for the [Hevy](https://www.hevyapp.com/) fitne
 
 ## Features
 
-- **Full CRUD Operations** - Manage workouts, routines, exercises, and folders
+- **Read and write** - View, create and update workouts and routines; view and create folders and custom exercises. The Hevy API cannot delete anything or rename folders; do that in the Hevy app
 - **Analytics & Stats** - Track progress, view personal records, workout summaries
 - **Interactive TUI** - Terminal UI for workout sessions, exercise search, routine builder
 - **Multiple Output Formats** - JSON, table, and plain text for scripting
@@ -62,20 +62,78 @@ Download pre-built binaries from the [Releases](https://github.com/obay/hevycli/
 ### Workouts
 
 ```bash
-hevycli workout list              # List recent workouts
-hevycli workout list --all        # List all workouts
+hevycli workout list              # First page (10 most recent workouts)
+hevycli workout list --all        # Every workout
+hevycli workout list --since 2024-07-01 --until 2024-07-31  # Workouts in a date range
+hevycli workout list --page 2 --limit 5  # One page
 hevycli workout get <id>          # Get workout details
 hevycli workout count             # Get total workout count
 hevycli workout create --file w.json   # Create from JSON
 hevycli workout update <id> --file w.json  # Update workout
-hevycli workout delete <id>       # Delete workout
 hevycli workout start             # Start interactive session
+hevycli workout events --since 2025-01-01  # Changes (updates, deletes) since a date
+hevycli workout events --all      # All changes in your history
+hevycli workout events --page 2   # One page of changes
 ```
+
+#### Listing and fetch modes
+
+Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the
+first page (10 items) when run bare, except that in a terminal a bare
+`exercise list` opens an interactive table (see the caveats). To fetch more, choose one fetch mode. The
+modes cannot be combined with each other:
+
+- `--all`: every item, all pages.
+- `--page N --limit M`: one page. `--limit` is 1 to 10, or 1 to 100 for
+  `exercise list`. Values outside the range are rejected, not clamped.
+- `workout list --since DATE --until DATE`: every workout in a date range.
+  `--since` and `--until` can be combined with each other.
+- `routine list --folder ID`: every routine in a folder.
+
+Caveats:
+
+- `--since` and `--until` are `YYYY-MM-DD` at midnight UTC, not midnight in your
+  time zone. `--until` includes the whole day. An invalid date is an error.
+- `--since` relies on the API returning workouts newest first, and stops
+  paging after the first page that holds a workout older than the date.
+- In a terminal, a bare `exercise list` opens an interactive table. With
+  `-o json`, config `output_format: json`, `HEVYCLI_OUTPUT_FORMAT=json`, any of
+  `--all`/`--page`/`--limit`, or no terminal, it prints the
+  first page or the chosen mode.
+- An empty result gives an empty list, for example
+  `{"workouts": [], "count": 0}` in JSON output.
+- `--until` alone pages through every workout; `--since` stops early.
+- Fetching every page is not a consistent snapshot. An item added while paging
+  can shift another onto the next page (it is returned once), and an item can
+  be missed. Run the command again to check; this cannot be ruled out.
+
+#### Workout events
+
+`workout events` lists workout updates and deletions, newest first, for syncing
+a local copy. Choose exactly one way to fetch: `--since DATE`, `--all`, or
+`--page`/`--limit`. They cannot be combined.
+
+Caveats:
+
+- `--since DATE` means midnight UTC on that date, not midnight in your time
+  zone. West of UTC (for example US Pacific) it also returns changes from the
+  previous local evening; east of UTC it misses changes from the first hours
+  of that local day. For an exact local day, pass the day before and drop
+  events older than your local midnight.
+- The Hevy API returns no events at all when `since` is omitted, although its
+  spec says it defaults to 1970-01-01. hevycli works around this: `--all` and
+  `--page`/`--limit` send `since=1970-01-01T00:00:00Z` explicitly. Keep this in
+  mind if you call `GET /v1/workouts/events` directly.
+- `--since` and `--all` fetch page after page. They are not a consistent
+  snapshot: a workout changed while they run can be skipped. Running the same
+  command again and comparing reduces such gaps.
 
 ### Routines
 
 ```bash
-hevycli routine list              # List all routines
+hevycli routine list              # First page of routines
+hevycli routine list --all        # Every routine
+hevycli routine list --folder 123 # Every routine in a folder
 hevycli routine get <id>          # Get routine details
 hevycli routine create --file r.json   # Create from JSON
 hevycli routine update <id> --file r.json  # Update routine
@@ -85,7 +143,8 @@ hevycli routine builder           # Interactive routine builder
 ### Exercises
 
 ```bash
-hevycli exercise list             # List exercise templates
+hevycli exercise list             # Interactive table (terminal) or first page
+hevycli exercise list --all       # Every template
 hevycli exercise get <id>         # Get exercise details
 hevycli exercise search "bench"   # Search exercises
 hevycli exercise create --title "My Exercise" --type weight_reps --muscle chest
@@ -95,7 +154,8 @@ hevycli exercise interactive      # Interactive exercise browser
 ### Folders
 
 ```bash
-hevycli folder list               # List routine folders
+hevycli folder list               # First page of folders
+hevycli folder list --all         # Every folder
 hevycli folder get <id>           # Get folder details
 hevycli folder create "Name"      # Create new folder
 ```
@@ -185,7 +245,7 @@ hevycli is designed for AI agent consumption:
 
 ```bash
 # Fetch workout history as structured JSON
-hevycli workout list --since 2024-12-01 --output json
+hevycli workout list --since 2024-12-01 --output json  # every workout since the date (UTC)
 
 # Analyze exercise progress
 hevycli stats progress "Bench Press" --output json
@@ -200,12 +260,10 @@ hevycli workout create --file /tmp/workout.json --output json
 |------|---------|
 | 0 | Success |
 | 1 | General error |
-| 2 | Invalid arguments |
 | 3 | API authentication error |
 | 4 | API rate limit exceeded |
 | 5 | Network error |
 | 6 | Resource not found |
-| 7 | Validation error |
 
 ### Error Codes
 

@@ -55,33 +55,35 @@ type templateListItem struct {
 	template api.ExerciseTemplate
 }
 
-func (i templateListItem) Title() string       { return i.template.Title }
-func (i templateListItem) Description() string { return i.template.PrimaryMuscleGroup + " • " + i.template.Equipment }
+func (i templateListItem) Title() string { return i.template.Title }
+func (i templateListItem) Description() string {
+	return i.template.PrimaryMuscleGroup + " • " + i.template.Equipment
+}
 func (i templateListItem) FilterValue() string { return i.template.Title }
 
 // BuilderModel is the routine builder TUI model
 type BuilderModel struct {
-	client          *api.Client
-	mode            Mode
-	title           string
-	titleInput      textinput.Model
-	exercises       []RoutineExercise
-	exerciseList    list.Model
-	templateList    list.Model
-	templateSearch  textinput.Model
-	allTemplates    []api.ExerciseTemplate
-	filteredTempls  []api.ExerciseTemplate
-	setsInput       textinput.Model
-	restInput       textinput.Model
-	notesInput      textinput.Model
-	editingIndex    int
-	loading         bool
-	err             error
-	saved           bool
-	createdRoutine  *api.Routine
-	quitting        bool
-	width           int
-	height          int
+	client         *api.Client
+	mode           Mode
+	title          string
+	titleInput     textinput.Model
+	exercises      []RoutineExercise
+	exerciseList   list.Model
+	templateList   list.Model
+	templateSearch textinput.Model
+	allTemplates   []api.ExerciseTemplate
+	filteredTempls []api.ExerciseTemplate
+	setsInput      textinput.Model
+	restInput      textinput.Model
+	notesInput     textinput.Model
+	editingIndex   int
+	loading        bool
+	err            error
+	saved          bool
+	createdRoutine *api.Routine
+	quitting       bool
+	width          int
+	height         int
 }
 
 // NewBuilderModel creates a new routine builder model

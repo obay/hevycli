@@ -27,7 +27,7 @@ Examples:
 }
 
 func runGet(cmd *cobra.Command, args []string) error {
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
@@ -49,19 +49,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 			Placeholder: "Search workouts...",
 			Help:        "Type to filter by workout title",
 			LoadFunc: func() ([]prompt.SelectOption, error) {
-				workouts, err := client.GetWorkouts(1, 20)
-				if err != nil {
-					return nil, err
-				}
-				options := make([]prompt.SelectOption, len(workouts.Workouts))
-				for i, w := range workouts.Workouts {
-					options[i] = prompt.SelectOption{
-						ID:          w.ID,
-						Title:       w.Title,
-						Description: w.StartTime.Local().Format("Jan 2, 2006") + " • " + fmt.Sprintf("%d exercises", len(w.Exercises)),
-					}
-				}
-				return options, nil
+				return loadWorkoutOptions(client)
 			},
 		})
 		if err != nil {

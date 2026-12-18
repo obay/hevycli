@@ -295,18 +295,6 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 	return &result.Workout, nil
 }
 
-// DeleteWorkout deletes a workout by ID
-func (c *Client) DeleteWorkout(id string) error {
-	resp, err := c.httpClient.R().
-		Delete("/workouts/" + id)
-
-	if err != nil {
-		return requestError("delete workout", err)
-	}
-
-	return c.handleResponse(resp)
-}
-
 // CreateRoutine creates a new routine
 func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 	var result RoutineResponse
@@ -443,15 +431,23 @@ func (c *Client) GetAllWorkouts() ([]Workout, error) {
 	return allWorkouts, nil
 }
 
-// GetWorkoutEvents fetches workout events (updates/deletes) since a given time
+// GetWorkoutEvents fetches workout events (updates/deletes) since a given time.
+// A zero since fetches all events.
 func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*WorkoutEventsResponse, error) {
 	var result WorkoutEventsResponse
+	// A zero since means "no lower bound". The spec says an omitted since
+	// defaults to 1970-01-01, but the live API then returns no events, so send
+	// that default explicitly.
+	if since.IsZero() {
+		since = time.Unix(0, 0).UTC()
+	}
+	params := map[string]string{
+		"page":     fmt.Sprintf("%d", page),
+		"pageSize": fmt.Sprintf("%d", pageSize),
+		"since":    since.Format(time.RFC3339),
+	}
 	resp, err := c.httpClient.R().
-		SetQueryParams(map[string]string{
-			"page":     fmt.Sprintf("%d", page),
-			"pageSize": fmt.Sprintf("%d", pageSize),
-			"since":    since.Format(time.RFC3339),
-		}).
+		SetQueryParams(params).
 		SetResult(&result).
 		Get("/workouts/events")
 
@@ -463,50 +459,13 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 		return nil, err
 	}
 
+	// A non-JSON body (for example an HTML error page with status 200) is not
+	// decoded at all, so the "events" check in UnmarshalJSON never runs.
+	if result.WorkoutEvents == nil {
+		return nil, requestError("fetch workout events", &decodeError{errors.New("response is not a JSON workout events page")})
+	}
+
 	return &result, nil
-}
-
-// DeleteRoutine deletes a routine by ID
-func (c *Client) DeleteRoutine(id string) error {
-	resp, err := c.httpClient.R().
-		Delete("/routines/" + id)
-
-	if err != nil {
-		return requestError("delete routine", err)
-	}
-
-	return c.handleResponse(resp)
-}
-
-// UpdateRoutineFolder updates an existing routine folder
-func (c *Client) UpdateRoutineFolder(id int, req *UpdateRoutineFolderRequest) (*RoutineFolder, error) {
-	var result RoutineFolderResponse
-	resp, err := c.httpClient.R().
-		SetBody(req).
-		SetResult(&result).
-		Put("/routine_folders/" + strconv.Itoa(id))
-
-	if err != nil {
-		return nil, requestError("update routine folder", err)
-	}
-
-	if err := c.handleResponse(resp); err != nil {
-		return nil, err
-	}
-
-	return &result.RoutineFolder, nil
-}
-
-// DeleteRoutineFolder deletes a routine folder by ID
-func (c *Client) DeleteRoutineFolder(id int) error {
-	resp, err := c.httpClient.R().
-		Delete("/routine_folders/" + strconv.Itoa(id))
-
-	if err != nil {
-		return requestError("delete routine folder", err)
-	}
-
-	return c.handleResponse(resp)
 }
 
 // decodeError marks an error returned while unmarshaling a response body.
