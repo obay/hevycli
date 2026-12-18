@@ -109,7 +109,6 @@ hevycli/
 │   │   ├── get.go
 │   │   ├── create.go
 │   │   ├── update.go
-│   │   ├── delete.go
 │   │   └── start.go       # Interactive workout session
 │   ├── routine/           # Routine subcommands
 │   │   ├── list.go
@@ -182,6 +181,10 @@ https://api.hevyapp.com/v1
 
 Based on research from the official Swagger docs and community implementations:
 
+The API has no DELETE endpoints for workouts, routines or routine folders.
+Confirmed on a real account (2026-12-13): delete requests return 404, so
+hevycli has no delete commands. Delete records in the Hevy app.
+
 #### Workouts
 
 | Method | Endpoint | Description |
@@ -192,7 +195,6 @@ Based on research from the official Swagger docs and community implementations:
 | GET | `/workouts/events` | Get workout events (updates/deletes) since timestamp |
 | POST | `/workouts` | Create new workout |
 | PUT | `/workouts/{id}` | Update existing workout |
-| DELETE | `/workouts/{id}` | Delete workout |
 
 #### Routines
 
@@ -349,10 +351,6 @@ hevycli workout update <workout-id> [flags]
   --interactive      Use interactive TUI mode
   --title string     Update workout title
   --add-exercise     Add exercise interactively
-
-# Delete workout
-hevycli workout delete <workout-id> [flags]
-  --force            Skip confirmation prompt
 
 # Start interactive workout session (TUI)
 hevycli workout start [flags]
@@ -704,12 +702,10 @@ hevycli workout update <id> --file /tmp/updated.json --output json
 |------|---------|
 | 0 | Success |
 | 1 | General error |
-| 2 | Invalid arguments |
 | 3 | API authentication error |
 | 4 | API rate limit exceeded |
 | 5 | Network error |
 | 6 | Resource not found |
-| 7 | Validation error |
 
 ---
 
@@ -826,7 +822,7 @@ $ hevycli stats records --limit 5 --output json
 
 ### Phase 2: Core CRUD
 
-- [ ] Workout commands (list, get, create, update, delete)
+- [ ] Workout commands (list, get, create, update)
 - [ ] Routine commands (list, get, create, update)
 - [ ] Exercise commands (list, get, search)
 - [ ] Folder commands (list, get, create)

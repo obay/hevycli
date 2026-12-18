@@ -41,6 +41,10 @@ func init() {
 }
 
 func runSearch(cmd *cobra.Command, args []string) error {
+	if err := validateSearchLimit(searchLimit); err != nil {
+		return err
+	}
+
 	var query string
 	if len(args) > 0 {
 		query = strings.ToLower(args[0])
@@ -156,6 +160,16 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	return nil
+}
+
+// validateSearchLimit rejects a --limit that could never return results.
+// Without it, a zero or negative limit skips the search loop and reports
+// "no exercises found", which looks like an empty library.
+func validateSearchLimit(limit int) error {
+	if limit <= 0 {
+		return fmt.Errorf("invalid --limit %d: must be a positive integer", limit)
+	}
 	return nil
 }
 

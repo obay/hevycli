@@ -1,7 +1,6 @@
 package api
 
 import (
-	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -88,34 +87,12 @@ func TestRoutineFolderDecode(t *testing.T) {
 	assert.Equal(t, 42, created.ID)
 }
 
-func TestRoutineFolderRequests(t *testing.T) {
-	type seen struct{ method, path, body string }
-	var got []seen
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		b, _ := io.ReadAll(r.Body)
-		got = append(got, seen{r.Method, r.URL.Path, string(b)})
-		if r.URL.Path == "/routine_folders/404" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"routine_folder":` + folderJSON + `}`))
-	}))
+func TestGetRoutineFolder_NotFound(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
 	c := NewClient("k", WithBaseURL(srv.URL))
 
-	updated, err := c.UpdateRoutineFolder(42, &UpdateRoutineFolderRequest{})
-	require.NoError(t, err)
-	assert.Equal(t, 42, updated.ID)
-	require.NoError(t, c.DeleteRoutineFolder(42))
-
-	require.Len(t, got, 2)
-	assert.Equal(t, "PUT", got[0].method)
-	assert.Equal(t, "/routine_folders/42", got[0].path)
-	assert.NotEmpty(t, got[0].body)
-	assert.Equal(t, seen{"DELETE", "/routine_folders/42", ""}, got[1])
-
-	_, err = c.GetRoutineFolder(404)
+	_, err := c.GetRoutineFolder(404)
 	var apiErr *APIError
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, "NOT_FOUND", apiErr.Code())
@@ -162,6 +139,125 @@ func TestRequestError_DecodeAcrossMethods(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			var apiErr *APIError
 			require.ErrorAs(t, call(), &apiErr)
+			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+		})
+	}
+}
+
+// TestWriteResponses_RoundTrip checks the write methods against the reply
+// shapes the API returns: a one-item array for routine writes (obay/hevycli#2,
+// #6) and workout create, and a bare workout for workout update (the spec).
+func TestWriteResponses_RoundTrip(t *testing.T) {
+	const routine = `{"id":"r1","title":"Pull"}`
+	const workout = `{"id":"w1","title":"Legs"}`
+	srv := newJSONServer(t, map[string]string{
+		"POST /routines":   `{"routine":[` + routine + `]}`,
+		"PUT /routines/r1": `{"routine":[` + routine + `]}`,
+		"POST /workouts":   `{"workout":[` + workout + `]}`,
+		"PUT /workouts/w1": workout,
+	})
+	c := NewClient("k", WithBaseURL(srv.URL))
+
+	tests := []struct {
+		name      string
+		call      func() (id, title string, err error)
+		wantID    string
+		wantTitle string
+	}{
+		{
+			name: "create routine",
+			call: func() (string, string, error) {
+				r, err := c.CreateRoutine(&CreateRoutineRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return r.ID, r.Title, nil
+			},
+			wantID: "r1", wantTitle: "Pull",
+		},
+		{
+			name: "update routine",
+			call: func() (string, string, error) {
+				r, err := c.UpdateRoutine("r1", &UpdateRoutineRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return r.ID, r.Title, nil
+			},
+			wantID: "r1", wantTitle: "Pull",
+		},
+		{
+			name: "create workout",
+			call: func() (string, string, error) {
+				w, err := c.CreateWorkout(&CreateWorkoutRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return w.ID, w.Title, nil
+			},
+			wantID: "w1", wantTitle: "Legs",
+		},
+		{
+			name: "update workout",
+			call: func() (string, string, error) {
+				w, err := c.UpdateWorkout("w1", &UpdateWorkoutRequest{})
+				if err != nil {
+					return "", "", err
+				}
+				return w.ID, w.Title, nil
+			},
+			wantID: "w1", wantTitle: "Legs",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			id, title, err := tt.call()
+			require.NoError(t, err)
+			assert.Equal(t, tt.wantID, id)
+			assert.Equal(t, tt.wantTitle, title)
+		})
+	}
+}
+
+// TestRequestError_BadWriteShapes checks that write replies with no usable
+// record report DECODE_ERROR instead of printing an empty record.
+func TestRequestError_BadWriteShapes(t *testing.T) {
+	tests := []struct {
+		name string
+		body string
+		call func(c *Client) error
+	}{
+		{
+			name: "create routine empty array",
+			body: `{"routine":[]}`,
+			call: func(c *Client) error { _, err := c.CreateRoutine(&CreateRoutineRequest{}); return err },
+		},
+		{
+			name: "update routine two items",
+			body: `{"routine":[{"id":"r1"},{"id":"r2"}]}`,
+			call: func(c *Client) error { _, err := c.UpdateRoutine("r1", &UpdateRoutineRequest{}); return err },
+		},
+		{
+			name: "create workout no record",
+			body: `{"title":"x"}`,
+			call: func(c *Client) error { _, err := c.CreateWorkout(&CreateWorkoutRequest{}); return err },
+		},
+		{
+			name: "update workout no record",
+			body: `{"title":"x"}`,
+			call: func(c *Client) error { _, err := c.UpdateWorkout("w1", &UpdateWorkoutRequest{}); return err },
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := newJSONServer(t, map[string]string{
+				"POST /routines":   tt.body,
+				"PUT /routines/r1": tt.body,
+				"POST /workouts":   tt.body,
+				"PUT /workouts/w1": tt.body,
+			})
+			var apiErr *APIError
+			require.ErrorAs(t, tt.call(NewClient("k", WithBaseURL(srv.URL))), &apiErr)
 			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
 		})
 	}

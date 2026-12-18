@@ -9,7 +9,7 @@ A powerful command-line interface for the [Hevy](https://www.hevyapp.com/) fitne
 
 ## Features
 
-- **Full CRUD Operations** - Manage workouts, routines, exercises, and folders
+- **Read and write** - View, create and update workouts and routines; view and create folders and custom exercises. The Hevy API cannot delete anything or rename folders; do that in the Hevy app
 - **Analytics & Stats** - Track progress, view personal records, workout summaries
 - **Interactive TUI** - Terminal UI for workout sessions, exercise search, routine builder
 - **Multiple Output Formats** - JSON, table, and plain text for scripting
@@ -68,7 +68,6 @@ hevycli workout get <id>          # Get workout details
 hevycli workout count             # Get total workout count
 hevycli workout create --file w.json   # Create from JSON
 hevycli workout update <id> --file w.json  # Update workout
-hevycli workout delete <id>       # Delete workout
 hevycli workout start             # Start interactive session
 ```
 
@@ -200,12 +199,10 @@ hevycli workout create --file /tmp/workout.json --output json
 |------|---------|
 | 0 | Success |
 | 1 | General error |
-| 2 | Invalid arguments |
 | 3 | API authentication error |
 | 4 | API rate limit exceeded |
 | 5 | Network error |
 | 6 | Resource not found |
-| 7 | Validation error |
 
 ### Error Codes
 

@@ -2,6 +2,7 @@ package workout
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -32,9 +33,13 @@ The JSON file should contain the updated workout data in the following format:
     "description": "Updated description",
     "start_time": "2024-01-15T09:00:00Z",
     "end_time": "2024-01-15T10:30:00Z",
+    "is_private": false,
     "exercises": [...]
   }
 }
+
+"is_private" is required. The Hevy API makes a workout public when it is
+omitted, and "workout get" does not return it, so set it explicitly.
 
 Examples:
   hevycli workout update <id> --file workout.json           # Update from JSON file
@@ -115,6 +120,9 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	if err := json.Unmarshal(data, &req); err != nil {
 		return fmt.Errorf("failed to parse JSON: %w", err)
 	}
+	if err := validateWorkoutUpdate(&req); err != nil {
+		return err
+	}
 
 	// Override title if provided
 	if updateTitle != "" {
@@ -143,5 +151,15 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		fmt.Printf("Exercises: %d\n", len(workout.Exercises))
 	}
 
+	return nil
+}
+
+// validateWorkoutUpdate rejects an update that would change the workout's
+// privacy by accident. The API defaults an omitted is_private to false, so a
+// private workout would silently become public.
+func validateWorkoutUpdate(req *api.UpdateWorkoutRequest) error {
+	if req.Workout.IsPrivate == nil {
+		return errors.New(`"is_private" is required in the workout file: set it to true or false (the API makes the workout public when it is omitted)`)
+	}
 	return nil
 }
