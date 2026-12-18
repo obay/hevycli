@@ -2,6 +2,7 @@ package output
 
 import (
 	"encoding/json"
+	"errors"
 	"time"
 )
 
@@ -45,9 +46,10 @@ func (f *JSONFormatter) FormatError(err error) string {
 		},
 	}
 
-	// Try to extract code if it's an APIError
-	if apiErr, ok := err.(interface{ Code() string }); ok {
-		errObj.Error.Code = apiErr.Code()
+	// Report the code of an APIError, also when a command wrapped it
+	var coded interface{ Code() string }
+	if errors.As(err, &coded) {
+		errObj.Error.Code = coded.Code()
 	}
 
 	b, _ := json.MarshalIndent(errObj, "", "  ")
