@@ -2,6 +2,7 @@ package config
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -228,4 +229,32 @@ func TestTestsUseTemporaryHome(t *testing.T) {
 
 	assert.True(t, strings.HasPrefix(dir, tmp+string(filepath.Separator)),
 		"ConfigDir() = %q must be under the temp dir %q, not the real home", cfgDir, tmp)
+}
+
+// shellEnvGuard marks the child run of TestSuitePassesWithHevycliEnvSet, so it
+// does not start another one.
+const shellEnvGuard = "HEVYCLI_CONFIG_TEST_CHILD"
+
+// HEV-24: a developer with HEVYCLI_* variables exported (the normal setup) must
+// still get a green suite. Re-run this package's tests with every variable the
+// config reads set to a value that contradicts what the tests expect.
+func TestSuitePassesWithHevycliEnvSet(t *testing.T) {
+	if os.Getenv(shellEnvGuard) != "" {
+		t.Skip("child run")
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=.", "-test.count=1")
+	cmd.Env = append(os.Environ(),
+		shellEnvGuard+"=1",
+		"HEVYCLI_API_KEY=shell-key",
+		"HEVYCLI_API_BASE_URL=https://shell.example.invalid",
+		"HEVYCLI_OUTPUT_FORMAT=plain",
+		"HEVYCLI_DISPLAY_OUTPUT_FORMAT=plain",
+		"HEVYCLI_UNITS=metric",
+		"HEVYCLI_DISPLAY_UNITS=metric",
+		"HEVYCLI_COLOR=false",
+		"HEVYCLI_DISPLAY_COLOR=false",
+	)
+	out, err := cmd.CombinedOutput()
+	require.NoError(t, err, "config tests fail with HEVYCLI_* set in the environment:\n%s", out)
 }
