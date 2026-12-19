@@ -12,8 +12,16 @@ import (
 )
 
 // TestMain points HOME at a throwaway directory for the whole package, so no
-// test can read or write the developer's real ~/.hevycli.
+// test can read or write the developer's real ~/.hevycli, and clears every
+// HEVYCLI_* variable, so a key or setting exported in the developer's shell
+// cannot override what a test configures. Tests that need one set it with
+// t.Setenv.
 func TestMain(m *testing.M) {
+	for _, kv := range os.Environ() {
+		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "HEVYCLI_") && name != shellEnvGuard {
+			os.Unsetenv(name)
+		}
+	}
 	home, err := os.MkdirTemp("", "hevycli-config-test-home-")
 	if err != nil {
 		panic(err)
