@@ -31,17 +31,18 @@ func runInit(cmd *cobra.Command, args []string) error {
 	reader := bufio.NewReader(os.Stdin)
 	cfg := config.DefaultConfig()
 
-	fmt.Println("Welcome to hevycli configuration!")
-	fmt.Println()
-
-	// Ensure config directory exists
+	// Ensure config directory exists before greeting, so a failure is the
+	// only thing printed. EnsureConfigDir's error already names the problem.
 	if err := config.EnsureConfigDir(); err != nil {
-		return fmt.Errorf("failed to create config directory: %w", err)
+		return err
 	}
 	cfgPath, err := config.ConfigPath()
 	if err != nil {
 		return err
 	}
+
+	fmt.Println("Welcome to hevycli configuration!")
+	fmt.Println()
 
 	// Check if config already exists
 	existingCfg, err := config.Load("")
