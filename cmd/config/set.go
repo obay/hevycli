@@ -124,9 +124,9 @@ func runSet(cmd *cobra.Command, args []string) error {
 		cfg = config.DefaultConfig()
 	}
 
-	// Ensure config directory exists
+	// Ensure config directory exists; its error already names the problem.
 	if err := config.EnsureConfigDir(); err != nil {
-		return fmt.Errorf("failed to create config directory: %w", err)
+		return err
 	}
 
 	// Map key to config field
