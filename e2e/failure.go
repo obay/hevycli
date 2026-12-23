@@ -2,9 +2,12 @@ package e2e
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -15,11 +18,47 @@ import (
 
 type object = map[string]any
 
-// failure describes a command that should have succeeded.
-func failure(args []string, res Result, key string) string {
-	// An error message comes from the API or the CLI, not from the account.
-	return fmt.Sprintf("hevycli %s: exit code %d: %s", args[0]+" "+args[min(1, len(args)-1)], res.ExitCode,
-		strings.ReplaceAll(res.Stderr, key, "<api key>"))
+// errorCode is what an error code of the CLI looks like, such as NOT_FOUND.
+var errorCode = regexp.MustCompile(`^[A-Z][A-Z_]*$`)
+
+// failure describes a command that should have succeeded: its name, exit code
+// and, from -o json, its error code. It leaves out the arguments and the
+// message, because both can hold an exercise name or an ID.
+func failure(args []string, res Result) string {
+	text := fmt.Sprintf("hevycli %s: exit code %d", strings.Join(args[:min(2, len(args))], " "), res.ExitCode)
+	var body struct {
+		Error struct{ Code string }
+	}
+	if json.Unmarshal([]byte(res.Stderr), &body) == nil && errorCode.MatchString(body.Error.Code) {
+		text += " (" + body.Error.Code + ")"
+	}
+	return text + "; run it by hand to see the message"
+}
+
+// route is path with every ID replaced, so that it is safe to print.
+func route(path string) string {
+	path, query, hasQuery := strings.Cut(path, "?")
+	parts := strings.Split(path, "/") // "", collection, ID or "events"
+	for i := 2; i < len(parts); i++ {
+		if parts[i] != "events" {
+			parts[i] = "<id>"
+		}
+	}
+	path = strings.Join(parts, "/")
+	if hasQuery {
+		path += "?" + query
+	}
+	return path
+}
+
+// requestError describes a failed GET. A *url.Error repeats the whole URL, so
+// only its cause is kept.
+func requestError(path string, err error) error {
+	var urlErr *url.Error
+	if errors.As(err, &urlErr) {
+		err = urlErr.Err
+	}
+	return fmt.Errorf("GET %s: %w", route(path), err)
 }
 
 // apiClient reads the API. It has no method that sends anything but GET.
@@ -29,29 +68,29 @@ func (c apiClient) fetch(path string) (object, error) {
 	for attempt := 1; ; attempt++ {
 		req, err := http.NewRequest(http.MethodGet, c.base+path, nil)
 		if err != nil {
-			return nil, err
+			return nil, requestError(path, err)
 		}
 		req.Header.Set("api-key", c.key)
 		client := http.Client{Timeout: 30 * time.Second}
 		resp, err := client.Do(req)
 		if err != nil {
-			return nil, fmt.Errorf("GET %s: %v", path, err)
+			return nil, requestError(path, err)
 		}
 		body, err := io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		if err != nil {
-			return nil, fmt.Errorf("GET %s: %v", path, err)
+			return nil, requestError(path, err)
 		}
 		if resp.StatusCode == http.StatusTooManyRequests && attempt < 4 {
 			time.Sleep(time.Duration(attempt) * 5 * time.Second)
 			continue
 		}
 		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("GET %s: the API answered %s", path, resp.Status)
+			return nil, fmt.Errorf("GET %s: the API answered %s", route(path), resp.Status)
 		}
 		var v object
 		if err := json.Unmarshal(body, &v); err != nil {
-			return nil, fmt.Errorf("GET %s: %v", path, err)
+			return nil, requestError(path, err)
 		}
 		return v, nil
 	}

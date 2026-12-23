@@ -65,11 +65,12 @@ var NotRun = map[string]string{
 
 // CheckReadOnly returns an error unless args is an allowlisted read command
 // with only allowlisted flags. The command must come first: "-o json workout
-// list" is refused, because a leading flag could hide which command runs.
+// list" is refused, because a leading flag could hide which command runs. The
+// error names an argument by position, because its text can be account data.
 func CheckReadOnly(args []string) error {
 	name, rest, ok := splitCommand(args)
 	if !ok {
-		return fmt.Errorf("refused: %q does not start with an allowlisted read command", args)
+		return fmt.Errorf("refused: %q does not start with an allowlisted read command", strings.Join(args[:min(2, len(args))], " "))
 	}
 	spec := ReadCommands[name]
 	takesValue := map[string]bool{"-o": true}
@@ -87,7 +88,7 @@ func CheckReadOnly(args []string) error {
 		flag, _, inline := strings.Cut(rest[i], "=")
 		value, allowed := takesValue[flag]
 		if !allowed || (inline && !value) {
-			return fmt.Errorf("refused: %q is not allowlisted for %q", rest[i], name)
+			return fmt.Errorf("refused: argument %d after %q is not an allowlisted flag", i+1, name)
 		}
 		if value && !inline {
 			i++
