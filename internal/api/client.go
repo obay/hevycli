@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strconv"
 	"time"
 
@@ -354,7 +355,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 
 // GetRoutineFolder fetches a single routine folder by ID
 func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
-	var result RoutineFolderResponse
+	var result RoutineFolder
 	resp, err := c.httpClient.R().
 		SetResult(&result).
 		Get("/routine_folders/" + strconv.Itoa(id))
@@ -367,7 +368,12 @@ func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
 		return nil, err
 	}
 
-	return &result.RoutineFolder, nil
+	// The API returns the bare folder. Without an ID, the body was something else.
+	if result.ID == 0 {
+		return nil, requestError("fetch routine folder", &decodeError{errors.New(`response has no folder "id"`)})
+	}
+
+	return &result, nil
 }
 
 // CreateCustomExercise creates a new custom exercise template
@@ -391,10 +397,10 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 
 // GetExerciseTemplate fetches a single exercise template by ID
 func (c *Client) GetExerciseTemplate(id string) (*ExerciseTemplate, error) {
-	var result ExerciseTemplateResponse
+	var result ExerciseTemplate
 	resp, err := c.httpClient.R().
 		SetResult(&result).
-		Get("/exercise_templates/" + id)
+		Get("/exercise_templates/" + url.PathEscape(id))
 
 	if err != nil {
 		return nil, requestError("fetch exercise template", err)
@@ -404,7 +410,12 @@ func (c *Client) GetExerciseTemplate(id string) (*ExerciseTemplate, error) {
 		return nil, err
 	}
 
-	return &result.ExerciseTemplate, nil
+	// The API returns the bare template. Without an ID, the body was something else.
+	if result.ID == "" {
+		return nil, requestError("fetch exercise template", &decodeError{errors.New(`response has no exercise template "id"`)})
+	}
+
+	return &result, nil
 }
 
 // GetAllWorkouts fetches all workouts using pagination
