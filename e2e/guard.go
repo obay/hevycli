@@ -128,22 +128,31 @@ type Result struct {
 }
 
 // Run checks args against the allowlist and only then starts the binary. A
-// non-zero exit is reported in Result, not as an error. Stdin is empty, so a
+// non-zero exit is reported in Result, not as an error, except for a rate
+// limit: Run waits that out and starts the command again. Stdin is empty, so a
 // command that would prompt fails instead of waiting.
 func (r Runner) Run(args ...string) (Result, error) {
 	if err := CheckReadOnly(args); err != nil {
 		return Result{}, err
 	}
-	var stdout, stderr bytes.Buffer
-	cmd := exec.Command(r.Bin, args...)
-	cmd.Env = r.Env
-	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	err := cmd.Run()
-	var exit *exec.ExitError
-	if err != nil && !errors.As(err, &exit) {
+	var res Result
+	err := r.Limit.do(func() (limited bool, err error) {
+		var stdout, stderr bytes.Buffer
+		cmd := exec.Command(r.Bin, args...)
+		cmd.Env = r.Env
+		cmd.Stdout, cmd.Stderr = &stdout, &stderr
+		err = cmd.Run()
+		var exit *exec.ExitError
+		if err != nil && !errors.As(err, &exit) {
+			return false, err
+		}
+		res = Result{stdout.String(), stderr.String(), cmd.ProcessState.ExitCode()}
+		return res.ExitCode == cliRateLimited, nil
+	})
+	if err != nil {
 		return Result{}, err
 	}
-	return Result{stdout.String(), stderr.String(), cmd.ProcessState.ExitCode()}, nil
+	return res, nil
 }
 
 // Build compiles the hevycli in the checkout at dir to the file bin.
