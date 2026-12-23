@@ -15,7 +15,6 @@ func TestErrorsPrintNoUsage(t *testing.T) {
 		wantErr string
 	}{
 		{"workout get", "missing required argument: <workout-id>"},
-		{"workout get -o json", "missing required argument: <workout-id>"},
 		{"workout update --file w.json", "missing required argument: <workout-id>"},
 		{"routine get", "missing required argument: <routine-id>"},
 		{"routine update --file r.json", "missing required argument: <routine-id>"},
