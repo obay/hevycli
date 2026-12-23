@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 )
 
@@ -21,7 +22,8 @@ This command creates the configuration file and prompts for:
 - API key (required, from https://hevy.com/settings?developer)
 - Display preferences (output format, units)
 
-The configuration is saved to ~/.hevycli/config.yaml
+The configuration is saved to ~/.hevycli/config.yaml, or to the file that
+--config names.
 
 Note: Hevy Pro subscription is required for API access.`,
 	RunE: runInit,
@@ -31,12 +33,8 @@ func runInit(cmd *cobra.Command, args []string) error {
 	reader := bufio.NewReader(os.Stdin)
 	cfg := config.DefaultConfig()
 
-	// Ensure config directory exists before greeting, so a failure is the
-	// only thing printed. EnsureConfigDir's error already names the problem.
-	if err := config.EnsureConfigDir(); err != nil {
-		return err
-	}
-	cfgPath, err := config.ConfigPath()
+	// Locate the file before greeting, so a failure is the only thing printed.
+	cfgPath, err := configFile(cmd)
 	if err != nil {
 		return err
 	}
@@ -44,13 +42,14 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Println("Welcome to hevycli configuration!")
 	fmt.Println()
 
-	// Check if config already exists
-	existingCfg, err := config.Load("")
+	// Check if config already exists. A file that does not load is asked
+	// about too, because --config can name a file that is not a config.
+	existingCfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err == nil {
 		// Not prompted for, so keep it: the key is validated against this API
 		cfg.API.BaseURL = existingCfg.API.BaseURL
 	}
-	if err == nil && existingCfg.API.Key != "" {
+	if err != nil || existingCfg.API.Key != "" {
 		fmt.Printf("Existing configuration found at %s\n", cfgPath)
 		fmt.Print("Do you want to overwrite it? [y/N]: ")
 		answer, _ := reader.ReadString('\n')
@@ -106,7 +105,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	}
 
 	// Save configuration
-	if err := config.Save(cfg); err != nil {
+	if err := config.SaveTo(cfg, cfgPath); err != nil {
 		return fmt.Errorf("failed to save config: %w", err)
 	}
 
