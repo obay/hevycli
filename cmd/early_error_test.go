@@ -111,3 +111,27 @@ func TestConfigInitErrorsAreJSON(t *testing.T) {
 	require.NoError(t, json.Unmarshal([]byte(res.stderr), &got), "stderr: %s", res.stderr)
 	assert.Equal(t, "API key is required", got.Error.Message)
 }
+
+// cobra rejects an unknown top-level command before it defines --help, and
+// an undefined --help makes pflag print a usage list and stop parsing.
+func TestUnknownCommandWithHelpPrintsOnlyTheError(t *testing.T) {
+	const wantErr = `unknown command "wrokout" for "hevycli"`
+
+	for _, args := range []string{"wrokout --help", "wrokout -h"} {
+		t.Run(args, func(t *testing.T) {
+			res := newCLI(t, defaultURL).run(strings.Fields(args)...)
+			assert.Equal(t, 1, res.exitCode)
+			assert.Empty(t, res.stdout)
+			assert.True(t, strings.HasPrefix(res.stderr, "Error: "+wantErr), "stderr: %s", res.stderr)
+		})
+	}
+	for _, args := range []string{
+		"wrokout -o json --help",
+		"wrokout --help -o json",
+		"wrokout -h -o json",
+	} {
+		t.Run(args, func(t *testing.T) {
+			assertJSONError(t, newCLI(t, defaultURL).run(strings.Fields(args)...), wantErr)
+		})
+	}
+}
