@@ -5,9 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 	tuiExercise "github.com/obay/hevycli/internal/tui/exercise"
 )
 
@@ -31,17 +29,10 @@ func init() {
 }
 
 func runInteractive(cmd *cobra.Command, args []string) error {
-	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
+	client, _, err := cmdutil.NewClient(cmd)
 	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
+		return err
 	}
-
-	apiKey := cfg.GetAPIKey()
-	if apiKey == "" {
-		return fmt.Errorf("API key not configured. Run 'hevycli config init' to set up")
-	}
-
-	client := api.NewClient(apiKey)
 
 	selected, err := tuiExercise.Run(client)
 	if err != nil {

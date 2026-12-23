@@ -133,6 +133,11 @@ func Load(cfgFile string) (*Config, error) {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
 
+	// An empty base_url in the file or environment means the default API
+	if cfg.API.BaseURL == "" {
+		cfg.API.BaseURL = DefaultConfig().API.BaseURL
+	}
+
 	return cfg, nil
 }
 
