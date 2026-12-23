@@ -20,6 +20,9 @@ func TestEmptyListsAreEmptyArraysInJSON(t *testing.T) {
 			`{"id":"A1","title":"Squat","type":"weight_reps","primary_muscle_group":"quadriceps"}]}`
 		workoutWithoutExercises = `{"page":1,"page_count":1,"workouts":[{"id":"w1","title":"Rest",` +
 			`"start_time":"2024-01-01T10:00:00Z","end_time":"2024-01-01T11:00:00Z","exercises":[]}]}`
+		oneRecord = `{"page":1,"page_count":1,"workouts":[{"id":"w1","title":"Legs",` +
+			`"start_time":"2024-01-01T10:00:00Z","end_time":"2024-01-01T11:00:00Z","exercises":[` +
+			`{"title":"Squat","sets":[{"type":"normal","weight_kg":100,"reps":5}]}]}]}`
 	)
 
 	tests := []struct {
@@ -37,6 +40,8 @@ func TestEmptyListsAreEmptyArraysInJSON(t *testing.T) {
 		{"exercise search without a match", "exercise search no-such-thing", oneExercise, "exercise_templates"},
 		{"stats summary without workouts", "stats summary", emptyAccount, "exercises.most_frequent"},
 		{"stats summary without exercises", "stats summary --period all", workoutWithoutExercises, "exercises.most_frequent"},
+		{"stats records without workouts", "stats records", emptyAccount, "personal_records"},
+		{"stats records without a match", "stats records --exercise no-such-thing", oneRecord, "personal_records"},
 	}
 
 	for _, tt := range tests {
@@ -55,4 +60,13 @@ func TestEmptyListsAreEmptyArraysInJSON(t *testing.T) {
 			assert.Equal(t, []any{}, got)
 		})
 	}
+}
+
+func TestStatsRecordsWithoutAMatchSaysSoInATable(t *testing.T) {
+	server := newFakeAPI(t, respond(http.StatusOK, `{"page":1,"page_count":1,"workouts":[]}`))
+
+	res := newCLI(t, server.URL).run("stats", "records", "-o", "table")
+
+	require.Zero(t, res.exitCode, res.stderr)
+	assert.Equal(t, "No personal records found.\n", res.stdout)
 }
