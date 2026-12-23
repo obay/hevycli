@@ -181,9 +181,7 @@ https://api.hevyapp.com/v1
 
 Based on research from the official Swagger docs and community implementations:
 
-The API has no DELETE endpoints for workouts, routines or routine folders.
-Confirmed on a real account (2026-12-13): delete requests return 404, so
-hevycli has no delete commands. Delete records in the Hevy app.
+The [Hevy API specification](https://developers.hevy.com/openapi.json) has no DELETE endpoint for workouts, routines or routine folders, and no endpoint that renames a folder (checked 2026-12-23). Its only DELETE endpoint is `/v1/pinned_notes/{noteId}`. Delete requests for workouts, routines and folders were also reported to return 404 on a real account (2026-12-13). hevycli therefore has no delete or folder rename commands; do that in the Hevy app.
 
 #### Workouts
 
