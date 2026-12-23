@@ -58,7 +58,8 @@ func TestLive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := &suite{key: key, loc: loc, api: apiClient{apiURL, key}, home: t.TempDir(), bin: bin}
+	limit := newRateLimit(t, time.Sleep)
+	s := &suite{key: key, loc: loc, limit: limit, api: apiClient{apiURL, key, limit}, home: t.TempDir(), bin: bin}
 	s.workouts = s.api.all(t, "/workouts", "workouts", 10)
 	s.routines = s.api.all(t, "/routines", "routines", 10)
 	s.folders = s.api.all(t, "/routine_folders", "routine_folders", 10)
@@ -92,6 +93,7 @@ func TestLive(t *testing.T) {
 type suite struct {
 	key, home, bin string
 	loc            *time.Location
+	limit          *rateLimit
 	api            apiClient
 	dropped        fieldSet
 
@@ -562,9 +564,9 @@ func (s *suite) runAs(t *testing.T, key string, args ...string) Result {
 			env = append(env, name+"="+v)
 		}
 	}
-	res, err := Runner{Bin: s.bin, Env: env}.Run(args...)
+	res, err := Runner{Bin: s.bin, Env: env, Limit: s.limit}.Run(args...)
 	if err != nil {
-		t.Fatal(err)
+		s.limit.giveUp(t, err)
 	}
 	return res
 }
@@ -595,7 +597,7 @@ func (c apiClient) get(t *testing.T, path string) object {
 	t.Helper()
 	v, err := c.fetch(path)
 	if err != nil {
-		t.Fatal(err)
+		c.limit.giveUp(t, err)
 	}
 	return v
 }
