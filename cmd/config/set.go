@@ -26,6 +26,7 @@ Available keys:
   color            Enable/disable colored output (true, false)
   date-format      Date format (Go format string, e.g., "2006-01-02")
   time-format      Time format (Go format string, e.g., "15:04")
+  base-url         Hevy API base URL (empty for the default)
 
 Examples:
   hevycli config set api-key your-api-key-here
@@ -134,7 +135,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 	case "api-key", "apikey", "key":
 		if validateKey && value != "" {
 			fmt.Print("Validating API key... ")
-			client := api.NewClient(value)
+			client := api.NewClient(value, api.WithBaseURL(cfg.API.BaseURL))
 			if err := client.ValidateAuth(); err != nil {
 				fmt.Println("FAILED")
 				return fmt.Errorf("invalid API key: %w", err)
@@ -171,7 +172,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		cfg.API.BaseURL = value
 
 	default:
-		return fmt.Errorf("unknown configuration key: %s\n\nAvailable keys: api-key, default-output, units, color, date-format, time-format", key)
+		return fmt.Errorf("unknown configuration key: %s\n\nAvailable keys: api-key, default-output, units, color, date-format, time-format, base-url", key)
 	}
 
 	// Save configuration

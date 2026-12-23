@@ -46,6 +46,10 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	// Check if config already exists
 	existingCfg, err := config.Load("")
+	if err == nil {
+		// Not prompted for, so keep it: the key is validated against this API
+		cfg.API.BaseURL = existingCfg.API.BaseURL
+	}
 	if err == nil && existingCfg.API.Key != "" {
 		fmt.Printf("Existing configuration found at %s\n", cfgPath)
 		fmt.Print("Do you want to overwrite it? [y/N]: ")
@@ -72,7 +76,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	// Validate the API key
 	fmt.Print("Validating API key... ")
-	client := api.NewClient(apiKey)
+	client := api.NewClient(apiKey, api.WithBaseURL(cfg.API.BaseURL))
 	if err := client.ValidateAuth(); err != nil {
 		fmt.Println("FAILED")
 		return fmt.Errorf("invalid API key: %w", err)
