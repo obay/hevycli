@@ -33,3 +33,20 @@ CI runs on every pull request to `main` (`.github/workflows/ci.yaml`):
 | `lint` | `golangci-lint`, with `continue-on-error`, so it never fails | No                     |
 
 **Until required status checks are configured on `main`, nothing enforces any of this.** GitHub does not block a merge with red or missing checks, and does not require a review. The procedure above holds because the people and sessions merging follow it, not because the forge stops them. Check that CI is green on the pull request's latest commit before asking for review, and again before merging.
+
+## Live read-only tests
+
+`make e2e-live` builds hevycli and runs its read commands against the real Hevy API, as JSON and as human output, then compares the output with what the API returns. CI does not run it: it needs an API key, and without one it skips and tests nothing.
+
+**Run it before each release, and in the review of any change to API calls, decoding or output.** Put the result on the pull request or its task. A failure blocks unless the same test also fails on `main` and already has a task.
+
+```bash
+HEVYCLI_API_KEY=<key> make e2e-live                          # this checkout
+HEVYCLI_API_KEY=<key> make e2e-live REPO=/path/to/checkout   # another checkout, such as a pull request
+```
+
+- **Keep the key out of files and shell history.** With 1Password: `HEVYCLI_API_KEY='op://<vault>/<item>/<field>' op run -- make e2e-live`.
+- **The account is somebody's real training history, so only read commands run.** `e2e/guard.go` holds the allowlist and refuses anything else before the binary starts. Never add a command that writes; prove writes with `httptest` and raw JSON fixtures.
+- **The guard checks the command line, not the code behind it.** Before running it on an outside pull request, read the diff: that code runs on your machine with your API key.
+- **A new command needs an entry in `e2e/guard.go`**, in `ReadCommands` or `NotRun`. A normal `go test ./...` fails until it has one.
+- **Failures name fields and positions, never values**, so the output is safe to share. To see the values, run the command by hand.
