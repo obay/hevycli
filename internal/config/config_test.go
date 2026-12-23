@@ -1,9 +1,11 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -73,6 +75,41 @@ func TestSaveAndLoad(t *testing.T) {
 	assert.Equal(t, "imperial", loaded.Display.Units)
 	assert.Equal(t, "json", loaded.Display.OutputFormat)
 	assert.Equal(t, "https://api.hevyapp.com/v1", loaded.API.BaseURL)
+}
+
+// HEV-86: the file holds the API key, so a save leaves it readable by its
+// owner only, even when the file was there before with a looser mode.
+func TestSaveToRestrictsExistingFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no owner, group and other permission bits")
+	}
+	cfg := DefaultConfig()
+	cfg.API.Key = "test-key"
+
+	for _, link := range []bool{false, true} {
+		t.Run(fmt.Sprintf("symlink=%t", link), func(t *testing.T) {
+			file := filepath.Join(t.TempDir(), "config.yaml")
+			// Longer than what is saved, so a leftover tail would show.
+			old := "# " + strings.Repeat("old ", 500) + "\n"
+			require.NoError(t, os.WriteFile(file, []byte(old), 0o600))
+			require.NoError(t, os.Chmod(file, 0o644)) // whatever the umask
+			path := file
+			if link {
+				path = filepath.Join(t.TempDir(), "link.yaml")
+				require.NoError(t, os.Symlink(file, path))
+			}
+
+			require.NoError(t, SaveTo(cfg, path))
+
+			info, err := os.Stat(file)
+			require.NoError(t, err)
+			assert.Equal(t, os.FileMode(0o600), info.Mode().Perm())
+			data, err := os.ReadFile(file)
+			require.NoError(t, err)
+			assert.Contains(t, string(data), "key: test-key")
+			assert.NotContains(t, string(data), "old")
+		})
+	}
 }
 
 func TestValidate(t *testing.T) {
