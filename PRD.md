@@ -179,52 +179,85 @@ https://api.hevyapp.com/v1
 
 ### 5.3 Available Endpoints
 
-Based on research from the official Swagger docs and community implementations:
+These are all the endpoints in the [Hevy API specification](https://developers.hevy.com/openapi.json), checked 2026-12-23. Paths are relative to the base URL. The specification has no webhook endpoints.
 
 The [Hevy API specification](https://developers.hevy.com/openapi.json) has no DELETE endpoint for workouts, routines or routine folders, and no endpoint that renames a folder (checked 2026-12-23). Its only DELETE endpoint is `/v1/pinned_notes/{noteId}`. Delete requests for workouts, routines and folders were also reported to return 404 on a real account (2026-12-13). hevycli therefore has no delete or folder rename commands; do that in the Hevy app.
 
 #### Workouts
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/workouts` | List workouts (paginated, max 10/page) |
-| GET | `/workouts/{id}` | Get single workout by ID |
-| GET | `/workouts/count` | Get total workout count |
-| GET | `/workouts/events` | Get workout events (updates/deletes) since timestamp |
-| POST | `/workouts` | Create new workout |
-| PUT | `/workouts/{id}` | Update existing workout |
+| Method | Endpoint                       | Description                                                                          |
+| ------ | ------------------------------ | ------------------------------------------------------------------------------------ |
+| GET    | `/workouts`                    | List workouts (paginated, max 10/page)                                               |
+| GET    | `/workouts/{workoutId}`        | Get single workout by ID                                                             |
+| GET    | `/workouts/count`              | Get total workout count                                                              |
+| GET    | `/workouts/events`             | Get workout events (updates/deletes) since timestamp (paginated, max 10/page)        |
+| POST   | `/workouts`                    | Create new workout                                                                   |
+| PUT    | `/workouts/{workoutId}`        | Update existing workout                                                              |
+| POST   | `/workouts/{workoutId}/images` | Upload an image to a workout (max 3 images and videos in total); not used by hevycli |
 
 #### Routines
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/routines` | List all routines |
-| GET | `/routines/{id}` | Get single routine by ID |
-| POST | `/routines` | Create new routine |
-| PUT | `/routines/{id}` | Update existing routine |
+| Method | Endpoint                | Description                            |
+| ------ | ----------------------- | -------------------------------------- |
+| GET    | `/routines`             | List routines (paginated, max 10/page) |
+| GET    | `/routines/{routineId}` | Get single routine by ID               |
+| POST   | `/routines`             | Create new routine                     |
+| PUT    | `/routines/{routineId}` | Update existing routine                |
 
 #### Exercise Templates
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/exercise_templates` | List exercise templates (paginated) |
-| GET | `/exercise_templates/{id}` | Get single exercise template |
+| Method | Endpoint                                   | Description                                       |
+| ------ | ------------------------------------------ | ------------------------------------------------- |
+| GET    | `/exercise_templates`                      | List exercise templates (paginated, max 100/page) |
+| GET    | `/exercise_templates/{exerciseTemplateId}` | Get single exercise template                      |
+| POST   | `/exercise_templates`                      | Create new custom exercise template               |
 
 #### Routine Folders
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/routine_folders` | List routine folders |
-| GET | `/routine_folders/{id}` | Get single folder by ID |
-| POST | `/routine_folders` | Create new folder |
+| Method | Endpoint                      | Description                                   |
+| ------ | ----------------------------- | --------------------------------------------- |
+| GET    | `/routine_folders`            | List routine folders (paginated, max 10/page) |
+| GET    | `/routine_folders/{folderId}` | Get single folder by ID                       |
+| POST   | `/routine_folders`            | Create new folder                             |
 
-#### Webhooks (Future consideration)
+#### User
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/webhooks` | Get webhook subscription |
-| POST | `/webhooks` | Create webhook subscription |
-| DELETE | `/webhooks` | Delete webhook subscription |
+Not used by hevycli.
+
+| Method | Endpoint     | Description   |
+| ------ | ------------ | ------------- |
+| GET    | `/user/info` | Get user info |
+
+#### Exercise History
+
+Not used by hevycli.
+
+| Method | Endpoint                                 | Description                              |
+| ------ | ---------------------------------------- | ---------------------------------------- |
+| GET    | `/exercise_history/{exerciseTemplateId}` | Get the history of one exercise template |
+
+#### Body Measurements
+
+Not used by hevycli.
+
+| Method | Endpoint                          | Description                                                            |
+| ------ | --------------------------------- | ---------------------------------------------------------------------- |
+| GET    | `/body_measurements`              | List body measurements (paginated, max 10/page)                        |
+| GET    | `/body_measurements/{date}`       | Get the body measurement for a date                                    |
+| POST   | `/body_measurements`              | Create a body measurement for a date (409 if the date already has one) |
+| PUT    | `/body_measurements/{date}`       | Overwrite the body measurement for a date (omitted fields become null) |
+| PUT    | `/body_measurements/{date}/image` | Upload or replace the progress picture for a date                      |
+
+#### Pinned Notes
+
+Not used by hevycli.
+
+| Method | Endpoint                 | Description                                                       |
+| ------ | ------------------------ | ----------------------------------------------------------------- |
+| GET    | `/pinned_notes`          | List notes pinned to exercise templates (paginated, max 100/page) |
+| POST   | `/pinned_notes`          | Pin a note to an exercise template                                |
+| PUT    | `/pinned_notes/{noteId}` | Update a pinned note                                              |
+| DELETE | `/pinned_notes/{noteId}` | Delete a pinned note                                              |
 
 ### 5.4 Data Models
 
@@ -850,7 +883,7 @@ $ hevycli stats records --limit 5 --output json
 ### Future Considerations
 
 - [ ] Offline mode with local SQLite cache
-- [ ] Webhook integration for real-time sync
+- [ ] Webhook integration for real-time sync (blocked: the Hevy API specification has no webhook endpoints, checked 2026-12-23)
 - [ ] Export to CSV/Excel
 - [ ] Import from other fitness apps
 - [ ] Plugin system for custom commands
