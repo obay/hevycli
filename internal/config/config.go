@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -14,6 +15,11 @@ import (
 type Config struct {
 	API     APIConfig     `mapstructure:"api" yaml:"api"`
 	Display DisplayConfig `mapstructure:"display" yaml:"display"`
+
+	// ExposedFile is the config file Load read, when it holds an API key and
+	// its mode lets group or others read it; otherwise it is empty. It is
+	// never saved.
+	ExposedFile string `mapstructure:"-" yaml:"-"`
 }
 
 // APIConfig holds API-related configuration
@@ -105,6 +111,23 @@ func Load(cfgFile string) (*Config, error) {
 	v.SetDefault("display.date_format", "2006-01-02")
 	v.SetDefault("display.time_format", "15:04")
 
+	// Read config file (ignore if not found)
+	exposedFile := ""
+	if readFile {
+		if err := v.ReadInConfig(); err != nil {
+			if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
+				// Only return error if it's not a "file not found" error
+				if !os.IsNotExist(err) {
+					return nil, fmt.Errorf("failed to read config: %w", err)
+				}
+			}
+		}
+		// Before the environment is bound, so this is the key in the file
+		if v.GetString("api.key") != "" && readableByOthers(v.ConfigFileUsed()) {
+			exposedFile = v.ConfigFileUsed()
+		}
+	}
+
 	// Environment variable support
 	v.SetEnvPrefix("HEVYCLI")
 	v.AutomaticEnv()
@@ -116,20 +139,8 @@ func Load(cfgFile string) (*Config, error) {
 	_ = v.BindEnv("display.units", "HEVYCLI_UNITS")
 	_ = v.BindEnv("display.color", "HEVYCLI_COLOR")
 
-	// Read config file (ignore if not found)
-	if readFile {
-		if err := v.ReadInConfig(); err != nil {
-			if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
-				// Only return error if it's not a "file not found" error
-				if !os.IsNotExist(err) {
-					return nil, fmt.Errorf("failed to read config: %w", err)
-				}
-			}
-		}
-	}
-
 	// Unmarshal into Config struct
-	cfg := &Config{}
+	cfg := &Config{ExposedFile: exposedFile}
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
@@ -140,6 +151,16 @@ func Load(cfgFile string) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// readableByOthers reports whether the mode of the file at path lets group or
+// others read it. Windows has no such mode bits, so there it is always false.
+func readableByOthers(path string) bool {
+	if runtime.GOOS == "windows" {
+		return false
+	}
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().Perm()&0o044 != 0
 }
 
 // LoadFrom loads configuration from a specific file path
