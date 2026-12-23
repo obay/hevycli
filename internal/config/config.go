@@ -88,6 +88,7 @@ func Load(cfgFile string) (*Config, error) {
 	readFile := true
 	if cfgFile != "" {
 		v.SetConfigFile(cfgFile)
+		v.SetConfigType("yaml") // whatever its extension: SaveTo writes YAML
 	} else if dir, err := ConfigDir(); err == nil {
 		v.AddConfigPath(dir)
 		v.SetConfigName("config")
