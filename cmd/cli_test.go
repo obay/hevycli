@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 		if err := json.Unmarshal([]byte(raw), &args); err != nil {
 			panic(err)
 		}
-		rootCmd.SetArgs(args)
+		os.Args = append(os.Args[:1], args...)
 		Execute()
 		os.Exit(0)
 	}
