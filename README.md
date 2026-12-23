@@ -128,7 +128,7 @@ The file for `workout update` must contain `is_private`, set to `true` or `false
 }
 ```
 
-Without it, or with `null`, the command stops with an error and sends nothing. The Hevy API makes a workout public when `is_private` is left out, and `workout get` cannot show the current setting because the API does not return it. If you build the file from `workout get` output, add `is_private` yourself. List every exercise and set the workout should have, not only the ones you change.
+Without it, or with `null`, the command stops with an error and sends nothing. The Hevy API makes a workout public when `is_private` is left out, and `workout get` cannot show the current setting because the API does not return it. If you build the file from `workout get <id> --output json`, put that output inside `workout` and add `is_private` there yourself. List every exercise and set the workout should have, not only the ones you change.
 
 #### Workout events
 
