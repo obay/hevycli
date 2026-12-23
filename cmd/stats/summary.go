@@ -28,6 +28,9 @@ Periods:
   year    - Last 365 days
   all     - All time
 
+A streak counts in full when any of its days is in the period, even if it
+started earlier.
+
 Examples:
   hevycli stats summary                # Last 30 days
   hevycli stats summary --period week  # Last 7 days
@@ -114,16 +117,8 @@ func runSummary(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to fetch workouts: %w", err)
 	}
 
-	// Filter workouts by date range
-	var workouts []api.Workout
-	for _, w := range allWorkouts {
-		if w.StartTime.After(startDate) && w.StartTime.Before(now) {
-			workouts = append(workouts, w)
-		}
-	}
-
 	// Compute statistics
-	stats := computeSummaryStats(workouts, startDate, now)
+	stats := computeSummaryStats(allWorkouts, startDate, now)
 
 	// Format output
 	if outputFmt == "json" {
@@ -139,7 +134,21 @@ func runSummary(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func computeSummaryStats(workouts []api.Workout, start, end time.Time) SummaryStats {
+// computeSummaryStats summarizes the workouts between start and end. It takes
+// the whole history, because a streak in the period can start before it.
+func computeSummaryStats(history []api.Workout, start, end time.Time) SummaryStats {
+	var workouts []api.Workout
+	historyDates := make(map[string]bool)
+	for _, w := range history {
+		if !w.StartTime.Before(end) {
+			continue
+		}
+		historyDates[localDay(w.StartTime)] = true
+		if w.StartTime.After(start) {
+			workouts = append(workouts, w)
+		}
+	}
+
 	var stats SummaryStats
 	stats.Period.Start = localDay(start)
 	stats.Period.End = localDay(end)
@@ -153,7 +162,7 @@ func computeSummaryStats(workouts []api.Workout, start, end time.Time) SummarySt
 	var totalDurationMinutes float64
 	var totalVolumeKg float64
 	exerciseCount := make(map[string]int)
-	workoutDates := make(map[string]bool)
+	periodDates := make(map[string]bool)
 
 	for _, w := range workouts {
 		// Calculate duration
@@ -161,7 +170,7 @@ func computeSummaryStats(workouts []api.Workout, start, end time.Time) SummarySt
 		totalDurationMinutes += duration
 
 		// Track workout dates for streak calculation
-		workoutDates[localDay(w.StartTime)] = true
+		periodDates[localDay(w.StartTime)] = true
 
 		// Process exercises
 		for _, ex := range w.Exercises {
@@ -221,12 +230,15 @@ func computeSummaryStats(workouts []api.Workout, start, end time.Time) SummarySt
 	}
 
 	// Calculate streaks
-	stats.Consistency.LongestStreakDays, stats.Consistency.CurrentStreakDays = calculateStreaks(workoutDates, end)
+	stats.Consistency.LongestStreakDays, stats.Consistency.CurrentStreakDays = calculateStreaks(historyDates, periodDates, end)
 
 	return stats
 }
 
-func calculateStreaks(workoutDates map[string]bool, endDate time.Time) (longest, current int) {
+// calculateStreaks returns the longest streak with a day in periodDates, and
+// the current streak. Both are counted over workoutDates, the days of the whole
+// history, so neither is cut off where the period starts.
+func calculateStreaks(workoutDates, periodDates map[string]bool, endDate time.Time) (longest, current int) {
 	if len(workoutDates) == 0 {
 		return 0, 0
 	}
@@ -244,18 +256,19 @@ func calculateStreaks(workoutDates map[string]bool, endDate time.Time) (longest,
 	})
 
 	// Calculate longest streak
-	currentStreak := 1
-	longestStreak := 1
+	streak := 0
+	inPeriod := false
+	longestStreak := 0
 
-	for i := 1; i < len(dates); i++ {
-		diff := dates[i].Sub(dates[i-1]).Hours() / 24
-		if diff <= 1 {
-			currentStreak++
-			if currentStreak > longestStreak {
-				longestStreak = currentStreak
-			}
-		} else {
-			currentStreak = 1
+	for i, date := range dates {
+		if i > 0 && date.Sub(dates[i-1]).Hours()/24 > 1 {
+			streak = 0
+			inPeriod = false
+		}
+		streak++
+		inPeriod = inPeriod || periodDates[date.Format("2006-01-02")]
+		if inPeriod && streak > longestStreak {
+			longestStreak = streak
 		}
 	}
 
