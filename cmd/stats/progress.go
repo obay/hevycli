@@ -12,7 +12,6 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/prompt"
 )
@@ -73,23 +72,16 @@ type ProgressAnalysis struct {
 }
 
 func runProgress(cmd *cobra.Command, args []string) error {
+	client, cfg, err := cmdutil.NewClient(cmd)
+	if err != nil {
+		return err
+	}
+
 	var exerciseName string
 	if len(args) > 0 {
 		exerciseName = args[0]
 	} else {
 		// Interactive mode - let user search and select an exercise
-		cfg, err := config.Load(cmdutil.ConfigPath(cmd))
-		if err != nil {
-			return fmt.Errorf("failed to load config: %w", err)
-		}
-
-		apiKey := cfg.GetAPIKey()
-		if apiKey == "" {
-			return fmt.Errorf("API key not configured. Run 'hevycli config init' to set up")
-		}
-
-		client := api.NewClient(apiKey)
-
 		selected, err := prompt.SearchSelect(prompt.SearchSelectConfig{
 			Title:       "Select an Exercise",
 			Placeholder: "Search exercises...",
@@ -124,18 +116,6 @@ func runProgress(cmd *cobra.Command, args []string) error {
 		}
 		exerciseName = selected.ID // ID is the title in this case
 	}
-
-	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
-	}
-
-	apiKey := cfg.GetAPIKey()
-	if apiKey == "" {
-		return fmt.Errorf("API key not configured. Run 'hevycli config init' to set up")
-	}
-
-	client := api.NewClient(apiKey)
 
 	// Determine output format
 	outputFmt := cfg.Display.OutputFormat

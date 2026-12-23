@@ -9,7 +9,6 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/prompt"
 )
@@ -62,17 +61,10 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		query = strings.ToLower(query)
 	}
 
-	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
+	client, cfg, err := cmdutil.NewClient(cmd)
 	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
+		return err
 	}
-
-	apiKey := cfg.GetAPIKey()
-	if apiKey == "" {
-		return fmt.Errorf("API key not configured. Run 'hevycli config init' to set up")
-	}
-
-	client := api.NewClient(apiKey)
 
 	// Determine output format
 	outputFmt := cfg.Display.OutputFormat
