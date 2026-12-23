@@ -84,7 +84,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	page := 1
 
 	for len(results) < searchLimit {
-		resp, err := client.GetExerciseTemplates(page, 10)
+		resp, err := client.GetExerciseTemplates(page, cmdutil.MaxExercisePageSize)
 		if err != nil {
 			return fmt.Errorf("failed to fetch exercises: %w", err)
 		}
@@ -104,7 +104,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		page++
 
 		// Progress indicator
-		if outputFmt == "table" && page%10 == 0 {
+		if outputFmt == "table" {
 			fmt.Printf("\rSearching... page %d", page)
 		}
 	}
