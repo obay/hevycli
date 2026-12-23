@@ -56,31 +56,9 @@ func runGet(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// Search for the folder in the list
-	page := 1
-	var folder *api.RoutineFolder
-
-	for {
-		resp, err := client.GetRoutineFolders(page, 10)
-		if err != nil {
-			return fmt.Errorf("failed to fetch folders: %w", err)
-		}
-
-		for _, f := range resp.RoutineFolders {
-			if f.ID == folderID {
-				folder = &f
-				break
-			}
-		}
-
-		if folder != nil || page >= resp.PageCount || resp.PageCount == 0 {
-			break
-		}
-		page++
-	}
-
-	if folder == nil {
-		return fmt.Errorf("folder not found: %d", folderID)
+	folder, err := client.GetRoutineFolder(folderID)
+	if err != nil {
+		return fmt.Errorf("failed to fetch folder: %w", err)
 	}
 
 	// Determine output format

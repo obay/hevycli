@@ -51,33 +51,9 @@ func runGet(cmd *cobra.Command, args []string) error {
 		exerciseID = selected.ID
 	}
 
-	// Get exercise template by fetching from the list
-	// The API may not have a direct /exercise_templates/{id} endpoint that returns full data
-	// So we search through the list
-	page := 1
-	var exercise *api.ExerciseTemplate
-
-	for {
-		resp, err := client.GetExerciseTemplates(page, 10)
-		if err != nil {
-			return fmt.Errorf("failed to fetch exercises: %w", err)
-		}
-
-		for _, ex := range resp.ExerciseTemplates {
-			if ex.ID == exerciseID {
-				exercise = &ex
-				break
-			}
-		}
-
-		if exercise != nil || page >= resp.PageCount || resp.PageCount == 0 {
-			break
-		}
-		page++
-	}
-
-	if exercise == nil {
-		return fmt.Errorf("exercise template not found: %s", exerciseID)
+	exercise, err := client.GetExerciseTemplate(exerciseID)
+	if err != nil {
+		return fmt.Errorf("failed to fetch exercise: %w", err)
 	}
 
 	// Determine output format
