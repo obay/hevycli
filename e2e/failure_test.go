@@ -51,7 +51,7 @@ func TestFailure_CommandNamesNoValues(t *testing.T) {
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
-			checkFailure(t, failure(tc.args, Result{Stderr: tc.stderr, ExitCode: 4}, secretKey), tc.want...)
+			checkFailure(t, failure(tc.args, Result{Stderr: tc.stderr, ExitCode: 4}), tc.want...)
 		})
 	}
 }

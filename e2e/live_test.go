@@ -574,7 +574,7 @@ func (s *suite) ok(t *testing.T, args ...string) string {
 	t.Helper()
 	res := s.run(t, args...)
 	if res.ExitCode != 0 {
-		t.Fatal(failure(args, res, s.key))
+		t.Fatal(failure(args, res))
 	}
 	return res.Stdout
 }
