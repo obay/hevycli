@@ -25,10 +25,17 @@ jobs:
         run: go test -v -race -coverprofile=coverage.out ./...
 
       - name: Upload coverage
+        id: coverage
         uses: codecov/codecov-action@v7.1.1
         with:
           files: ./coverage.out
+          fail_ci_if_error: true
         continue-on-error: true
+
+      # A Codecov outage must not block a merge, but a failed upload must show.
+      - name: Report failed coverage upload
+        if: steps.coverage.outcome == 'failure'
+        run: echo "::warning title=Coverage upload failed::Codecov did not accept the coverage report. See the 'Upload coverage' step."
 
   lint:
     runs-on: ubuntu-latest
