@@ -83,7 +83,7 @@ func Execute() {
 func requestedFormat(cmd *cobra.Command, args []string) output.FormatType {
 	lenient := pflag.NewFlagSet("", pflag.ContinueOnError)
 	lenient.ParseErrorsWhitelist.UnknownFlags = true
-	cmd.InheritedFlags() // adds the global flags to cmd.Flags()
+	cmd.InitDefaultHelpFlag() // cobra has not, if the command is unknown
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
 		lenient.StringP(f.Name, f.Shorthand, "", "")
 		lenient.Lookup(f.Name).NoOptDefVal = f.NoOptDefVal
