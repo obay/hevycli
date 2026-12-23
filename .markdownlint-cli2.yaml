@@ -1,0 +1,14 @@
+# Rules for markdownlint-cli2. Editors and CI both read this file.
+config:
+  default: true
+  MD013: false # line length: prose is one line per paragraph, soft-wrapped
+  MD024: { siblings_only: true } # repeated headings are fine under different parents
+  MD004: { style: dash }
+  MD046: { style: fenced }
+  MD048: { style: backtick }
+  MD049: { style: underscore }
+  MD050: { style: asterisk }
+ignores:
+  - .claude/** # other worktrees
+  - CLAUDE.md # one import line, not a document
+  - PRD.md # not clean yet
