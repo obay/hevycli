@@ -153,6 +153,7 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 	stats.Period.Start = localDay(start)
 	stats.Period.End = localDay(end)
 	stats.Workouts.Total = len(workouts)
+	stats.Exercises.MostFrequent = []ExerciseFrequency{} // [] in JSON, not null
 
 	if len(workouts) == 0 {
 		return stats

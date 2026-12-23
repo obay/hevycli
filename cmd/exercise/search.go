@@ -78,8 +78,9 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		Writer:  os.Stdout,
 	})
 
-	// Search through all exercises
-	var results []api.ExerciseTemplate
+	// Search through all exercises. results is never nil, so it encodes as []
+	// in JSON.
+	results := []api.ExerciseTemplate{}
 	page := 1
 
 	for len(results) < searchLimit {
