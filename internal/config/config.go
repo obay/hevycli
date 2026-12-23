@@ -156,7 +156,8 @@ func Save(cfg *Config) error {
 	return SaveTo(cfg, path)
 }
 
-// SaveTo writes the configuration to a specific file path
+// SaveTo writes the configuration to a specific file path. The file holds the
+// API key, so only its owner can read it afterwards, whatever its mode before.
 func SaveTo(cfg *Config, path string) error {
 	// Ensure directory exists
 	dir := filepath.Dir(path)
@@ -170,12 +171,36 @@ func SaveTo(cfg *Config, path string) error {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
-	// Write file with restricted permissions
-	if err := os.WriteFile(path, data, 0600); err != nil {
+	if err := writePrivate(path, data); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}
 
 	return nil
+}
+
+// writePrivate replaces the content of the file at path and leaves it readable
+// and writable by its owner only. os.WriteFile applies its mode only to a file
+// it creates, so an existing file would keep looser permissions. The mode
+// changes before anything is written: if it cannot, the old content stays.
+func writePrivate(path string, data []byte) (err error) {
+	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if closeErr := f.Close(); err == nil {
+			err = closeErr
+		}
+	}()
+
+	if err := f.Chmod(0600); err != nil {
+		return err
+	}
+	if err := f.Truncate(0); err != nil {
+		return err
+	}
+	_, err = f.Write(data)
+	return err
 }
 
 // GetAPIKey returns the API key with precedence: env > config
