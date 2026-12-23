@@ -7,7 +7,6 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 )
 
 var showSecrets bool
@@ -28,7 +27,7 @@ func init() {
 }
 
 func runShow(cmd *cobra.Command, args []string) error {
-	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
+	cfg, err := cmdutil.LoadConfig(cmd)
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
