@@ -162,3 +162,62 @@ func TestComputeSummaryStats_CurrentStreakTodayOrYesterday(t *testing.T) {
 		})
 	}
 }
+
+// HEV-68: where clocks go forward at midnight, that day has no 00:00 to 01:00.
+// A run in the first hour of the next day must still count it in the streak.
+func TestComputeSummaryStats_CurrentStreakAcrossSkippedMidnight(t *testing.T) {
+	zones := []struct {
+		name    string
+		skipped time.Time // the day whose midnight does not exist
+	}{
+		{"America/Havana", time.Date(2022, 3, 13, 0, 0, 0, 0, time.UTC)},
+		{"America/Santiago", time.Date(2022, 9, 11, 0, 0, 0, 0, time.UTC)},
+		{"America/Asuncion", time.Date(2022, 10, 2, 0, 0, 0, 0, time.UTC)},
+	}
+	runs := []struct {
+		name     string
+		days     int // consecutive days with a workout, the last one being lastDay
+		lastDay  int // days after the skipped midnight
+		todayAgo int // days from lastDay to the day of the run
+	}{
+		{"only the skipped day, yesterday", 1, 0, 1},
+		{"ten days ending on the skipped day, yesterday", 10, 0, 1},
+		{"ten days ending today, the day after", 10, 1, 0},
+		{"ten days ending yesterday, further on", 10, 3, 1},
+	}
+	for _, z := range zones {
+		loc, err := time.LoadLocation(z.name)
+		if err != nil {
+			t.Fatalf("load %s: %v", z.name, err)
+		}
+		y, m, d := z.skipped.Date()
+		if h := time.Date(y, m, d, 0, 0, 0, 0, loc); h.Hour() == 0 && h.Day() == d {
+			t.Fatalf("%s: midnight of %s exists, the case proves nothing", z.name, z.skipped.Format("2006-01-02"))
+		}
+		for _, r := range runs {
+			t.Run(z.name+"/"+r.name, func(t *testing.T) {
+				withLocal(t, loc)
+				last := d + r.lastDay
+				now := time.Date(y, m, last+r.todayAgo, 0, 5, 0, 0, loc)
+				var raw []string
+				for i := 0; i < r.days; i++ {
+					start := time.Date(y, m, last-i, 18, 0, 0, 0, loc)
+					if i == 0 && r.todayAgo == 0 {
+						start = now.Add(-4 * time.Minute) // trained just after midnight
+					}
+					start = start.UTC()
+					raw = append(raw, workoutJSON("w"+start.Format("0102"), start.Format(time.RFC3339), start.Add(time.Minute).Format(time.RFC3339)))
+				}
+
+				got := computeSummaryStats(decodeWorkouts(t, raw...), now.AddDate(0, -1, 0), now)
+
+				if got.Consistency.CurrentStreakDays != r.days {
+					t.Errorf("current streak = %d, want %d", got.Consistency.CurrentStreakDays, r.days)
+				}
+				if got.Consistency.LongestStreakDays != r.days {
+					t.Errorf("longest streak = %d, want %d", got.Consistency.LongestStreakDays, r.days)
+				}
+			})
+		}
+	}
+}
