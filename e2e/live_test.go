@@ -635,7 +635,7 @@ func (c apiClient) get(t *testing.T, path string) object {
 
 func (c apiClient) page(t *testing.T, path, name string, page, size int) []object {
 	t.Helper()
-	return objects(t, c.get(t, withPage(path, page, size)), name)
+	return apiObjects(t, c.get(t, withPage(path, page, size)), name)
 }
 
 // all reads every page of a list.
@@ -644,7 +644,7 @@ func (c apiClient) all(t *testing.T, path, name string, size int) []object {
 	var items []object
 	for page := 1; ; page++ {
 		body := c.get(t, withPage(path, page, size))
-		items = append(items, objects(t, body, name)...)
+		items = append(items, apiObjects(t, body, name)...)
 		if count, _ := body["page_count"].(float64); page >= int(count) {
 			return items
 		}
@@ -835,7 +835,18 @@ func sample(items []object) []object {
 	return picked
 }
 
-// objects returns the list called name. null counts as an empty list.
+// apiObjects is objects for a response of the API, where null counts as an
+// empty list: only the CLI promises [].
+func apiObjects(t *testing.T, o object, name string) []object {
+	t.Helper()
+	if v, ok := o[name]; ok && v == nil {
+		return nil
+	}
+	return objects(t, o, name)
+}
+
+// objects returns the list called name. null is not a list: the CLI prints an
+// empty list as [].
 func objects(t *testing.T, o object, name string) []object {
 	t.Helper()
 	v, ok := o[name]
@@ -843,7 +854,7 @@ func objects(t *testing.T, o object, name string) []object {
 		t.Fatalf("no %q in the JSON", name)
 	}
 	raw, ok := v.([]any)
-	if !ok && v != nil {
+	if !ok {
 		t.Fatalf("%q is not a list", name)
 	}
 	items := make([]object, len(raw))
