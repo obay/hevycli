@@ -261,58 +261,128 @@ Not used by hevycli.
 
 ### 5.4 Data Models
 
+These are the workout and routine models that the API returns, from the [Hevy API specification](https://developers.hevy.com/openapi.json), checked 2026-12-23. A type ending in `|null` is marked nullable in the specification. `number` is the specification's own type and can hold a decimal, including in `reps` and `duration_seconds`. Request bodies for create and update have their own schemas and are not shown here.
+
 #### Workout
 
 ```json
 {
-  "id": "uuid",
+  "id": "string",
   "title": "string",
-  "description": "string",
+  "routine_id": "string|null",
+  "description": "string|null",
   "start_time": "ISO8601",
   "end_time": "ISO8601",
-  "created_at": "ISO8601",
   "updated_at": "ISO8601",
-  "exercises": [Exercise]
+  "created_at": "ISO8601",
+  "media": ["WorkoutMedia"],
+  "exercises": ["WorkoutExercise"]
 }
 ```
 
-#### Exercise
+#### WorkoutMedia
+
+`thumbnail_url` is present only for videos.
 
 ```json
 {
-  "index": "int",
+  "type": "image|video",
+  "url": "string",
+  "thumbnail_url": "string"
+}
+```
+
+#### WorkoutExercise
+
+`notes` is deprecated: it is all of the exercise's `pinned_notes` joined into one string.
+
+```json
+{
+  "index": "number",
   "title": "string",
-  "notes": "string",
+  "notes": "string|null",
+  "pinned_notes": ["ExerciseNote"],
   "exercise_template_id": "string",
-  "superset_id": "int|null",
-  "sets": [Set]
+  "superset_id": "number|null",
+  "sets": ["WorkoutSet"]
 }
 ```
 
-#### Set
+#### WorkoutSet
 
 ```json
 {
-  "index": "int",
-  "set_type": "normal|warmup|dropset|failure",
-  "weight_kg": "float",
-  "reps": "int",
-  "distance_meters": "float",
-  "duration_seconds": "int",
-  "rpe": "float"
+  "index": "number",
+  "type": "normal|warmup|dropset|failure",
+  "weight_kg": "number|null",
+  "reps": "number|null",
+  "distance_meters": "number|null",
+  "duration_seconds": "number|null",
+  "rpe": "number|null",
+  "custom_metric": "number|null"
 }
 ```
+
+`custom_metric` holds floors or steps for stair machine exercises.
 
 #### Routine
 
 ```json
 {
-  "id": "uuid",
+  "id": "string",
   "title": "string",
-  "folder_id": "int|null",
-  "created_at": "ISO8601",
+  "folder_id": "number|null",
   "updated_at": "ISO8601",
-  "exercises": [Exercise]
+  "created_at": "ISO8601",
+  "exercises": ["RoutineExercise"]
+}
+```
+
+#### RoutineExercise
+
+The same as a workout exercise, plus `rest_seconds`, and with routine sets. `notes` is deprecated here too.
+
+```json
+{
+  "index": "number",
+  "title": "string",
+  "rest_seconds": "integer|null",
+  "notes": "string|null",
+  "pinned_notes": ["ExerciseNote"],
+  "exercise_template_id": "string",
+  "superset_id": "number|null",
+  "sets": ["RoutineSet"]
+}
+```
+
+#### RoutineSet
+
+A routine set has `rep_range` and, unlike a workout set, no `rpe`.
+
+```json
+{
+  "index": "number",
+  "type": "normal|warmup|dropset|failure",
+  "weight_kg": "number|null",
+  "reps": "number|null",
+  "rep_range": { "start": "number|null", "end": "number|null" },
+  "distance_meters": "number|null",
+  "duration_seconds": "number|null",
+  "custom_metric": "number|null"
+}
+```
+
+`rep_range` itself can also be `null`.
+
+#### ExerciseNote
+
+The `id` of a note changes every time its workout or routine is updated.
+
+```json
+{
+  "id": "uuid",
+  "content": "string",
+  "created_at": "ISO8601"
 }
 ```
 
