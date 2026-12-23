@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/tui/common"
 )
 
@@ -170,26 +171,14 @@ type errMsg struct {
 	err error
 }
 
-// loadTemplates fetches exercise templates from the API
+// loadTemplates fetches every exercise template from the API
 func loadTemplates(client *api.Client) tea.Cmd {
 	return func() tea.Msg {
-		var allTemplates []api.ExerciseTemplate
-		page := 1
-		for {
-			resp, err := client.GetExerciseTemplates(page, 10)
-			if err != nil {
-				return errMsg{err: err}
-			}
-			allTemplates = append(allTemplates, resp.ExerciseTemplates...)
-			if page >= resp.PageCount || resp.PageCount == 0 {
-				break
-			}
-			page++
-			if len(allTemplates) > 500 {
-				break
-			}
+		templates, err := cmdutil.FetchAllExercises(client)
+		if err != nil {
+			return errMsg{err: err}
 		}
-		return templatesLoadedMsg{templates: allTemplates}
+		return templatesLoadedMsg{templates: templates}
 	}
 }
 
