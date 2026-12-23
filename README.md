@@ -9,7 +9,7 @@ A powerful command-line interface for the [Hevy](https://www.hevyapp.com/) fitne
 
 ## Features
 
-- **Read and write** - View, create and update workouts and routines; view and create folders and custom exercises. The Hevy API cannot delete anything or rename folders; do that in the Hevy app
+- **Read and write** - View, create and update workouts and routines; view and create folders and custom exercises. The Hevy API cannot delete workouts, routines or folders, or rename folders; do that in the Hevy app
 - **Analytics & Stats** - Track progress, view personal records, workout summaries
 - **Interactive TUI** - Terminal UI for workout sessions, exercise search, routine builder
 - **Multiple Output Formats** - JSON, table, and plain text for scripting
@@ -106,6 +106,29 @@ Caveats:
 - Fetching every page is not a consistent snapshot. An item added while paging
   can shift another onto the next page (it is returned once), and an item can
   be missed. Run the command again to check; this cannot be ruled out.
+
+#### Updating a workout
+
+The file for `workout update` must contain `is_private`, set to `true` or `false`, inside `workout`:
+
+```json
+{
+  "workout": {
+    "title": "Morning workout",
+    "start_time": "2024-01-15T09:00:00Z",
+    "end_time": "2024-01-15T10:30:00Z",
+    "is_private": true,
+    "exercises": [
+      {
+        "exercise_template_id": "D04AC939",
+        "sets": [{ "type": "normal", "weight_kg": 100, "reps": 5 }]
+      }
+    ]
+  }
+}
+```
+
+Without it, or with `null`, the command stops with an error and sends nothing. The Hevy API makes a workout public when `is_private` is left out, and `workout get` cannot show the current setting because the API does not return it. If you build the file from `workout get` output, add `is_private` yourself. List every exercise and set the workout should have, not only the ones you change.
 
 #### Workout events
 
