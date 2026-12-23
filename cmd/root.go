@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
 
 	"github.com/obay/hevycli/cmd/completion"
 	"github.com/obay/hevycli/cmd/config"
@@ -61,15 +62,44 @@ Get your API key at: https://hevy.com/settings?developer
 
 // Execute adds all child commands to the root command and sets flags appropriately.
 func Execute() {
-	if err := rootCmd.Execute(); err != nil {
+	if cmd, err := rootCmd.ExecuteC(); err != nil {
 		// Format error based on output format
 		if formatter != nil {
 			output.PrintError(formatter, err)
+		} else if requestedFormat(cmd, os.Args[1:]) == output.FormatJSON {
+			output.PrintError(output.NewJSONFormatter(output.Options{}), err)
 		} else {
 			fmt.Fprintln(os.Stderr, "Error:", err)
 		}
 		os.Exit(exitCode(err))
 	}
+}
+
+// requestedFormat returns the output format args ask for, or else the
+// configured one, for an error raised before initializeApp ran. cobra stops
+// parsing at the first bad flag, so an --output after it was never read. This
+// reads args again with the flags of cmd, the command that failed, accepting
+// unknown flags and any value.
+func requestedFormat(cmd *cobra.Command, args []string) output.FormatType {
+	lenient := pflag.NewFlagSet("", pflag.ContinueOnError)
+	lenient.ParseErrorsWhitelist.UnknownFlags = true
+	cmd.InheritedFlags() // adds the global flags to cmd.Flags()
+	cmd.Flags().VisitAll(func(f *pflag.Flag) {
+		lenient.StringP(f.Name, f.Shorthand, "", "")
+		lenient.Lookup(f.Name).NoOptDefVal = f.NoOptDefVal
+	})
+	_ = lenient.Parse(args) // what was read before an error still counts
+
+	if lenient.Changed("output") {
+		format, _ := lenient.GetString("output")
+		return output.FormatType(format)
+	}
+	path, _ := lenient.GetString("config")
+	loaded, err := internalConfig.Load(path)
+	if err != nil {
+		loaded = internalConfig.DefaultConfig()
+	}
+	return output.FormatType(loaded.Display.OutputFormat)
 }
 
 // exitCode returns the process exit code for err: the code mapped from the
