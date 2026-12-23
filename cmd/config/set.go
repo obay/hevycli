@@ -14,6 +14,13 @@ import (
 
 var validateKey bool
 
+// The prompts config set shows when it is run without arguments. Tests
+// replace them, because the real ones need a terminal.
+var (
+	selectPrompt = prompt.Select
+	textPrompt   = prompt.TextInput
+)
+
 var setCmd = &cobra.Command{
 	Use:   "set <key> <value>",
 	Short: "Set a configuration value",
@@ -59,7 +66,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 			{ID: "time-format", Title: "Time Format", Description: "Time format (Go format string)"},
 		}
 
-		selected, err := prompt.Select("Select configuration key", keyOptions, "Choose a setting to configure...")
+		selected, err := selectPrompt("Select configuration key", keyOptions, "Choose a setting to configure...")
 		if err != nil {
 			return err
 		}
@@ -73,7 +80,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 				{ID: "json", Title: "JSON", Description: "Raw JSON output"},
 				{ID: "plain", Title: "Plain", Description: "Plain text output"},
 			}
-			selectedOutput, err := prompt.Select("Select output format", outputOptions, "Choose a format...")
+			selectedOutput, err := selectPrompt("Select output format", outputOptions, "Choose a format...")
 			if err != nil {
 				return err
 			}
@@ -84,7 +91,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 				{ID: "metric", Title: "Metric", Description: "Kilograms and kilometers"},
 				{ID: "imperial", Title: "Imperial", Description: "Pounds and miles"},
 			}
-			selectedUnits, err := prompt.Select("Select measurement units", unitsOptions, "Choose units...")
+			selectedUnits, err := selectPrompt("Select measurement units", unitsOptions, "Choose units...")
 			if err != nil {
 				return err
 			}
@@ -95,7 +102,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 				{ID: "true", Title: "Enabled", Description: "Show colored output"},
 				{ID: "false", Title: "Disabled", Description: "Plain monochrome output"},
 			}
-			selectedColor, err := prompt.Select("Enable colored output?", colorOptions, "Choose...")
+			selectedColor, err := selectPrompt("Enable colored output?", colorOptions, "Choose...")
 			if err != nil {
 				return err
 			}
@@ -112,7 +119,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 				placeholder = "e.g., 15:04"
 			}
 
-			value, err = prompt.TextInput("Enter "+key, placeholder, "enter to confirm")
+			value, err = textPrompt("Enter "+key, placeholder, "enter to confirm")
 			if err != nil {
 				return err
 			}
