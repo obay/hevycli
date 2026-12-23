@@ -10,17 +10,16 @@ import (
 
 // RequireArgs returns an Args validator that allows missing args for interactive mode
 // When args are missing and we're in an interactive terminal, it returns nil
-// so the command can handle interactive input in RunE
+// so the command can handle interactive input in RunE. Otherwise the error names
+// the missing arguments; it prints no help, which would bury the error and put
+// text on stdout where a script expects data.
 func RequireArgs(n int, argNames string) cobra.PositionalArgs {
-	return func(cmd *cobra.Command, args []string) error {
+	return func(_ *cobra.Command, args []string) error {
 		if len(args) < n {
 			// If running in interactive terminal, allow the command to handle it
 			if IsInteractive() {
 				return nil
 			}
-			// Non-interactive: show help and error
-			cmd.Help()
-			fmt.Println()
 			if n == 1 {
 				return fmt.Errorf("missing required argument: %s", argNames)
 			}
