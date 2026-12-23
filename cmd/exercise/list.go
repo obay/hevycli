@@ -13,12 +13,8 @@ import (
 	tuiExercise "github.com/obay/hevycli/internal/tui/exercise"
 )
 
-const (
-	// maxListPageSize is the largest pageSize GET /exercise_templates accepts.
-	maxListPageSize = 100
-	// defaultListLimit is the page size of a bare page-mode request.
-	defaultListLimit = 10
-)
+// defaultListLimit is the page size of a bare page-mode request.
+const defaultListLimit = 10
 
 var (
 	listPage  int
@@ -80,7 +76,7 @@ func (o listOptions) validate() error {
 	if o.all {
 		return nil
 	}
-	return cmdutil.ValidatePageFlags(o.page, o.limit, maxListPageSize)
+	return cmdutil.ValidatePageFlags(o.page, o.limit, cmdutil.MaxExercisePageSize)
 }
 
 // useInteractiveTable reports whether the interactive TUI should open: in a
@@ -101,7 +97,7 @@ func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplat
 	var exercises []api.ExerciseTemplate
 	var err error
 	if opts.all {
-		exercises, err = fetchAllExercises(client)
+		exercises, err = cmdutil.FetchAllExercises(client)
 	} else {
 		var resp *api.ExerciseTemplatesResponse
 		resp, err = client.GetExerciseTemplates(opts.page, opts.limit)
@@ -116,22 +112,6 @@ func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplat
 		exercises = []api.ExerciseTemplate{}
 	}
 	return exercises, nil
-}
-
-// fetchAllExercises pages through GET /exercise_templates until the last page.
-func fetchAllExercises(client *api.Client) ([]api.ExerciseTemplate, error) {
-	items, err := cmdutil.FetchAllPages(func(page int) ([]api.ExerciseTemplate, int, int, error) {
-		resp, err := client.GetExerciseTemplates(page, maxListPageSize)
-		if err != nil {
-			return nil, 0, 0, err
-		}
-		return resp.ExerciseTemplates, resp.Page, resp.PageCount, nil
-	}, nil)
-	if err != nil {
-		return nil, err
-	}
-	// A record inserted between requests can shift one onto the next page.
-	return cmdutil.DedupByID(items, func(e api.ExerciseTemplate) string { return e.ID }), nil
 }
 
 func runList(cmd *cobra.Command, args []string) error {
