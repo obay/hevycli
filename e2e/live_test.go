@@ -5,9 +5,7 @@ package e2e
 import (
 	"encoding/json"
 	"fmt"
-	"io"
 	"math"
-	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -60,7 +58,7 @@ func TestLive(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	s := &suite{key: key, loc: loc, api: apiClient{key}, home: t.TempDir(), bin: bin}
+	s := &suite{key: key, loc: loc, api: apiClient{apiURL, key}, home: t.TempDir(), bin: bin}
 	s.workouts = s.api.all(t, "/workouts", "workouts", 10)
 	s.routines = s.api.all(t, "/routines", "routines", 10)
 	s.folders = s.api.all(t, "/routine_folders", "routine_folders", 10)
@@ -576,9 +574,7 @@ func (s *suite) ok(t *testing.T, args ...string) string {
 	t.Helper()
 	res := s.run(t, args...)
 	if res.ExitCode != 0 {
-		// An error message comes from the API or the CLI, not from the account.
-		t.Fatalf("hevycli %s: exit code %d: %s", args[0]+" "+args[min(1, len(args)-1)], res.ExitCode,
-			strings.ReplaceAll(res.Stderr, s.key, "<api key>"))
+		t.Fatal(failure(args, res, s.key))
 	}
 	return res.Stdout
 }
@@ -595,42 +591,13 @@ func (s *suite) json(t *testing.T, args ...string) object {
 
 // ---- Reading the API ----
 
-type object = map[string]any
-
-// apiClient reads the API. It has no method that sends anything but GET.
-type apiClient struct{ key string }
-
 func (c apiClient) get(t *testing.T, path string) object {
 	t.Helper()
-	for attempt := 1; ; attempt++ {
-		req, err := http.NewRequest(http.MethodGet, apiURL+path, nil)
-		if err != nil {
-			t.Fatal(err)
-		}
-		req.Header.Set("api-key", c.key)
-		client := http.Client{Timeout: 30 * time.Second}
-		resp, err := client.Do(req)
-		if err != nil {
-			t.Fatalf("GET %s: %v", path, err)
-		}
-		body, err := io.ReadAll(resp.Body)
-		_ = resp.Body.Close()
-		if err != nil {
-			t.Fatalf("GET %s: %v", path, err)
-		}
-		if resp.StatusCode == http.StatusTooManyRequests && attempt < 4 {
-			time.Sleep(time.Duration(attempt) * 5 * time.Second)
-			continue
-		}
-		if resp.StatusCode != http.StatusOK {
-			t.Fatalf("GET %s: the API answered %s", path, resp.Status)
-		}
-		var v object
-		if err := json.Unmarshal(body, &v); err != nil {
-			t.Fatalf("GET %s: %v", path, err)
-		}
-		return v
+	v, err := c.fetch(path)
+	if err != nil {
+		t.Fatal(err)
 	}
+	return v
 }
 
 func (c apiClient) page(t *testing.T, path, name string, page, size int) []object {
