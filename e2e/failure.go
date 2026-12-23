@@ -62,36 +62,43 @@ func requestError(path string, err error) error {
 }
 
 // apiClient reads the API. It has no method that sends anything but GET.
-type apiClient struct{ base, key string }
+type apiClient struct {
+	base, key string
+	limit     *rateLimit
+}
 
 func (c apiClient) fetch(path string) (object, error) {
-	for attempt := 1; ; attempt++ {
+	var status int
+	var statusText string
+	var body []byte
+	err := c.limit.do(func() (limited bool, err error) {
 		req, err := http.NewRequest(http.MethodGet, c.base+path, nil)
 		if err != nil {
-			return nil, requestError(path, err)
+			return false, requestError(path, err)
 		}
 		req.Header.Set("api-key", c.key)
 		client := http.Client{Timeout: 30 * time.Second}
 		resp, err := client.Do(req)
 		if err != nil {
-			return nil, requestError(path, err)
+			return false, requestError(path, err)
 		}
-		body, err := io.ReadAll(resp.Body)
+		body, err = io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		if err != nil {
-			return nil, requestError(path, err)
+			return false, requestError(path, err)
 		}
-		if resp.StatusCode == http.StatusTooManyRequests && attempt < 4 {
-			time.Sleep(time.Duration(attempt) * 5 * time.Second)
-			continue
-		}
-		if resp.StatusCode != http.StatusOK {
-			return nil, fmt.Errorf("GET %s: the API answered %s", route(path), resp.Status)
-		}
-		var v object
-		if err := json.Unmarshal(body, &v); err != nil {
-			return nil, requestError(path, err)
-		}
-		return v, nil
+		status, statusText = resp.StatusCode, resp.Status
+		return status == http.StatusTooManyRequests, nil
+	})
+	if err != nil {
+		return nil, err
 	}
+	if status != http.StatusOK {
+		return nil, fmt.Errorf("GET %s: the API answered %s", route(path), statusText)
+	}
+	var v object
+	if err := json.Unmarshal(body, &v); err != nil {
+		return nil, requestError(path, err)
+	}
+	return v, nil
 }

@@ -116,8 +116,9 @@ func splitCommand(args []string) (name string, rest []string, ok bool) {
 
 // Runner starts the hevycli binary. Run is the only way the suite starts it.
 type Runner struct {
-	Bin string
-	Env []string
+	Bin   string
+	Env   []string
+	Limit *rateLimit
 }
 
 // Result is what a finished command left behind.
