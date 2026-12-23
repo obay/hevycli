@@ -179,6 +179,9 @@ func TestBuilderSearchTextDoesNotDriveTemplateList(t *testing.T) {
 // position past the end of the shorter list.
 func TestBuilderSearchAfterScrollingSelectsFirstMatch(t *testing.T) {
 	m := newBuilder("Bench Press", "Dead Bug", "Plank", "Squat", "Standing Leg Curl")
+	// Tall enough to show every template on one page; on shorter pages the list
+	// moves back to the first row by itself.
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	m = typeText(m, "Legs")
 	m = press(m, tea.KeyEnter, 1)
 	m = typeText(m, "a")
