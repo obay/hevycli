@@ -95,28 +95,7 @@ func runProgress(cmd *cobra.Command, args []string) error {
 			Placeholder: "Search exercises...",
 			Help:        "Type to filter by exercise name",
 			LoadFunc: func() ([]prompt.SelectOption, error) {
-				var allExercises []api.ExerciseTemplate
-				page := 1
-				for {
-					resp, err := client.GetExerciseTemplates(page, 10)
-					if err != nil {
-						return nil, err
-					}
-					allExercises = append(allExercises, resp.ExerciseTemplates...)
-					if page >= resp.PageCount || len(allExercises) > 500 {
-						break
-					}
-					page++
-				}
-				options := make([]prompt.SelectOption, len(allExercises))
-				for i, ex := range allExercises {
-					options[i] = prompt.SelectOption{
-						ID:          ex.Title, // Use title as ID since we need the name
-						Title:       ex.Title,
-						Description: ex.PrimaryMuscleGroup + " • " + ex.Equipment,
-					}
-				}
-				return options, nil
+				return loadExerciseOptions(client)
 			},
 		})
 		if err != nil {
