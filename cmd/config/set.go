@@ -119,15 +119,16 @@ func runSet(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	// Load existing config or create default
-	cfg, err := config.Load("")
+	cfgPath, err := configFile(cmd)
 	if err != nil {
-		cfg = config.DefaultConfig()
+		return err
 	}
 
-	// Ensure config directory exists
-	if err := config.EnsureConfigDir(); err != nil {
-		return fmt.Errorf("failed to create config directory: %w", err)
+	// Load existing config; a missing file gives the defaults. A file that
+	// does not load is left alone, not replaced.
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
 	}
 
 	// Map key to config field
@@ -176,7 +177,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 	}
 
 	// Save configuration
-	if err := config.Save(cfg); err != nil {
+	if err := config.SaveTo(cfg, cfgPath); err != nil {
 		return fmt.Errorf("failed to save config: %w", err)
 	}
 

@@ -6,6 +6,7 @@ import (
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 )
 
@@ -27,7 +28,7 @@ func init() {
 }
 
 func runShow(cmd *cobra.Command, args []string) error {
-	cfg, err := config.Load("")
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
@@ -50,7 +51,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to format config: %w", err)
 	}
 
-	if path, err := config.ConfigPath(); err == nil {
+	if path, err := configFile(cmd); err == nil {
 		fmt.Printf("# Configuration file: %s\n", path)
 	} else {
 		fmt.Printf("# Configuration file: none (%v)\n", err)
