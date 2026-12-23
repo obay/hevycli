@@ -256,7 +256,7 @@ display:
   units: metric  # metric, imperial
 ```
 
-**hevycli sends your API key to the address in `api.base_url` or `HEVYCLI_API_BASE_URL`.** Leave it at the default unless you run a proxy or a test server that you trust with the key. An empty value means the default.
+**hevycli sends your API key to the address in `api.base_url` or `HEVYCLI_API_BASE_URL`.** Leave it at the default unless you run a proxy or a test server that you trust with the key. An empty `api.base_url` means the default. An empty `HEVYCLI_API_BASE_URL` is ignored, so the address in the config file still applies.
 
 ### Environment Variables
 
