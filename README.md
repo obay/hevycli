@@ -201,6 +201,8 @@ hevycli stats records --exercise "Bench"  # Filter by exercise
 hevycli config init               # Interactive setup
 hevycli config show               # Display current config
 hevycli config set api-key <key>  # Set API key
+hevycli config set base-url <url> # Set API address ("" for the default)
+hevycli config show --config other.yaml  # Use another config file
 ```
 
 ### Shell Completion
@@ -241,11 +243,12 @@ hevycli workout list --output plain
 
 ## Configuration
 
-Configuration file location: `~/.hevycli/config.yaml`
+Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass `--config <file>` to any command. The file is read as YAML, whatever its extension.
 
 ```yaml
 api:
   key: "your-api-key"
+  base_url: https://api.hevyapp.com/v1  # the default; see the warning below
 
 display:
   output_format: table  # table, json, plain
@@ -253,14 +256,19 @@ display:
   units: metric  # metric, imperial
 ```
 
+**hevycli sends your API key to the address in `api.base_url` or `HEVYCLI_API_BASE_URL`.** Leave it at the default unless you run a proxy or a test server that you trust with the key. An empty value means the default.
+
 ### Environment Variables
 
 ```bash
 HEVYCLI_API_KEY=your-key
+HEVYCLI_API_BASE_URL=https://api.hevyapp.com/v1  # receives your API key
 HEVYCLI_OUTPUT_FORMAT=json
 HEVYCLI_UNITS=imperial
 HEVYCLI_NO_COLOR=true
 ```
+
+Environment variables override the config file, including a file passed with `--config`. If `HEVYCLI_API_KEY` is set, that key is used, not the one in the file.
 
 ## AI Agent Integration
 
