@@ -86,11 +86,6 @@ func runRecords(cmd *cobra.Command, args []string) error {
 	// Compute records
 	records := computeRecords(allWorkouts, recordsExercise, recordsLimit)
 
-	if len(records.PersonalRecords) == 0 {
-		fmt.Println("No personal records found.")
-		return nil
-	}
-
 	// Format output
 	if outputFmt == "json" {
 		out, err := formatter.Format(records)
@@ -98,6 +93,8 @@ func runRecords(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		fmt.Println(out)
+	} else if len(records.PersonalRecords) == 0 {
+		fmt.Println("No personal records found.")
 	} else {
 		printRecordsTable(records)
 	}
@@ -202,8 +199,8 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 		}
 	}
 
-	// Convert to PersonalRecord slice
-	var allRecords []PersonalRecord
+	// Convert to PersonalRecord slice; not nil, so no records is [] in JSON
+	allRecords := []PersonalRecord{}
 
 	for exercise, rec := range exerciseRecords {
 		if rec.maxWeight > 0 {
