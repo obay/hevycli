@@ -125,3 +125,40 @@ func TestComputeSummaryStats_StreaksByLocalDay(t *testing.T) {
 		t.Errorf("current streak = %d, want 2 (local days 15 and 16)", got.Consistency.CurrentStreakDays)
 	}
 }
+
+// HEV-38: a streak is current while its last workout was today or yesterday,
+// in local days. Not having trained yet today must not reset it to 0.
+func TestComputeSummaryStats_CurrentStreakTodayOrYesterday(t *testing.T) {
+	withLocal(t, vancouver)
+	// Workouts at 20:00 local: in UTC each one is already on the next day.
+	evening := func(day int) string {
+		start := time.Date(2024, 12, day, 20, 0, 0, 0, vancouver).UTC()
+		return workoutJSON("w"+start.Format("02"), start.Format(time.RFC3339), start.Add(time.Hour).Format(time.RFC3339))
+	}
+	now := time.Date(2024, 12, 16, 21, 30, 0, 0, vancouver)
+
+	tests := []struct {
+		name string
+		days []int // local days in December 2024; today is the 16th
+		want int
+	}{
+		{"today only", []int{16}, 1},
+		{"today and yesterday", []int{15, 16}, 2},
+		{"yesterday only", []int{15}, 1},
+		{"run ending yesterday", []int{13, 14, 15}, 3},
+		{"run ending yesterday, after a gap", []int{11, 12, 14, 15}, 2},
+		{"last workout two days ago", []int{13, 14}, 0},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var raw []string
+			for _, d := range tt.days {
+				raw = append(raw, evening(d))
+			}
+			got := computeSummaryStats(decodeWorkouts(t, raw...), now.AddDate(0, 0, -7), now)
+			if got.Consistency.CurrentStreakDays != tt.want {
+				t.Errorf("current streak = %d, want %d", got.Consistency.CurrentStreakDays, tt.want)
+			}
+		})
+	}
+}
