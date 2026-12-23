@@ -45,6 +45,8 @@ HEVYCLI_API_KEY=<key> make e2e-live                          # this checkout
 HEVYCLI_API_KEY=<key> make e2e-live REPO=/path/to/checkout   # another checkout, such as a pull request
 ```
 
+- **`RUN INVALID` means Hevy's rate limit did not lift, not that hevycli is broken.** The suite waits out a limit for up to 10 minutes in total. After that it skips what it could not check and fails with that message. Run it again later, and do not record the run as a result.
+- **Do not run it twice in a row or in two sessions at once.** The limit seems to apply to the whole machine, so runs slow each other down.
 - **Keep the key out of files and shell history.** With 1Password: `HEVYCLI_API_KEY='op://<vault>/<item>/<field>' op run -- make e2e-live`.
 - **The account is somebody's real training history, so only read commands run.** `e2e/guard.go` holds the allowlist and refuses anything else before the binary starts. Never add a command that writes; prove writes with `httptest` and raw JSON fixtures.
 - **The guard checks the command line, not the code behind it.** Before running it on an outside pull request, read the diff: that code runs on your machine with your API key.
