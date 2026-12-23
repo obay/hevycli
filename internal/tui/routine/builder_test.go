@@ -2,6 +2,7 @@ package routine
 
 import (
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -44,9 +45,8 @@ func newTemplateServer(t *testing.T, total int) (*api.Client, *[]int) {
 func TestBuilderAddsTemplateOnLastPage(t *testing.T) {
 	client, pageSizes := newTemplateServer(t, 620)
 
-	builder := NewBuilderModel(client)
-	builder.titleInput.SetValue("Push day")
-	var m tea.Model = builder
+	var m tea.Model = NewBuilderModel(client)
+	m = typeText(m, "Push day")
 	m, _ = m.Update(loadTemplates(client)())
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")})
@@ -61,4 +61,185 @@ func TestBuilderAddsTemplateOnLastPage(t *testing.T) {
 	require.Len(t, exercises, 1)
 	assert.Equal(t, "T620", exercises[0].Template.ID, "the last template can be added")
 	assert.Equal(t, []int{100, 100, 100, 100, 100, 100, 100}, *pageSizes)
+}
+
+// typeText sends text one key at a time, as a terminal does.
+func typeText(m tea.Model, text string) tea.Model {
+	for _, r := range text {
+		key := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
+		if r == ' ' {
+			key.Type = tea.KeySpace
+		}
+		m, _ = m.Update(key)
+	}
+	return m
+}
+
+// press sends one special key, times times.
+func press(m tea.Model, key tea.KeyType, times int) tea.Model {
+	for range times {
+		m, _ = m.Update(tea.KeyMsg{Type: key})
+	}
+	return m
+}
+
+// newBuilder returns a builder that has loaded the given template titles, with
+// IDs T1, T2 and so on, and has no server behind it.
+func newBuilder(titles ...string) tea.Model {
+	var templates []api.ExerciseTemplate
+	for i, title := range titles {
+		templates = append(templates, api.ExerciseTemplate{ID: fmt.Sprintf("T%d", i+1), Title: title})
+	}
+	var m tea.Model = NewBuilderModel(api.NewClient("k", api.WithBaseURL("http://127.0.0.1:0")))
+	m, _ = m.Update(templatesLoadedMsg{templates: templates})
+	return m
+}
+
+// A routine must be buildable with the keyboard alone, from the empty title to
+// the create request. Every text holds the shortcut letters a, d and s.
+func TestBuilderCreatesRoutineFromTypedKeys(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost && r.URL.Path == "/routines" {
+			raw, _ := io.ReadAll(r.Body)
+			body = string(raw)
+			fmt.Fprint(w, `{"routine": {"id": "R1", "title": "Leg day basics"}}`)
+			return
+		}
+		fmt.Fprint(w, `{"page": 1, "page_count": 1, "exercise_templates": [
+			{"id": "T1", "title": "Bench Press"},
+			{"id": "T2", "title": "Dead Bug"},
+			{"id": "T3", "title": "Standing Leg Curl"}]}`)
+	}))
+	t.Cleanup(srv.Close)
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	var m tea.Model = NewBuilderModel(client)
+	m, _ = m.Update(loadTemplates(client)())
+
+	m = typeText(m, "Leg day basicsx")
+	m = press(m, tea.KeyBackspace, 1)
+	m = press(m, tea.KeyEnter, 1)
+
+	m = typeText(m, "a")
+	m = typeText(m, "standing")
+	assert.Contains(t, m.View(), "1 exercises found")
+	m = press(m, tea.KeyEnter, 1)
+
+	m = press(m, tea.KeyEnter, 1) // edit the exercise
+	m = press(m, tea.KeyBackspace, 1)
+	m = typeText(m, "5")
+	m = press(m, tea.KeyTab, 1)
+	m = press(m, tea.KeyBackspace, 2)
+	m = typeText(m, "120")
+	m = press(m, tea.KeyTab, 1)
+	m = typeText(m, "add a slow descent")
+	m = press(m, tea.KeyEnter, 1)
+
+	m = typeText(m, "s")
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, cmd, "the builder must send the create request")
+	require.IsType(t, routineCreatedMsg{}, cmd())
+
+	assert.JSONEq(t, `{"routine": {
+		"title": "Leg day basics",
+		"folder_id": null,
+		"exercises": [{
+			"exercise_template_id": "T3",
+			"rest_seconds": 120,
+			"notes": "add a slow descent",
+			"sets": [{"type": "normal"}, {"type": "normal"}, {"type": "normal"}, {"type": "normal"}, {"type": "normal"}]
+		}]
+	}}`, body)
+}
+
+// Search text goes to the search only. The template list has its own letter
+// keys (j and k move, q quits), which must not react to it.
+func TestBuilderSearchTextDoesNotDriveTemplateList(t *testing.T) {
+	m := newBuilder("Squat Jump", "Squat Jump Burpee", "Plank")
+	m = typeText(m, "Legs")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	for _, r := range "squat j" {
+		var cmd tea.Cmd
+		m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		if cmd != nil {
+			assert.NotEqual(t, tea.QuitMsg{}, cmd(), "%q must not quit", r)
+		}
+	}
+	m = press(m, tea.KeyEnter, 1)
+
+	exercises := m.(BuilderModel).exercises
+	require.Len(t, exercises, 1)
+	assert.Equal(t, "T1", exercises[0].Template.ID, "the first match stays selected")
+}
+
+// A search made after scrolling down must select its first match, not keep a
+// position past the end of the shorter list.
+func TestBuilderSearchAfterScrollingSelectsFirstMatch(t *testing.T) {
+	m := newBuilder("Bench Press", "Dead Bug", "Plank", "Squat", "Standing Leg Curl")
+	m = typeText(m, "Legs")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	m = press(m, tea.KeyDown, 4)
+	m = typeText(m, "dead")
+	m = press(m, tea.KeyEnter, 1)
+
+	exercises := m.(BuilderModel).exercises
+	require.Len(t, exercises, 1)
+	assert.Equal(t, "T2", exercises[0].Template.ID)
+}
+
+// Leaving the edit screen from the notes field and opening it again must focus
+// the sets field alone, or one key would land in two fields.
+func TestBuilderReopenedEditScreenTypesIntoOneField(t *testing.T) {
+	m := newBuilder("Bench Press")
+	m = typeText(m, "Push")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	m = press(m, tea.KeyEnter, 2) // add the exercise, then edit it
+	m = press(m, tea.KeyTab, 2)   // to the notes
+	for range 2 {                 // back to the exercise list
+		if !strings.Contains(m.View(), "[a] add exercise") {
+			m = press(m, tea.KeyEsc, 1)
+		}
+	}
+	m = press(m, tea.KeyEnter, 1) // edit again
+	m = press(m, tea.KeyBackspace, 1)
+	m = typeText(m, "7")
+	m = press(m, tea.KeyEnter, 1)
+
+	exercises := m.(BuilderModel).exercises
+	require.Len(t, exercises, 1)
+	assert.Equal(t, 7, exercises[0].Sets)
+	assert.Equal(t, 90, exercises[0].RestSeconds)
+	assert.Empty(t, exercises[0].Notes)
+}
+
+// A terminal may deliver several typed letters as one key message. Text that
+// spells a key name is still text.
+func TestBuilderTextSpellingAKeyNameIsText(t *testing.T) {
+	for _, word := range []string{"tab", "up", "down", "enter", "esc"} {
+		t.Run(word, func(t *testing.T) {
+			m := newBuilder("Bench Press")
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(word)})
+			m = press(m, tea.KeyEnter, 1)
+			assert.Equal(t, word, m.(BuilderModel).title)
+		})
+	}
+}
+
+// A search typed while the templates still load must apply once they arrive.
+func TestBuilderSearchTypedWhileLoadingApplies(t *testing.T) {
+	var m tea.Model = NewBuilderModel(api.NewClient("k"))
+	m = typeText(m, "Legs")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	m = typeText(m, "dead")
+	m, _ = m.Update(templatesLoadedMsg{templates: []api.ExerciseTemplate{
+		{ID: "T1", Title: "Bench Press"},
+		{ID: "T2", Title: "Dead Bug"},
+	}})
+	assert.Contains(t, m.View(), "1 exercises found")
 }
