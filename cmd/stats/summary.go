@@ -274,8 +274,9 @@ func calculateStreaks(workoutDates, periodDates map[string]bool, endDate time.Ti
 	}
 
 	// Calculate current streak (from today going back)
-	today := localDay(endDate)
-	yesterday := localDay(endDate.AddDate(0, 0, -1))
+	noon := localNoon(endDate)
+	today := localDay(noon)
+	yesterday := localDay(noon.AddDate(0, 0, -1))
 
 	if !workoutDates[today] && !workoutDates[yesterday] {
 		return longestStreak, 0
@@ -283,9 +284,9 @@ func calculateStreaks(workoutDates, periodDates map[string]bool, endDate time.Ti
 
 	// Not having trained yet today does not end a streak: count from yesterday.
 	currentActiveStreak := 0
-	checkDate := endDate
+	checkDate := noon
 	if !workoutDates[today] {
-		checkDate = endDate.AddDate(0, 0, -1)
+		checkDate = noon.AddDate(0, 0, -1)
 	}
 	for {
 		dateStr := localDay(checkDate)
