@@ -125,10 +125,9 @@ func runProgress(cmd *cobra.Command, args []string) error {
 	}
 
 	// Fetch all workouts
-	fmt.Fprintln(os.Stderr, "Fetching workout data...")
-	allWorkouts, err := client.GetAllWorkouts()
+	allWorkouts, err := fetchAllWorkouts(cmd, client, outputFmt)
 	if err != nil {
-		return fmt.Errorf("failed to fetch workouts: %w", err)
+		return err
 	}
 
 	// Find matching exercises and compute metric
