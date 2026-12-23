@@ -50,6 +50,20 @@ func init() {
 }
 
 func runSet(cmd *cobra.Command, args []string) error {
+	// Locate and load the file before prompting, so a failure does not cost
+	// the user the answers they typed.
+	cfgPath, err := configFile(cmd)
+	if err != nil {
+		return err
+	}
+
+	// Load existing config; a missing file gives the defaults. A file that
+	// does not load is left alone, not replaced.
+	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
+	if err != nil {
+		return fmt.Errorf("failed to load config: %w", err)
+	}
+
 	var key, value string
 
 	if len(args) >= 2 {
@@ -124,18 +138,6 @@ func runSet(cmd *cobra.Command, args []string) error {
 				return err
 			}
 		}
-	}
-
-	cfgPath, err := configFile(cmd)
-	if err != nil {
-		return err
-	}
-
-	// Load existing config; a missing file gives the defaults. A file that
-	// does not load is left alone, not replaced.
-	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
-	if err != nil {
-		return fmt.Errorf("failed to load config: %w", err)
 	}
 
 	// Map key to config field
