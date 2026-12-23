@@ -234,8 +234,6 @@ func (m BuilderModel) Init() tea.Cmd {
 
 // Update handles messages
 func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	var cmds []tea.Cmd
-
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		return m.handleKeyPress(msg)
@@ -248,9 +246,8 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case templatesLoadedMsg:
 		m.allTemplates = msg.templates
-		m.filteredTempls = msg.templates
 		m.loading = false
-		m.updateTemplateList()
+		m.filterTemplates()
 
 	case routineCreatedMsg:
 		m.createdRoutine = msg.routine
@@ -263,38 +260,61 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.loading = false
 	}
 
-	// Update active input based on mode
+	// Lists handle messages other than keys here; keys reach them only through
+	// handleKeyPress, so that typed text cannot move or quit a list.
+	var listCmd tea.Cmd
+	switch m.mode {
+	case ModeExerciseList:
+		m.exerciseList, listCmd = m.exerciseList.Update(msg)
+	case ModeAddExercise:
+		m.templateList, listCmd = m.templateList.Update(msg)
+	}
+
+	inputCmd := m.updateInputs(msg)
+	return m, tea.Batch(listCmd, inputCmd)
+}
+
+// updateInputs passes a message to the text inputs of the current mode. Only
+// the focused input reacts to keys.
+func (m *BuilderModel) updateInputs(msg tea.Msg) tea.Cmd {
 	var cmd tea.Cmd
 	switch m.mode {
 	case ModeTitle:
 		m.titleInput, cmd = m.titleInput.Update(msg)
-		cmds = append(cmds, cmd)
-	case ModeExerciseList:
-		m.exerciseList, cmd = m.exerciseList.Update(msg)
-		cmds = append(cmds, cmd)
 	case ModeAddExercise:
 		prevSearch := m.templateSearch.Value()
 		m.templateSearch, cmd = m.templateSearch.Update(msg)
-		cmds = append(cmds, cmd)
 		if m.templateSearch.Value() != prevSearch {
 			m.filterTemplates()
 		}
-		m.templateList, cmd = m.templateList.Update(msg)
-		cmds = append(cmds, cmd)
 	case ModeEditSets:
-		m.setsInput, cmd = m.setsInput.Update(msg)
-		cmds = append(cmds, cmd)
-		m.restInput, cmd = m.restInput.Update(msg)
-		cmds = append(cmds, cmd)
-		m.notesInput, cmd = m.notesInput.Update(msg)
-		cmds = append(cmds, cmd)
+		var setsCmd, restCmd, notesCmd tea.Cmd
+		m.setsInput, setsCmd = m.setsInput.Update(msg)
+		m.restInput, restCmd = m.restInput.Update(msg)
+		m.notesInput, notesCmd = m.notesInput.Update(msg)
+		cmd = tea.Batch(setsCmd, restCmd, notesCmd)
 	}
+	return cmd
+}
 
-	return m, tea.Batch(cmds...)
+// acceptsText reports whether the current mode has a text input to type into.
+func (m BuilderModel) acceptsText() bool {
+	return m.mode == ModeTitle || m.mode == ModeAddExercise || m.mode == ModeEditSets
 }
 
 // handleKeyPress processes key events based on current mode
 func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// Text goes to the input before any shortcut is matched: several letters can
+	// arrive as one message, and String() of the text "tab" equals the tab key's.
+	// The input compares strings too; marking the text as pasted, which puts its
+	// String() in brackets, makes it insert the text as it is. Alt+letter is an
+	// editing key of the input, not text.
+	if msg.Type == tea.KeyRunes && !msg.Alt && m.acceptsText() {
+		msg.Paste = true
+		cmd := m.updateInputs(msg)
+		return m, cmd
+	}
+
 	switch msg.String() {
 	case "ctrl+c":
 		m.quitting = true
@@ -369,7 +389,9 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 	}
 
-	return m, nil
+	// Any other key, such as space or backspace, edits the focused input.
+	cmd := m.updateInputs(msg)
+	return m, cmd
 }
 
 // handleEnter processes enter key based on current mode
@@ -394,6 +416,8 @@ func (m BuilderModel) handleEnter() (tea.Model, tea.Cmd) {
 				m.notesInput.SetValue(ex.Notes)
 				m.mode = ModeEditSets
 				m.setsInput.Focus()
+				m.restInput.Blur()
+				m.notesInput.Blur()
 			}
 		}
 
@@ -451,7 +475,8 @@ func (m BuilderModel) handleEnter() (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
-// filterTemplates filters templates based on search input
+// filterTemplates filters templates based on search input and selects the first
+// match: the old position may lie past the end of the new list
 func (m *BuilderModel) filterTemplates() {
 	query := strings.ToLower(m.templateSearch.Value())
 	if query == "" {
@@ -466,6 +491,7 @@ func (m *BuilderModel) filterTemplates() {
 		}
 	}
 	m.updateTemplateList()
+	m.templateList.ResetSelected()
 }
 
 // updateTemplateList updates the template list items
