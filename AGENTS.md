@@ -27,10 +27,11 @@ New commits from the maintainer and the maintainer's sessions carry no AI traile
 
 CI runs on every pull request to `main` (`.github/workflows/ci.yaml`):
 
-| Job    | What it runs                                                 | Blocks a merge?        |
-| ------ | ------------------------------------------------------------ | ---------------------- |
-| `test` | `go build ./...` and `go test -race ./...`                   | No, not yet: see below |
-| `lint` | `golangci-lint`, with `continue-on-error`, so it never fails | No                     |
+| Job        | What it runs                                                                                 | Blocks a merge?        |
+| ---------- | -------------------------------------------------------------------------------------------- | ---------------------- |
+| `test`     | `go build ./...` and `go test -race ./...`                                                   | No, not yet: see below |
+| `lint`     | `golangci-lint`, with `continue-on-error`, so it never fails                                 | No                     |
+| `markdown` | `markdownlint-cli2` on every Markdown file except those ignored in `.markdownlint-cli2.yaml` | No, not yet: see below |
 
 **Until required status checks are configured on `main`, nothing enforces any of this.** GitHub does not block a merge with red or missing checks, and does not require a review. The procedure above holds because the people and sessions merging follow it, not because the forge stops them. Check that CI is green on the pull request's latest commit before asking for review, and again before merging.
 
