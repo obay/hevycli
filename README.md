@@ -1,9 +1,6 @@
 # hevycli
 
-[![Go Version](https://img.shields.io/github/go-mod/go-version/obay/hevycli)](https://go.dev/)
-[![License](https://img.shields.io/github/license/obay/hevycli)](LICENSE)
-[![Release](https://img.shields.io/github/v/release/obay/hevycli)](https://github.com/obay/hevycli/releases/latest)
-[![CI](https://github.com/obay/hevycli/actions/workflows/ci.yaml/badge.svg)](https://github.com/obay/hevycli/actions/workflows/ci.yaml)
+[![Go Version](https://img.shields.io/github/go-mod/go-version/obay/hevycli)](https://go.dev/) [![License](https://img.shields.io/github/license/obay/hevycli)](LICENSE) [![Release](https://img.shields.io/github/v/release/obay/hevycli)](https://github.com/obay/hevycli/releases/latest) [![CI](https://github.com/obay/hevycli/actions/workflows/ci.yaml/badge.svg)](https://github.com/obay/hevycli/actions/workflows/ci.yaml)
 
 A powerful command-line interface for the [Hevy](https://www.hevyapp.com/) fitness tracking platform.
 
@@ -46,11 +43,13 @@ Download pre-built binaries from the [Releases](https://github.com/obay/hevycli/
 1. Get your API key from [Hevy Developer Settings](https://hevy.com/settings?developer) (requires Hevy Pro)
 
 2. Initialize configuration:
+
    ```bash
    hevycli config init
    ```
 
 3. Start using hevycli:
+
    ```bash
    hevycli workout list          # List recent workouts
    hevycli stats summary         # View workout summary
@@ -78,34 +77,21 @@ hevycli workout events --page 2   # One page of changes
 
 #### Listing and fetch modes
 
-Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the
-first page (10 items) when run bare, except that in a terminal a bare
-`exercise list` opens an interactive table (see the caveats). To fetch more, choose one fetch mode. The
-modes cannot be combined with each other:
+Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the first page (10 items) when run bare, except that in a terminal a bare `exercise list` opens an interactive table (see the caveats). To fetch more, choose one fetch mode. The modes cannot be combined with each other:
 
 - `--all`: every item, all pages.
-- `--page N --limit M`: one page. `--limit` is 1 to 10, or 1 to 100 for
-  `exercise list`. Values outside the range are rejected, not clamped.
-- `workout list --since DATE --until DATE`: every workout in a date range.
-  `--since` and `--until` can be combined with each other.
+- `--page N --limit M`: one page. `--limit` is 1 to 10, or 1 to 100 for `exercise list`. Values outside the range are rejected, not clamped.
+- `workout list --since DATE --until DATE`: every workout in a date range. `--since` and `--until` can be combined with each other.
 - `routine list --folder ID`: every routine in a folder.
 
 Caveats:
 
-- `--since` and `--until` are `YYYY-MM-DD` at midnight UTC, not midnight in your
-  time zone. `--until` includes the whole day. An invalid date is an error.
-- `--since` relies on the API returning workouts newest first, and stops
-  paging after the first page that holds a workout older than the date.
-- In a terminal, a bare `exercise list` opens an interactive table. With
-  `-o json`, config `output_format: json`, `HEVYCLI_OUTPUT_FORMAT=json`, any of
-  `--all`/`--page`/`--limit`, or no terminal, it prints the
-  first page or the chosen mode.
-- An empty result gives an empty list, for example
-  `{"workouts": [], "count": 0}` in JSON output.
+- `--since` and `--until` are `YYYY-MM-DD` at midnight UTC, not midnight in your time zone. `--until` includes the whole day. An invalid date is an error.
+- `--since` relies on the API returning workouts newest first, and stops paging after the first page that holds a workout older than the date.
+- In a terminal, a bare `exercise list` opens an interactive table. With `-o json`, config `output_format: json`, `HEVYCLI_OUTPUT_FORMAT=json`, any of `--all`/`--page`/`--limit`, or no terminal, it prints the first page or the chosen mode.
+- An empty result gives an empty list, for example `{"workouts": [], "count": 0}` in JSON output.
 - `--until` alone pages through every workout; `--since` stops early.
-- Fetching every page is not a consistent snapshot. An item added while paging
-  can shift another onto the next page (it is returned once), and an item can
-  be missed. Run the command again to check; this cannot be ruled out.
+- Fetching every page is not a consistent snapshot. An item added while paging can shift another onto the next page (it is returned once), and an item can be missed. Run the command again to check; this cannot be ruled out.
 
 #### Updating a workout
 
@@ -132,24 +118,13 @@ Without it, or with `null`, the command stops with an error and sends nothing. T
 
 #### Workout events
 
-`workout events` lists workout updates and deletions, newest first, for syncing
-a local copy. Choose exactly one way to fetch: `--since DATE`, `--all`, or
-`--page`/`--limit`. They cannot be combined.
+`workout events` lists workout updates and deletions, newest first, for syncing a local copy. Choose exactly one way to fetch: `--since DATE`, `--all`, or `--page`/`--limit`. They cannot be combined.
 
 Caveats:
 
-- `--since DATE` means midnight UTC on that date, not midnight in your time
-  zone. West of UTC (for example US Pacific) it also returns changes from the
-  previous local evening; east of UTC it misses changes from the first hours
-  of that local day. For an exact local day, pass the day before and drop
-  events older than your local midnight.
-- The Hevy API returns no events at all when `since` is omitted, although its
-  spec says it defaults to 1970-01-01. hevycli works around this: `--all` and
-  `--page`/`--limit` send `since=1970-01-01T00:00:00Z` explicitly. Keep this in
-  mind if you call `GET /v1/workouts/events` directly.
-- `--since` and `--all` fetch page after page. They are not a consistent
-  snapshot: a workout changed while they run can be skipped. Running the same
-  command again and comparing reduces such gaps.
+- `--since DATE` means midnight UTC on that date, not midnight in your time zone. West of UTC (for example US Pacific) it also returns changes from the previous local evening; east of UTC it misses changes from the first hours of that local day. For an exact local day, pass the day before and drop events older than your local midnight.
+- The Hevy API returns no events at all when `since` is omitted, although its spec says it defaults to 1970-01-01. hevycli works around this: `--all` and `--page`/`--limit` send `since=1970-01-01T00:00:00Z` explicitly. Keep this in mind if you call `GET /v1/workouts/events` directly.
+- `--since` and `--all` fetch page after page. They are not a consistent snapshot: a workout changed while they run can be skipped. Running the same command again and comparing reduces such gaps.
 
 ### Routines
 
@@ -248,12 +223,12 @@ Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass
 ```yaml
 api:
   key: "your-api-key"
-  base_url: https://api.hevyapp.com/v1  # the default; see the warning below
+  base_url: https://api.hevyapp.com/v1 # the default; see the warning below
 
 display:
-  output_format: table  # table, json, plain
+  output_format: table # table, json, plain
   color: true
-  units: metric  # metric, imperial
+  units: metric # metric, imperial
 ```
 
 **hevycli sends your API key to the address in `api.base_url` or `HEVYCLI_API_BASE_URL`.** Leave it at the default unless you run a proxy or a test server that you trust with the key. An empty `api.base_url` means the default. An empty `HEVYCLI_API_BASE_URL` is ignored, so the address in the config file still applies.
@@ -287,28 +262,28 @@ hevycli workout create --file /tmp/workout.json --output json
 
 ### Exit Codes
 
-| Code | Meaning |
-|------|---------|
-| 0 | Success |
-| 1 | General error |
-| 3 | API authentication error |
-| 4 | API rate limit exceeded |
-| 5 | Network error |
-| 6 | Resource not found |
+| Code | Meaning                  |
+| ---- | ------------------------ |
+| 0    | Success                  |
+| 1    | General error            |
+| 3    | API authentication error |
+| 4    | API rate limit exceeded  |
+| 5    | Network error            |
+| 6    | Resource not found       |
 
 ### Error Codes
 
 With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ...}}`. The `code` is one of:
 
-| Code | Exit code | Meaning |
-|------|-----------|---------|
-| `INVALID_API_KEY` | 3 | The API key is missing, invalid or expired |
-| `FORBIDDEN` | 1 | Access forbidden (the Hevy API requires Hevy Pro) |
-| `NOT_FOUND` | 6 | The resource does not exist |
-| `RATE_LIMITED` | 4 | Too many requests; try again later |
-| `API_ERROR` | 1 | The API returned another error status |
-| `NETWORK_ERROR` | 5 | The request could not be sent or its response could not be read |
-| `DECODE_ERROR` | 1 | The response was received but did not match the expected format |
+| Code              | Exit code | Meaning                                                         |
+| ----------------- | --------- | --------------------------------------------------------------- |
+| `INVALID_API_KEY` | 3         | The API key is missing, invalid or expired                      |
+| `FORBIDDEN`       | 1         | Access forbidden (the Hevy API requires Hevy Pro)               |
+| `NOT_FOUND`       | 6         | The resource does not exist                                     |
+| `RATE_LIMITED`    | 4         | Too many requests; try again later                              |
+| `API_ERROR`       | 1         | The API returned another error status                           |
+| `NETWORK_ERROR`   | 5         | The request could not be sent or its response could not be read |
+| `DECODE_ERROR`    | 1         | The response was received but did not match the expected format |
 
 ## Development
 
