@@ -70,7 +70,7 @@ func intPtr(i int) *int { return &i }
 func TestRoutineFolderDecode(t *testing.T) {
 	srv := newJSONServer(t, map[string]string{
 		"GET /routine_folders":    `{"page":1,"page_count":1,"routine_folders":[` + folderJSON + `]}`,
-		"GET /routine_folders/42": `{"routine_folder":` + folderJSON + `}`,
+		"GET /routine_folders/42": folderJSON,
 		"POST /routine_folders":   `{"routine_folder":` + folderJSON + `}`,
 	})
 	c := NewClient("k", WithBaseURL(srv.URL))
@@ -83,10 +83,69 @@ func TestRoutineFolderDecode(t *testing.T) {
 	got, err := c.GetRoutineFolder(42)
 	require.NoError(t, err)
 	assert.Equal(t, 42, got.ID)
+	assert.Equal(t, "Push", got.Title)
 
 	created, err := c.CreateRoutineFolder(&CreateRoutineFolderRequest{})
 	require.NoError(t, err)
 	assert.Equal(t, 42, created.ID)
+}
+
+func TestGetExerciseTemplate(t *testing.T) {
+	srv := newJSONServer(t, map[string]string{
+		"GET /exercise_templates/79D0BB3A": `{"id":"79D0BB3A","title":"Bench Press (Barbell)","type":"weight_reps","primary_muscle_group":"chest","secondary_muscle_groups":["triceps"],"equipment":"barbell","is_custom":false}`,
+	})
+
+	got, err := NewClient("k", WithBaseURL(srv.URL)).GetExerciseTemplate("79D0BB3A")
+	require.NoError(t, err)
+	assert.Equal(t, "79D0BB3A", got.ID)
+	assert.Equal(t, "Bench Press (Barbell)", got.Title)
+	assert.Equal(t, []string{"triceps"}, got.SecondaryMuscleGroups)
+}
+
+// An ID with URL syntax in it must not reach another endpoint.
+func TestGetExerciseTemplate_EscapesID(t *testing.T) {
+	var uri string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		uri = r.RequestURI
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(srv.Close)
+
+	_, err := NewClient("k", WithBaseURL(srv.URL)).GetExerciseTemplate("../workouts/w1?x")
+	require.ErrorIs(t, err, ErrNotFound)
+	assert.Equal(t, "/exercise_templates/..%2Fworkouts%2Fw1%3Fx", uri)
+}
+
+// A reply without a record ID is DECODE_ERROR, not an empty record.
+func TestGetSingle_NoRecordIsDecodeError(t *testing.T) {
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+	}{
+		{"wrapped record", "application/json", `{"routine_folder":{"id":42},"exercise_template":{"id":"42"}}`},
+		{"empty object", "application/json", `{}`},
+		{"not JSON", "text/html", `<html>maintenance</html>`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tt.contentType)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			t.Cleanup(srv.Close)
+			c := NewClient("k", WithBaseURL(srv.URL))
+
+			var apiErr *APIError
+			_, err := c.GetRoutineFolder(42)
+			require.ErrorAs(t, err, &apiErr)
+			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+
+			_, err = c.GetExerciseTemplate("42")
+			require.ErrorAs(t, err, &apiErr)
+			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+		})
+	}
 }
 
 func TestGetRoutineFolder_NotFound(t *testing.T) {
