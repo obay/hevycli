@@ -1,0 +1,137 @@
+package stats
+
+import (
+	"testing"
+	"time"
+
+	"github.com/obay/hevycli/internal/api"
+)
+
+// workoutAt is a one-hour workout that starts at the given time.
+func workoutAt(start time.Time) string {
+	start = start.UTC()
+	return workoutJSON("w"+start.Format("0102T1504"), start.Format(time.RFC3339), start.Add(time.Hour).Format(time.RFC3339))
+}
+
+func mustPeriodStart(t *testing.T, period string, now time.Time) time.Time {
+	t.Helper()
+	start, err := periodStart(period, now)
+	if err != nil {
+		t.Fatalf("periodStart(%q): %v", period, err)
+	}
+	return start
+}
+
+// firstDays is the first day of each period for a run on 2026-12-23.
+var firstDays = map[string]time.Time{
+	"week":  time.Date(2026, 12, 16, 0, 0, 0, 0, time.UTC),
+	"month": time.Date(2026, 11, 23, 0, 0, 0, 0, time.UTC),
+	"year":  time.Date(2025, 12, 23, 0, 0, 0, 0, time.UTC),
+}
+
+// firstDayHistory holds workouts at both ends of the first local day of a
+// period, and one a minute before that day.
+func firstDayHistory(t *testing.T, first time.Time) []api.Workout {
+	t.Helper()
+	y, m, d := first.Date()
+	return decodeWorkouts(t,
+		workoutAt(time.Date(y, m, d-1, 23, 59, 0, 0, time.Local)),
+		workoutAt(time.Date(y, m, d, 0, 0, 0, 0, time.Local)),
+		workoutAt(time.Date(y, m, d, 9, 0, 0, 0, time.Local)),
+		workoutAt(time.Date(y, m, d, 21, 0, 0, 0, time.Local)),
+	)
+}
+
+// HEV-116: the header shows whole days, so every workout on the first day
+// counts, whatever the time of day the command runs.
+func TestComputeSummaryStats_CountsWholeFirstDay(t *testing.T) {
+	for _, loc := range []*time.Location{vancouver, tokyo} {
+		for period, first := range firstDays {
+			for _, hour := range []int{0, 8, 20} {
+				now := time.Date(2026, 12, 23, hour, 5, 0, 0, loc)
+				t.Run(loc.String()+"/"+period+"/"+now.Format("15:04"), func(t *testing.T) {
+					withLocal(t, loc)
+					got := computeSummaryStats(firstDayHistory(t, first), mustPeriodStart(t, period, now), now)
+
+					if want := first.Format("2006-01-02"); got.Period.Start != want {
+						t.Errorf("period start = %s, want %s", got.Period.Start, want)
+					}
+					if got.Workouts.Total != 3 {
+						t.Errorf("total workouts = %d, want the 3 on the first day", got.Workouts.Total)
+					}
+				})
+			}
+		}
+	}
+}
+
+// HEV-116: a streak whose last day is the first day of the period counts.
+func TestComputeSummaryStats_LongestStreakEndingOnFirstDay(t *testing.T) {
+	withLocal(t, vancouver)
+	var raw []string
+	for d := 14; d <= 16; d++ {
+		raw = append(raw, workoutAt(time.Date(2026, 12, d, 9, 0, 0, 0, vancouver)))
+	}
+	now := time.Date(2026, 12, 23, 20, 0, 0, 0, vancouver)
+
+	got := computeSummaryStats(decodeWorkouts(t, raw...), mustPeriodStart(t, "week", now), now)
+
+	if got.Consistency.LongestStreakDays != 3 {
+		t.Errorf("longest streak = %d, want 3 (December 14 to 16)", got.Consistency.LongestStreakDays)
+	}
+}
+
+// HEV-116: the weekly average is over the days the header shows, first and last
+// included. Daily training is 7 workouts a week.
+func TestComputeSummaryStats_WorkoutsPerWeekOverWholeDays(t *testing.T) {
+	withLocal(t, vancouver)
+	var raw []string
+	for d := 16; d <= 23; d++ {
+		raw = append(raw, workoutAt(time.Date(2026, 12, d, 6, 0, 0, 0, vancouver)))
+	}
+	for _, hour := range []int{8, 20} {
+		now := time.Date(2026, 12, 23, hour, 0, 0, 0, vancouver)
+		got := computeSummaryStats(decodeWorkouts(t, raw...), mustPeriodStart(t, "week", now), now)
+		if got.Consistency.WorkoutsPerWeek != 7 {
+			t.Errorf("at %d:00: workouts per week = %v, want 7", hour, got.Consistency.WorkoutsPerWeek)
+		}
+	}
+}
+
+// HEV-116: stats progress uses the same periods as stats summary.
+func TestComputeProgress_CountsWholeFirstDay(t *testing.T) {
+	withLocal(t, vancouver)
+	now := time.Date(2026, 12, 23, 20, 0, 0, 0, vancouver)
+	for period, first := range firstDays {
+		t.Run(period, func(t *testing.T) {
+			y, m, d := first.Date()
+			ws := decodeWorkouts(t,
+				workoutAt(time.Date(y, m, d-1, 23, 59, 0, 0, vancouver)),
+				workoutAt(time.Date(y, m, d, 9, 0, 0, 0, vancouver)),
+			)
+
+			got := computeProgress(ws, "bench", "weight", mustPeriodStart(t, period, now), now)
+
+			if len(got.DataPoints) != 1 || got.DataPoints[0].Date != first.Format("2006-01-02") {
+				t.Errorf("data points = %+v, want only %s", got.DataPoints, first.Format("2006-01-02"))
+			}
+		})
+	}
+}
+
+// HEV-116: a week after clocks went forward at midnight, the period still
+// starts on that day, not on the day before.
+func TestPeriodStart_DayWithoutMidnight(t *testing.T) {
+	loc, err := time.LoadLocation("America/Havana")
+	if err != nil {
+		t.Fatalf("load location: %v", err)
+	}
+	withLocal(t, loc)
+	now := time.Date(2022, 3, 20, 0, 5, 0, 0, loc)
+
+	got := computeSummaryStats(nil, mustPeriodStart(t, "week", now), now)
+
+	if got.Period.Start != "2022-03-13" {
+		t.Errorf("period start = %s, want 2022-03-13", got.Period.Start)
+	}
+}
