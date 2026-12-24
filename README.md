@@ -218,7 +218,7 @@ hevycli workout list --output plain
 
 ## Configuration
 
-Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass `--config <file>` to any command. The file is read as YAML, whatever its extension.
+Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass `--config <file>` to any command. The file is read as YAML, whatever its extension. It must exist, except for `config init` and `config set`, which create it.
 
 ```yaml
 api:
