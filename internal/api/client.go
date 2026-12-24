@@ -284,6 +284,11 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 		return nil, err
 	}
 
+	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
+	if result.Workout.ID == "" {
+		return nil, requestError("create workout", &decodeError{errors.New(`response has no workout "id"`)})
+	}
+
 	return &result.Workout, nil
 }
 
@@ -301,6 +306,11 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 
 	if err := c.handleResponse(resp); err != nil {
 		return nil, err
+	}
+
+	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
+	if result.Workout.ID == "" {
+		return nil, requestError("update workout", &decodeError{errors.New(`response has no workout "id"`)})
 	}
 
 	return &result.Workout, nil
@@ -322,6 +332,11 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 		return nil, err
 	}
 
+	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
+	if result.Routine.ID == "" {
+		return nil, requestError("create routine", &decodeError{errors.New(`response has no routine "id"`)})
+	}
+
 	return &result.Routine, nil
 }
 
@@ -341,6 +356,11 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 		return nil, err
 	}
 
+	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
+	if result.Routine.ID == "" {
+		return nil, requestError("update routine", &decodeError{errors.New(`response has no routine "id"`)})
+	}
+
 	return &result.Routine, nil
 }
 
@@ -358,6 +378,11 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 
 	if err := c.handleResponse(resp); err != nil {
 		return nil, err
+	}
+
+	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
+	if result.RoutineFolder.ID == 0 {
+		return nil, requestError("create routine folder", &decodeError{errors.New(`response has no folder "id"`)})
 	}
 
 	return &result.RoutineFolder, nil
@@ -400,6 +425,11 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 
 	if err := c.handleResponse(resp); err != nil {
 		return nil, err
+	}
+
+	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
+	if result.ExerciseTemplate.ID == "" {
+		return nil, requestError("create custom exercise", &decodeError{errors.New(`response has no exercise template "id"`)})
 	}
 
 	return &result.ExerciseTemplate, nil
