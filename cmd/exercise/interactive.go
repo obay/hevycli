@@ -2,9 +2,12 @@ package exercise
 
 import (
 	"fmt"
+	"io"
+	"os"
 
 	"github.com/spf13/cobra"
 
+	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	tuiExercise "github.com/obay/hevycli/internal/tui/exercise"
 )
@@ -40,14 +43,19 @@ func runInteractive(cmd *cobra.Command, args []string) error {
 	}
 
 	if selected != nil {
-		fmt.Printf("\nSelected exercise:\n")
-		fmt.Printf("  ID: %s\n", selected.ID)
-		fmt.Printf("  Title: %s\n", selected.Title)
-		fmt.Printf("  Primary Muscle: %s\n", selected.PrimaryMuscleGroup)
-		if selected.Equipment != "" {
-			fmt.Printf("  Equipment: %s\n", selected.Equipment)
-		}
+		printSelection(os.Stdout, selected)
 	}
 
 	return nil
+}
+
+// printSelection writes the exercise picked in the browser to w.
+func printSelection(w io.Writer, ex *api.ExerciseTemplate) {
+	_, _ = fmt.Fprintf(w, "\nSelected exercise:\n")
+	_, _ = fmt.Fprintf(w, "  ID: %s\n", ex.ID)
+	_, _ = fmt.Fprintf(w, "  Title: %s\n", ex.Title)
+	_, _ = fmt.Fprintf(w, "  Primary Muscle: %s\n", ex.PrimaryMuscleGroup)
+	if ex.Equipment != "" {
+		_, _ = fmt.Fprintf(w, "  Equipment: %s\n", ex.Equipment)
+	}
 }
