@@ -129,6 +129,11 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		req.Exercise.EquipmentCategory = api.EquipmentCategory(exerciseCreateEquipment)
 	}
 
+	req.Exercise.Title, err = cmdutil.CleanTitle("exercise", req.Exercise.Title)
+	if err != nil {
+		return err
+	}
+
 	// Create the exercise
 	exercise, err := client.CreateCustomExercise(&req)
 	if err != nil {

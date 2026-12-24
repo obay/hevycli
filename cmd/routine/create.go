@@ -94,6 +94,11 @@ func runRoutineCreate(cmd *cobra.Command, args []string) error {
 		req.Routine.Title = routineCreateTitle
 	}
 
+	req.Routine.Title, err = cmdutil.CleanTitle("routine", req.Routine.Title)
+	if err != nil {
+		return err
+	}
+
 	// Override folder if provided
 	if cmd.Flags().Changed("folder") {
 		req.Routine.FolderID = &routineCreateFolder
