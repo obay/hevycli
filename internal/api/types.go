@@ -341,10 +341,19 @@ type CreateWorkoutData struct {
 
 // CreateWorkoutExercise represents an exercise in a workout creation request
 type CreateWorkoutExercise struct {
-	ExerciseTemplateID string             `json:"exercise_template_id"`
-	SupersetID         *int               `json:"superset_id,omitempty"`
-	Notes              *string            `json:"notes,omitempty"`
-	Sets               []CreateWorkoutSet `json:"sets"`
+	ExerciseTemplateID string  `json:"exercise_template_id"`
+	SupersetID         *int    `json:"superset_id,omitempty"`
+	Notes              *string `json:"notes,omitempty"`
+	// PinnedNotes replaces all of the exercise's notes, and the API then ignores
+	// Notes. An empty list removes the notes, so it is sent; only nil is left out.
+	PinnedNotes []ExerciseNoteInput `json:"pinned_notes,omitzero"`
+	Sets        []CreateWorkoutSet  `json:"sets"`
+}
+
+// ExerciseNoteInput represents one note on an exercise in a create or update
+// request for a workout or routine
+type ExerciseNoteInput struct {
+	Content string `json:"content"`
 }
 
 // CreateWorkoutSet represents a set in a workout creation request
@@ -393,11 +402,14 @@ type CreateRoutineData struct {
 
 // CreateRoutineExercise represents an exercise in a routine creation request
 type CreateRoutineExercise struct {
-	ExerciseTemplateID string             `json:"exercise_template_id"`
-	SupersetID         *int               `json:"superset_id,omitempty"`
-	RestSeconds        *int               `json:"rest_seconds,omitempty"`
-	Notes              *string            `json:"notes,omitempty"`
-	Sets               []CreateRoutineSet `json:"sets"`
+	ExerciseTemplateID string  `json:"exercise_template_id"`
+	SupersetID         *int    `json:"superset_id,omitempty"`
+	RestSeconds        *int    `json:"rest_seconds,omitempty"`
+	Notes              *string `json:"notes,omitempty"`
+	// PinnedNotes replaces all of the exercise's notes, and the API then ignores
+	// Notes. An empty list removes the notes, so it is sent; only nil is left out.
+	PinnedNotes []ExerciseNoteInput `json:"pinned_notes,omitzero"`
+	Sets        []CreateRoutineSet  `json:"sets"`
 }
 
 // CreateRoutineSet represents a set in a routine creation request

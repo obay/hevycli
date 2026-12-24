@@ -45,6 +45,10 @@ The JSON file should contain the workout data in the following format:
   }
 }
 
+An exercise's "pinned_notes" is a list of its notes, in order:
+  "pinned_notes": [{"content": "Elbows tucked"}, {"content": "Pause on the chest"}]
+Hevy then ignores the older "notes" field, which holds a single note.
+
 Examples:
   hevycli workout create --file workout.json           # Create from JSON file
   hevycli workout create --file workout.json -o json   # Output as JSON`,

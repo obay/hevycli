@@ -46,6 +46,10 @@ The JSON file should contain the routine data in the following format:
 folder_id is a folder ID from 'hevycli folder list', or null for the default
 "My Routines" folder. --folder overrides it.
 
+An exercise's "pinned_notes" is a list of its notes, in order:
+  "pinned_notes": [{"content": "Elbows tucked"}, {"content": "Pause on the chest"}]
+Hevy then ignores the older "notes" field, which holds a single note.
+
 Examples:
   hevycli routine create --file routine.json --folder 42  # Create in folder 42
   hevycli routine create --file routine.json         # Create from JSON file

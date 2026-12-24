@@ -32,6 +32,11 @@ The JSON file should contain the updated routine data in the following format:
   }
 }
 
+An exercise's "pinned_notes" is a list of its notes, in order:
+  "pinned_notes": [{"content": "Elbows tucked"}, {"content": "Pause on the chest"}]
+Hevy then ignores the older "notes" field, which holds a single note. An empty
+list removes the exercise's notes.
+
 Examples:
   hevycli routine update <id> --file routine.json           # Update from JSON file
   hevycli routine update <id> --file routine.json -o json   # Output as JSON`,
