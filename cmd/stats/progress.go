@@ -81,6 +81,12 @@ type ProgressAnalysis struct {
 }
 
 func runProgress(cmd *cobra.Command, args []string) error {
+	switch progressMetric {
+	case "weight", "volume", "reps", "1rm":
+	default:
+		return cmdutil.InvalidInputf("invalid --metric %q: must be weight, volume, reps or 1rm", progressMetric)
+	}
+
 	client, cfg, err := cmdutil.NewClient(cmd)
 	if err != nil {
 		return err
