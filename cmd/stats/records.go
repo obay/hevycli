@@ -59,7 +59,7 @@ type RecordsData struct {
 
 func runRecords(cmd *cobra.Command, args []string) error {
 	if recordsLimit < 1 {
-		return fmt.Errorf("invalid --limit %d: must be a positive integer", recordsLimit)
+		return cmdutil.InvalidInputf("invalid --limit %d: must be a positive integer", recordsLimit)
 	}
 
 	client, cfg, err := cmdutil.NewClient(cmd)
