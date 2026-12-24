@@ -59,6 +59,23 @@ func TestSearchModelSelectsTemplateOnLastPage(t *testing.T) {
 	assert.Equal(t, []int{100, 100, 100, 100, 100, 100, 100}, *pageSizes)
 }
 
+// Text typed while the exercises load must filter the list once they arrive, so
+// that Enter selects a match and not the first exercise of the full list.
+func TestSearchModelAppliesTextTypedWhileLoading(t *testing.T) {
+	client, _ := newTemplateServer(t, 620)
+
+	var m tea.Model = NewSearchModel(client)
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("Exercise 300")})
+	m, _ = m.Update(loadExercises(client)())
+	assert.Contains(t, m.View(), "1 exercises found")
+
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+	selected := m.(SearchModel).Selected()
+	require.NotNil(t, selected, "the match is selectable")
+	assert.Equal(t, "T300", selected.ID)
+}
+
 // escOnError is a terminal that presses esc once the program shows an error.
 type escOnError struct {
 	keys    *io.PipeWriter
