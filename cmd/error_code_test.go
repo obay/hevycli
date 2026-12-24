@@ -40,6 +40,9 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 	missing := filepath.Join(dir, "missing.json")
 	badJSON := file("bad.json", "{")
 	noPrivacy := file("no-privacy.json", `{"workout":{"title":"Legs"}}`)
+	blankWorkout := file("blank-workout.json", `{"workout":{"title":" ","is_private":true}}`)
+	blankRoutine := file("blank-routine.json", `{"routine":{"title":" "}}`)
+	blankExercise := file("blank-exercise.json", `{"exercise":{"title":" "}}`)
 
 	for _, args := range []string{
 		// Found by cobra or an Args check, before the command runs.
@@ -55,6 +58,8 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"workout create",
 		"workout list --all --page 2",
 		"workout list -o xml",
+		"workout count extra",
+		"help bogus",
 		"workout events",
 
 		// Found by the command.
@@ -72,6 +77,11 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"workout update w1 --file " + missing,
 		"workout update w1 --file " + badJSON,
 		"workout update w1 --file " + noPrivacy,
+		"workout create --file " + blankWorkout,
+		"workout update w1 --file " + blankWorkout,
+		"routine create --file " + blankRoutine,
+		"routine update r1 --file " + blankRoutine,
+		"exercise create --file " + blankExercise,
 		"routine list --folder 0",
 		"routine create --file " + missing,
 		"routine create --file " + badJSON,
@@ -95,6 +105,11 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 			assertErrorCode(t, res, "INVALID_INPUT")
 		})
 	}
+
+	t.Run("folder create with a blank title", func(t *testing.T) {
+		res := newCLI(t, defaultURL).run("folder", "create", " ", "-o", "json")
+		assertErrorCode(t, res, "INVALID_INPUT")
+	})
 
 	t.Run("config init without a key", func(t *testing.T) {
 		c := newCLI(t, defaultURL)
