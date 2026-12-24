@@ -130,9 +130,9 @@ func (m SearchModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case exercisesLoadedMsg:
 		m.exercises = msg.exercises
-		m.filtered = msg.exercises
 		m.loading = false
-		m.updateList()
+		// Apply any text typed while loading, so the list matches the search box.
+		m.filterExercises()
 
 	case errMsg:
 		m.err = msg.err
