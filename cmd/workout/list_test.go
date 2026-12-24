@@ -387,3 +387,33 @@ func TestFetchAllWorkoutsDropsDuplicatesAcrossPages(t *testing.T) {
 	}
 	assert.Equal(t, []string{"a", "b", "c"}, ids)
 }
+
+// A workout saved in the app while the list is fetched can start a new page.
+// The list is fetched again instead of failing.
+func TestFetchWorkoutsPageCountChanges(t *testing.T) {
+	for name, opts := range map[string]listOptions{
+		"all":   {all: true},
+		"since": {dates: dr(t, "2024-01-01", "")},
+		"until": {dates: dr(t, "", "2024-12-31")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			requests := 0
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				requests++
+				pages := []string{"2024-03-03T10:00:00Z", "2024-03-02T10:00:00Z", "2024-03-01T10:00:00Z"}
+				if requests == 1 { // before the newest workout was saved
+					pages = pages[1:]
+				}
+				page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"page": ` + strconv.Itoa(page) + `, "page_count": ` + strconv.Itoa(len(pages)) +
+					`, "workouts": [{"id": "` + pages[page-1] + `", "start_time": "` + pages[page-1] + `"}]}`))
+			}))
+			defer srv.Close()
+
+			got, err := fetchWorkouts(api.NewClient("k", api.WithBaseURL(srv.URL)), opts)
+			require.NoError(t, err)
+			assert.Equal(t, []string{"2024-03-03T10:00:00Z", "2024-03-02T10:00:00Z", "2024-03-01T10:00:00Z"}, ids(got))
+		})
+	}
+}

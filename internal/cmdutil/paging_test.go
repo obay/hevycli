@@ -116,6 +116,60 @@ func TestFetchAllPages(t *testing.T) {
 		}
 	})
 
+	t.Run("page count changes once: fetches again from page 1", func(t *testing.T) {
+		for name, tt := range map[string]struct {
+			before, after [][]int
+			wantCalls     []int
+		}{
+			"grows": {
+				before:    [][]int{{1, 2}, {3}},
+				after:     [][]int{{0, 1}, {2, 3}, {4}},
+				wantCalls: []int{1, 2, 1, 2, 3},
+			},
+			"last page disappears": {
+				before:    [][]int{{1, 2}, {3}},
+				after:     [][]int{{1, 3}},
+				wantCalls: []int{1, 2, 1},
+			},
+			"list becomes empty": {
+				before:    [][]int{{1}, {2}},
+				after:     nil,
+				wantCalls: []int{1, 2, 1},
+			},
+		} {
+			t.Run(name, func(t *testing.T) {
+				var calls []int
+				first, rest := pagesFetcher(tt.before, &calls), pagesFetcher(tt.after, &calls)
+				got, err := FetchAllPages(func(p int) ([]int, int, int, error) {
+					if len(calls) == 0 {
+						return first(p)
+					}
+					return rest(p)
+				}, nil)
+				require.NoError(t, err)
+				var want []int
+				for _, page := range tt.after {
+					want = append(want, page...)
+				}
+				assert.Equal(t, want, got, "only items of the second try")
+				assert.Equal(t, tt.wantCalls, calls)
+			})
+		}
+	})
+
+	t.Run("page count changes again: fails after the second try", func(t *testing.T) {
+		var calls []int
+		got, err := FetchAllPages(func(p int) ([]int, int, int, error) {
+			calls = append(calls, p)
+			return []int{p}, p, len(calls) + 1, nil
+		}, nil)
+		require.Error(t, err)
+		assert.Nil(t, got)
+		assert.Contains(t, err.Error(), "page 2 reported 5 pages, but page 1 reported 4")
+		assert.Contains(t, err.Error(), "run the command again")
+		assert.Equal(t, []int{1, 2, 1, 2}, calls)
+	})
+
 	t.Run("fetch error", func(t *testing.T) {
 		boom := errors.New("boom")
 		_, err := FetchAllPages(func(p int) ([]int, int, int, error) {
