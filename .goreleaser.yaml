@@ -75,12 +75,12 @@ homebrew_casks:
       - hevycli
     # The binary is not signed, so macOS kills it while it carries the
     # quarantine flag that Homebrew puts on every cask.
-    hooks:
-      post:
-        install_steps: |
-          on_macos do
-            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/hevycli"], must_succeed: false
-          end
+    custom_block: |
+      postflight_steps do
+        on_macos do
+          run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/hevycli"], must_succeed: false
+        end
+      end
     commit_author:
       name: goreleaserbot
       email: bot@goreleaser.com
