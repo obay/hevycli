@@ -30,6 +30,7 @@ Planned for v0.4.0.
 - **`stats` commands group workouts by local day,** in JSON output too. Before, they used UTC days, so dates, streaks and totals near midnight can change.
 - **The current streak counts from yesterday when you have not trained today.** Before, `stats summary` showed 0 until that day's workout. This also changes `current_streak_days` in JSON.
 - **`stats summary` counts streaks past the period.** Before, a streak was cut off at the start of `--period`, so with `--period week` it never showed more than about a week. Now `current_streak_days` counts the whole streak, and `longest_streak_days` is the longest streak with at least one day in the period, counted in full.
+- **`stats summary --period all` starts at your first workout.** Before, it started on 2000-01-01, so the workouts per week were far too low. This changes `workouts_per_week` and `period.start` in JSON. Without any workouts, `period.start` is today. In your first week, `workouts_per_week` is the number of workouts so far.
 - **`workout events` returns events.** Before, it always reported none.
 - **Date and folder filters search everything.** `workout list --since`/`--until` and `routine list --folder` now cover all pages. Before, they filtered only the page that was fetched, 10 items by default, and could leave out matches.
 - **Folder IDs are numbers in JSON output,** as in the Hevy API. Before, hevycli expected text and failed to read folders and routines that are in a folder.

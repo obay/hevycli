@@ -26,7 +26,7 @@ Periods, in whole local days:
   week    - Today and the 7 days before it
   month   - From the same date last month (default)
   year    - From the same date last year
-  all     - All time
+  all     - From your first workout
 
 A streak counts in full when any of its days is in the period, even if it
 started earlier.
@@ -125,7 +125,8 @@ func runSummary(cmd *cobra.Command, args []string) error {
 }
 
 // computeSummaryStats summarizes the workouts from start's local day, all of it,
-// up to end. It takes the whole history, because a streak in the period can
+// up to end. A zero start means the day of the first workout, or end's day when
+// there is none. It takes the whole history, because a streak in the period can
 // start before it.
 func computeSummaryStats(history []api.Workout, start, end time.Time) SummaryStats {
 	var workouts []api.Workout
@@ -137,6 +138,15 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 		historyDates[localDay(w.StartTime)] = true
 		if inPeriod(w.StartTime, start, end) {
 			workouts = append(workouts, w)
+		}
+	}
+
+	if start.IsZero() {
+		start = end
+		for _, w := range workouts {
+			if w.StartTime.Before(start) {
+				start = w.StartTime
+			}
 		}
 	}
 
@@ -213,7 +223,8 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 	}
 
 	// Consistency stats
-	weeks := float64(periodDays(start, end)) / 7
+	// Count at least one week: a first workout today is 1 a week, not 7.
+	weeks := max(float64(periodDays(start, end))/7, 1)
 	stats.Consistency.WorkoutsPerWeek = float64(len(workouts)) / weeks
 
 	// Calculate streaks
