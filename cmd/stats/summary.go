@@ -211,8 +211,12 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 	for name, count := range exerciseCount {
 		sorted = append(sorted, kv{name, count})
 	}
+	// Highest count first, ties by exercise name: map order is random.
 	sort.Slice(sorted, func(i, j int) bool {
-		return sorted[i].Count > sorted[j].Count
+		if sorted[i].Count != sorted[j].Count {
+			return sorted[i].Count > sorted[j].Count
+		}
+		return sorted[i].Name < sorted[j].Name
 	})
 	limit := 5
 	if len(sorted) < limit {
