@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -52,7 +53,10 @@ func TestAPIErrorSetsExitCodeAndJSONCode(t *testing.T) {
 }
 
 func TestMissingAPIKeyExitsWithGeneralError(t *testing.T) {
-	res := newCLI(t, defaultURL).run("workout", "get", "w1", "--config", t.TempDir()+"/missing.yaml")
+	c := newCLI(t, defaultURL)
+	require.NoError(t, os.Remove(c.defaultConfig()))
+
+	res := c.run("workout", "get", "w1")
 
 	assert.Equal(t, api.ExitGeneralError, res.exitCode)
 	assert.Contains(t, res.stderr, "API key not configured")
