@@ -81,8 +81,8 @@ func TestMissingAPIKeyIsAuthError(t *testing.T) {
 			var body output.ErrorResponse
 			require.NoError(t, json.Unmarshal([]byte(res.stderr), &body), "stderr: %s", res.stderr)
 			assert.Equal(t, "INVALID_API_KEY", body.Error.Code)
-			assert.Contains(t, body.Error.Message, "API key not configured")
-			assert.Contains(t, body.Error.Message, "hevycli config init")
+			assert.Equal(t, "API key not configured", body.Error.Message)
+			assert.Contains(t, body.Error.Details, "hevycli config init")
 		})
 	}
 }
