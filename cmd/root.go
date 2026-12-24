@@ -136,6 +136,7 @@ func init() {
 	rootCmd.AddCommand(versionCmd)
 
 	rejectUnknownSubcommands(rootCmd)
+	rejectUnknownHelpTopics(rootCmd)
 	rejectExtraArgs(rootCmd)
 	defineHelpFlags(rootCmd)
 }
@@ -164,6 +165,26 @@ func rejectUnknownSubcommands(root *cobra.Command) {
 			}
 		}
 		rejectUnknownSubcommands(c)
+	}
+}
+
+// rejectUnknownHelpTopics makes "help" fail on a command that does not exist.
+// Without this, cobra prints the usage of root, or the help of the group the
+// command was looked for in, and exits 0. Arguments after a command without
+// subcommands, as in "help completion bash", still print that command's help.
+func rejectUnknownHelpTopics(root *cobra.Command) {
+	root.InitDefaultHelpCmd() // cobra would only add it in Execute
+	help, _, err := root.Find([]string{"help"})
+	cobra.CheckErr(err)
+	help.Args = func(_ *cobra.Command, args []string) error {
+		found, rest, err := root.Find(args)
+		if err != nil {
+			return err
+		}
+		if found.HasSubCommands() {
+			return cobra.NoArgs(found, rest)
+		}
+		return nil
 	}
 }
 

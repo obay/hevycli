@@ -18,7 +18,7 @@ func commandsWithoutArgs(c *cobra.Command) []string {
 	for _, sub := range c.Commands() {
 		if sub.HasSubCommands() {
 			paths = append(paths, commandsWithoutArgs(sub)...)
-		} else if !strings.Contains(sub.Use, "<") {
+		} else if !strings.ContainsAny(sub.Use, "<[") {
 			paths = append(paths, strings.TrimPrefix(sub.CommandPath(), "hevycli "))
 		}
 	}
