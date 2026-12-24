@@ -191,6 +191,12 @@ func runEvents(cmd *cobra.Command, args []string) error {
 			Rows(rows...)
 
 		fmt.Println(t)
+
+		// The list commands do not say either that more pages exist, and
+		// scripts get page and page_count from JSON output.
+		if quiet, _ := cmd.Flags().GetBool("quiet"); quiet {
+			return nil
+		}
 		if fetchAll {
 			fmt.Printf("\nAll %d page(s), %d event(s)\n", res.Page, len(filteredEvents))
 		} else {
