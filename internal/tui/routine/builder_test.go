@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -400,4 +401,87 @@ func TestBuilderSendsOneCreateRequestPerSave(t *testing.T) {
 	assert.Equal(t, 2, posts)
 	require.NotNil(t, m.(BuilderModel).CreatedRoutine())
 	assert.Equal(t, "R1", m.(BuilderModel).CreatedRoutine().ID)
+}
+
+// typist is a terminal that types keys once wait shows on the screen.
+type typist struct {
+	keys   io.Writer
+	wait   string
+	then   string
+	mu     sync.Mutex
+	screen strings.Builder
+	done   bool
+}
+
+func (w *typist) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.screen.Write(p)
+	if !w.done && strings.Contains(w.screen.String(), w.wait) {
+		w.done = true
+		go func() { _, _ = io.WriteString(w.keys, w.then) }()
+	}
+	return len(p), nil
+}
+
+// HEV-235: the create request may have reached Hevy when the user leaves during
+// a save, so Run must say that the routine may exist. Without an error, the
+// command reports a cancelled routine, and starting again creates a second one.
+func TestRunReportsLeavingDuringSave(t *testing.T) {
+	const ctrlC = "\x03"
+	tests := []struct {
+		name   string
+		onQuit tea.Msg // replaces the Ctrl+C key, if set
+	}{
+		{"ctrl+c", nil},
+		{"SIGTERM", tea.QuitMsg{}},
+		{"SIGINT", tea.InterruptMsg{}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			stdin, keys := io.Pipe()
+			t.Cleanup(func() { _ = keys.Close() })
+			left := make(chan struct{})
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.Method == http.MethodPost {
+					_, _ = io.WriteString(keys, ctrlC)
+					<-left // the reply comes too late
+					return
+				}
+				w.Header().Set("Content-Type", "application/json")
+				fmt.Fprint(w, `{"page": 1, "page_count": 1, "exercise_templates": [{"id": "T1", "title": "Bench Press"}]}`)
+			}))
+			t.Cleanup(srv.Close)
+			t.Cleanup(func() { close(left) })
+
+			go func() { _, _ = io.WriteString(keys, "Push\ra") }()
+			terminal := &typist{keys: keys, wait: "Bench Press", then: "\rs\r"}
+			routine, err := Run(api.NewClient("k", api.WithBaseURL(srv.URL)),
+				tea.WithInput(stdin), tea.WithOutput(terminal),
+				tea.WithFilter(func(_ tea.Model, msg tea.Msg) tea.Msg {
+					if key, ok := msg.(tea.KeyMsg); ok && key.Type == tea.KeyCtrlC && tt.onQuit != nil {
+						return tt.onQuit
+					}
+					return msg
+				}))
+
+			assert.Nil(t, routine)
+			require.Error(t, err, "leaving during a save is not a plain cancel")
+			assert.Contains(t, err.Error(), "may have been created")
+		})
+	}
+}
+
+// Leaving before the save sends nothing, so it stays a plain cancel.
+func TestRunReturnsNothingWhenLeftBeforeSave(t *testing.T) {
+	client, _ := newTemplateServer(t, 1)
+	stdin, keys := io.Pipe()
+	t.Cleanup(func() { _ = keys.Close() })
+	go func() { _, _ = io.WriteString(keys, "Push\ra") }()
+	terminal := &typist{keys: keys, wait: "Exercise 1", then: "\rs\x03"}
+
+	routine, err := Run(client, tea.WithInput(stdin), tea.WithOutput(terminal))
+
+	assert.Nil(t, routine)
+	assert.NoError(t, err)
 }
