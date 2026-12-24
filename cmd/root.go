@@ -28,7 +28,7 @@ var (
 
 	// Global flags
 	cfgFile   string
-	outputFmt string
+	outputFmt outputFlag
 	noColor   bool
 	quiet     bool
 	verbose   bool
@@ -117,7 +117,7 @@ func init() {
 	// Global persistent flags
 	rootCmd.PersistentFlags().StringVar(&cfgFile, "config", "",
 		"config file (default is $HOME/.hevycli/config.yaml)")
-	rootCmd.PersistentFlags().StringVarP(&outputFmt, "output", "o", "",
+	rootCmd.PersistentFlags().VarP(&outputFmt, "output", "o",
 		"output format: json, table, plain (default: table)")
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false,
 		"disable colored output")
@@ -172,9 +172,9 @@ func initializeApp(cmd *cobra.Command, args []string) error {
 
 	// Override config with flags
 	if cmd.Flags().Changed("output") {
-		cfg.Display.OutputFormat = outputFmt
+		cfg.Display.OutputFormat = outputFmt.String()
 	} else if outputFmt == "" {
-		outputFmt = cfg.Display.OutputFormat
+		outputFmt = outputFlag(cfg.Display.OutputFormat)
 	}
 
 	if cmd.Flags().Changed("no-color") {
