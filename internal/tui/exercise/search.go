@@ -228,10 +228,11 @@ func (m SearchModel) Selected() *api.ExerciseTemplate {
 	return m.selected
 }
 
-// Run starts the interactive exercise search
-func Run(client *api.Client) (*api.ExerciseTemplate, error) {
+// Run starts the interactive exercise search. opts are added to the program's
+// options.
+func Run(client *api.Client, opts ...tea.ProgramOption) (*api.ExerciseTemplate, error) {
 	model := NewSearchModel(client)
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	if err != nil {

@@ -1,7 +1,9 @@
 package exercise
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -55,4 +57,42 @@ func TestSearchModelSelectsTemplateOnLastPage(t *testing.T) {
 	require.NotNil(t, selected, "the last template is selectable")
 	assert.Equal(t, "T620", selected.ID)
 	assert.Equal(t, []int{100, 100, 100, 100, 100, 100, 100}, *pageSizes)
+}
+
+// escOnError is a terminal that presses esc once the program shows an error.
+type escOnError struct {
+	keys    *io.PipeWriter
+	screen  bytes.Buffer
+	pressed bool
+}
+
+func (e *escOnError) Write(p []byte) (int, error) {
+	e.screen.Write(p)
+	if !e.pressed && bytes.Contains(e.screen.Bytes(), []byte("Error:")) {
+		e.pressed = true
+		go func() { _, _ = e.keys.Write([]byte("\x1b")) }()
+	}
+	return len(p), nil
+}
+
+// When the exercises cannot be loaded, leaving the browser must report that
+// error. Its API error decides the exit code, so it has to stay in the chain.
+func TestRunReturnsLoadError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	stdin, keys := io.Pipe()
+	t.Cleanup(func() { _ = keys.Close() })
+	terminal := &escOnError{keys: keys}
+
+	selected, err := Run(client, tea.WithInput(stdin), tea.WithOutput(terminal))
+
+	assert.Nil(t, selected)
+	require.Error(t, err, "the load error is returned after esc")
+	var apiErr *api.APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, api.ExitAuthError, apiErr.ExitCode())
 }
