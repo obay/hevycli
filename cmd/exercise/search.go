@@ -94,11 +94,15 @@ func runSearch(cmd *cobra.Command, args []string) error {
 
 	// The progress line is for a person watching the terminal, never for
 	// stdout or a file, which hold only the results.
-	showProgress := outputFmt == "table" && stderrIsTerminal()
+	quiet, _ := cmd.Flags().GetBool("quiet")
+	showProgress := outputFmt == "table" && !quiet && stderrIsTerminal()
 
 	for len(results) < searchLimit {
 		resp, err := client.GetExerciseTemplates(page, cmdutil.MaxExercisePageSize)
 		if err != nil {
+			if showProgress {
+				fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
+			}
 			return fmt.Errorf("failed to fetch exercises: %w", err)
 		}
 
