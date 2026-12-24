@@ -1,10 +1,11 @@
 # Product Requirements Document (PRD)
+
 ## hevycli - Hevy Workout CLI
 
-**Version:** 1.0
-**Author:** Ahmad Obay
-**Date:** December 2024
-**Status:** Draft
+- **Version:** 1.0
+- **Author:** Ahmad Obay
+- **Date:** December 2024
+- **Status:** Draft
 
 ---
 
@@ -30,12 +31,12 @@ The CLI will serve as the foundation for an AI-powered personal training system,
 
 ### Target Users
 
-| User Type | Needs |
-|-----------|-------|
-| **Power Users** | Fast workout logging, bulk operations, keyboard-driven workflow |
-| **Developers** | Scriptable interface, structured output, automation capabilities |
-| **AI Agents** | Machine-readable data, predictable output formats, comprehensive CRUD operations |
-| **Open Source Community** | Well-documented, extensible, easy to contribute |
+| User Type                 | Needs                                                                            |
+| ------------------------- | -------------------------------------------------------------------------------- |
+| **Power Users**           | Fast workout logging, bulk operations, keyboard-driven workflow                  |
+| **Developers**            | Scriptable interface, structured output, automation capabilities                 |
+| **AI Agents**             | Machine-readable data, predictable output formats, comprehensive CRUD operations |
+| **Open Source Community** | Well-documented, extensible, easy to contribute                                  |
 
 ---
 
@@ -63,25 +64,26 @@ The CLI will serve as the foundation for an AI-powered personal training system,
 
 ### 4.1 Technology Stack
 
-| Component | Technology | Rationale |
-|-----------|------------|-----------|
-| **Language** | Go 1.21+ | Fast, single binary, excellent CLI ecosystem |
-| **CLI Framework** | [Cobra](https://github.com/spf13/cobra) | Industry standard, subcommand support, auto-generated help |
-| **Configuration** | [Viper](https://github.com/spf13/viper) | Config files, env vars, flags integration |
-| **TUI Framework** | [Bubble Tea](https://github.com/charmbracelet/bubbletea) | Modern, composable terminal UI |
-| **TUI Components** | [Bubbles](https://github.com/charmbracelet/bubbles) | Pre-built inputs, tables, spinners |
-| **Styling** | [Lip Gloss](https://github.com/charmbracelet/lipgloss) | Consistent terminal styling |
-| **Tables** | [Table](https://github.com/charmbracelet/lipgloss/tree/master/table) | Beautiful ASCII/Unicode tables |
-| **HTTP Client** | Standard library + [resty](https://github.com/go-resty/resty) | Simple REST client with retries |
-| **JSON** | Standard library | Native Go JSON support |
-| **Testing** | `testing` + [testify](https://github.com/stretchr/testify) | Assertions and mocking |
-| **Linting** | `golangci-lint` | Comprehensive code quality |
+| Component          | Technology                                                           | Rationale                                                  |
+| ------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Language**       | Go 1.21+                                                             | Fast, single binary, excellent CLI ecosystem               |
+| **CLI Framework**  | [Cobra](https://github.com/spf13/cobra)                              | Industry standard, subcommand support, auto-generated help |
+| **Configuration**  | [Viper](https://github.com/spf13/viper)                              | Config files, env vars, flags integration                  |
+| **TUI Framework**  | [Bubble Tea](https://github.com/charmbracelet/bubbletea)             | Modern, composable terminal UI                             |
+| **TUI Components** | [Bubbles](https://github.com/charmbracelet/bubbles)                  | Pre-built inputs, tables, spinners                         |
+| **Styling**        | [Lip Gloss](https://github.com/charmbracelet/lipgloss)               | Consistent terminal styling                                |
+| **Tables**         | [Table](https://github.com/charmbracelet/lipgloss/tree/master/table) | Beautiful ASCII/Unicode tables                             |
+| **HTTP Client**    | Standard library + [resty](https://github.com/go-resty/resty)        | Simple REST client with retries                            |
+| **JSON**           | Standard library                                                     | Native Go JSON support                                     |
+| **Testing**        | `testing` + [testify](https://github.com/stretchr/testify)           | Assertions and mocking                                     |
+| **Linting**        | `golangci-lint`                                                      | Comprehensive code quality                                 |
 
 ### 4.2 Existing Go Package
 
 An existing Go client library exists: [github.com/swrm-io/go-hevy](https://pkg.go.dev/github.com/swrm-io/go-hevy)
 
 **Current capabilities:**
+
 - `AllWorkouts()` - Fetch all workouts with pagination
 - `Workout(id)` - Get single workout by UUID
 - `WorkoutCount()` - Get total workout count
@@ -89,18 +91,20 @@ An existing Go client library exists: [github.com/swrm-io/go-hevy](https://pkg.g
 - `Routines()` - Get all routines
 
 **Limitations:**
+
 - No create/update workout support
 - No exercise templates support
 - No routine folders support
 - Marked as "work in progress"
 
 **Decision:** We will either:
+
 1. Fork and extend `go-hevy` with missing functionality, OR
 2. Build our own client layer (preferred for full control)
 
 ### 4.3 Project Structure
 
-```
+```text
 hevycli/
 ├── cmd/                    # Cobra commands
 │   ├── root.go            # Root command, global flags
@@ -169,11 +173,11 @@ hevycli/
 - **Method:** API Key in header
 - **Header:** `api-key: YOUR_API_KEY`
 - **Requirement:** Hevy Pro subscription
-- **Key Location:** https://hevy.com/settings?developer
+- **Key Location:** <https://hevy.com/settings?developer>
 
 ### 5.2 Base URL
 
-```
+```text
 https://api.hevyapp.com/v1
 ```
 
@@ -543,7 +547,7 @@ hevycli stats records [flags]
 
 ### 7.1 Table Format (Default - Human Readable)
 
-```
+```text
 $ hevycli workout list --limit 3
 
 ┌──────────────────────────────────────┬─────────────────────┬────────────────┬──────────┬────────────┐
@@ -560,7 +564,7 @@ Showing 3 of 127 workouts
 ### 7.2 JSON Format (Machine Readable)
 
 ```bash
-$ hevycli workout list --limit 1 --output json
+hevycli workout list --limit 1 --output json
 ```
 
 ```json
@@ -622,7 +626,7 @@ c3d4e5f6-a7b8-9012-cdef-123456789012|Leg Day|2024-12-13|90|7
 
 An interactive full-screen terminal UI for logging workouts in real-time:
 
-```
+```text
 ┌─ hevycli: Active Workout ─────────────────────────────────────────────────────┐
 │                                                                                │
 │  Push Day                                              Duration: 00:45:23      │
@@ -657,7 +661,7 @@ An interactive full-screen terminal UI for logging workouts in real-time:
 
 Interactive fuzzy-search for selecting exercises:
 
-```
+```text
 ┌─ Select Exercise ─────────────────────────────────────────────────────────────┐
 │                                                                                │
 │  Search: bench p█                                                              │
@@ -680,7 +684,7 @@ Interactive fuzzy-search for selecting exercises:
 
 Interactive routine creation:
 
-```
+```text
 ┌─ Create Routine ──────────────────────────────────────────────────────────────┐
 │                                                                                │
 │  Title: Push Day A█                                                            │
@@ -706,7 +710,7 @@ Interactive routine creation:
 
 ### 9.1 Config File Location
 
-```
+```text
 ~/.hevycli/config.yaml
 ```
 
@@ -716,20 +720,20 @@ Interactive routine creation:
 # Hevy API Configuration
 api:
   key: "your-api-key-here"
-  base_url: "https://api.hevyapp.com/v1"  # Optional override
+  base_url: "https://api.hevyapp.com/v1" # Optional override
 
 # Display Preferences
 display:
-  output_format: table  # table, json, plain
+  output_format: table # table, json, plain
   color: true
-  units: metric  # metric, imperial
-  date_format: "2006-01-02"  # Go date format
-  time_format: "15:04"  # Go time format
+  units: metric # metric, imperial
+  date_format: "2006-01-02" # Go date format
+  time_format: "15:04" # Go time format
 
 # TUI Preferences
 tui:
-  theme: default  # default, minimal, colorful
-  confirm_destructive: true  # Confirm before delete operations
+  theme: default # default, minimal, colorful
+  confirm_destructive: true # Confirm before delete operations
 
 # Aliases (future feature)
 aliases:
@@ -791,14 +795,14 @@ hevycli workout update <id> --file /tmp/updated.json --output json
 
 ### 10.4 Exit Codes
 
-| Code | Meaning |
-|------|---------|
-| 0 | Success |
-| 1 | General error |
-| 3 | API authentication error |
-| 4 | API rate limit exceeded |
-| 5 | Network error |
-| 6 | Resource not found |
+| Code | Meaning                  |
+| ---- | ------------------------ |
+| 0    | Success                  |
+| 1    | General error            |
+| 3    | API authentication error |
+| 4    | API rate limit exceeded  |
+| 5    | Network error            |
+| 6    | Resource not found       |
 
 ---
 
@@ -807,7 +811,7 @@ hevycli workout update <id> --file /tmp/updated.json --output json
 ### 11.1 Summary Statistics
 
 ```bash
-$ hevycli stats summary --period month --output json
+hevycli stats summary --period month --output json
 ```
 
 ```json
@@ -829,9 +833,9 @@ $ hevycli stats summary --period month --output json
     "unique_count": 34,
     "total_sets": 384,
     "most_frequent": [
-      {"name": "Bench Press (Barbell)", "count": 12},
-      {"name": "Squat (Barbell)", "count": 10},
-      {"name": "Deadlift (Barbell)", "count": 8}
+      { "name": "Bench Press (Barbell)", "count": 12 },
+      { "name": "Squat (Barbell)", "count": 10 },
+      { "name": "Deadlift (Barbell)", "count": 8 }
     ]
   },
   "consistency": {
@@ -845,7 +849,7 @@ $ hevycli stats summary --period month --output json
 ### 11.2 Exercise Progress
 
 ```bash
-$ hevycli stats progress "Bench Press" --metric 1rm --output json
+hevycli stats progress "Bench Press" --metric 1rm --output json
 ```
 
 ```json
@@ -854,11 +858,11 @@ $ hevycli stats progress "Bench Press" --metric 1rm --output json
   "metric": "estimated_1rm",
   "unit": "kg",
   "data_points": [
-    {"date": "2024-10-01", "value": 95.0},
-    {"date": "2024-10-15", "value": 97.5},
-    {"date": "2024-11-01", "value": 100.0},
-    {"date": "2024-11-15", "value": 102.5},
-    {"date": "2024-12-01", "value": 105.0}
+    { "date": "2024-10-01", "value": 95.0 },
+    { "date": "2024-10-15", "value": 97.5 },
+    { "date": "2024-11-01", "value": 100.0 },
+    { "date": "2024-11-15", "value": 102.5 },
+    { "date": "2024-12-01", "value": 105.0 }
   ],
   "analysis": {
     "starting_value": 95.0,
@@ -873,7 +877,7 @@ $ hevycli stats progress "Bench Press" --metric 1rm --output json
 ### 11.3 Personal Records
 
 ```bash
-$ hevycli stats records --limit 5 --output json
+hevycli stats records --limit 5 --output json
 ```
 
 ```json
@@ -1025,18 +1029,17 @@ $ hevycli stats records --limit 5 --output json
 
 ### B. Glossary
 
-| Term | Definition |
-|------|------------|
-| **Workout** | A single training session containing exercises and sets |
-| **Routine** | A template/plan for a workout that can be reused |
-| **Exercise** | A specific movement (e.g., Bench Press) within a workout |
-| **Set** | A single bout of an exercise (weight × reps) |
-| **Exercise Template** | Hevy's database of exercise definitions |
-| **Superset** | Two or more exercises performed back-to-back |
-| **RPE** | Rate of Perceived Exertion (1-10 scale) |
-| **1RM** | One-Rep Maximum - theoretical max weight for 1 rep |
+| Term                  | Definition                                               |
+| --------------------- | -------------------------------------------------------- |
+| **Workout**           | A single training session containing exercises and sets  |
+| **Routine**           | A template/plan for a workout that can be reused         |
+| **Exercise**          | A specific movement (e.g., Bench Press) within a workout |
+| **Set**               | A single bout of an exercise (weight × reps)             |
+| **Exercise Template** | Hevy's database of exercise definitions                  |
+| **Superset**          | Two or more exercises performed back-to-back             |
+| **RPE**               | Rate of Perceived Exertion (1-10 scale)                  |
+| **1RM**               | One-Rep Maximum - theoretical max weight for 1 rep       |
 
 ---
 
-*Document version: 1.0*
-*Last updated: December 2024*
+_Document version: 1.0. Last updated: December 2024._
