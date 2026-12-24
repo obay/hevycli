@@ -280,7 +280,8 @@ func (m TableModel) GetResult() TableResult {
 }
 
 // RunTable runs the interactive table and returns the result. opts are added to
-// the program's options.
+// the program's options. If the exercises could not be loaded, it returns that
+// error once the user leaves.
 func RunTable(client *api.Client, opts ...tea.ProgramOption) (TableResult, error) {
 	model := NewTableModel(client)
 	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
@@ -291,6 +292,9 @@ func RunTable(client *api.Client, opts ...tea.ProgramOption) (TableResult, error
 	}
 
 	if m, ok := finalModel.(TableModel); ok {
+		if m.err != nil {
+			return TableResult{Cancelled: true}, m.err
+		}
 		return m.GetResult(), nil
 	}
 
