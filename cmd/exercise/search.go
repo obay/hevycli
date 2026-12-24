@@ -164,7 +164,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		}
 		fmt.Println(out)
 
-		if outputFmt == "table" {
+		if outputFmt == "table" && !quiet {
 			fmt.Printf("\nFound %d exercise(s)\n", len(results))
 		}
 	}
