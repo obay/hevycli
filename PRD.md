@@ -836,12 +836,14 @@ hevycli stats summary --period month --output json
     "most_frequent": [
       { "name": "Bench Press (Barbell)", "count": 12 },
       { "name": "Squat (Barbell)", "count": 10 },
-      { "name": "Deadlift (Barbell)", "count": 8 }
+      { "name": "Deadlift (Barbell)", "count": 8 },
+      { "name": "Overhead Press (Barbell)", "count": 7 },
+      { "name": "Pull Up", "count": 6 }
     ]
   },
   "consistency": {
-    "workouts_per_week": 4.0,
-    "longest_streak_days": 14,
+    "workouts_per_week": 3.6129032258064515,
+    "longest_streak_days": 4,
     "current_streak_days": 3
   }
 }
@@ -886,12 +888,30 @@ hevycli stats records --limit 5 --output json
   "personal_records": [
     {
       "exercise": "Squat (Barbell)",
+      "record_type": "estimated_1rm",
+      "value": 157.5,
+      "unit": "kg",
+      "reps": 5,
+      "date": "2024-12-10",
+      "workout_id": "def456"
+    },
+    {
+      "exercise": "Squat (Barbell)",
       "record_type": "weight",
       "value": 140.0,
       "unit": "kg",
       "reps": 5,
       "date": "2024-12-10",
       "workout_id": "def456"
+    },
+    {
+      "exercise": "Bench Press (Barbell)",
+      "record_type": "estimated_1rm",
+      "value": 123.8,
+      "unit": "kg",
+      "reps": 5,
+      "date": "2024-12-15",
+      "workout_id": "abc123"
     },
     {
       "exercise": "Bench Press (Barbell)",
