@@ -3,13 +3,13 @@ package prompt
 import (
 	"fmt"
 	"strings"
-	"unicode"
 
 	"github.com/charmbracelet/bubbles/list"
 	"github.com/charmbracelet/bubbles/textinput"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 
+	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/common"
 )
 
@@ -131,20 +131,9 @@ type selectItem struct {
 	option SelectOption
 }
 
-func (i selectItem) Title() string       { return sanitize(i.option.Title) }
-func (i selectItem) Description() string { return sanitize(i.option.Description) }
+func (i selectItem) Title() string       { return output.Sanitize(i.option.Title) }
+func (i selectItem) Description() string { return output.Sanitize(i.option.Description) }
 func (i selectItem) FilterValue() string { return i.option.Title }
-
-// sanitize replaces control characters with spaces, so a stored title cannot
-// inject terminal escape sequences into the picker rows.
-func sanitize(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
-}
 
 // Select prompts the user to select from a list of options
 func Select(title string, options []SelectOption, help string) (*SelectOption, error) {
