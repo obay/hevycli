@@ -1,6 +1,7 @@
 package routine
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 
@@ -253,6 +254,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case routineCreatedMsg:
 		m.createdRoutine = msg.routine
 		m.saved = true
+		m.saving = false
 		m.quitting = true
 		return m, tea.Quit
 
@@ -678,18 +680,30 @@ func (m BuilderModel) CreatedRoutine() *api.Routine {
 	return m.createdRoutine
 }
 
+// errLeftDuringSave is returned by Run when the user leaves before the create
+// request is answered.
+var errLeftDuringSave = errors.New("stopped while saving: the routine may have been created, so check Hevy before you create it again")
+
 // Run starts the interactive routine builder. opts are added to the program's
-// options.
+// options. It returns no routine and no error if the user leaves without saving,
+// and errLeftDuringSave if they leave while the routine is being saved.
 func Run(client *api.Client, opts ...tea.ProgramOption) (*api.Routine, error) {
 	model := NewBuilderModel(client)
 	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
+	m, ok := finalModel.(BuilderModel)
+	// A signal ends the program without a key press, SIGINT with an error too.
+	if ok && m.saving {
+		if err != nil && !errors.Is(err, tea.ErrInterrupted) {
+			return nil, fmt.Errorf("%w: %w", errLeftDuringSave, err)
+		}
+		return nil, errLeftDuringSave
+	}
 	if err != nil {
 		return nil, err
 	}
-
-	if m, ok := finalModel.(BuilderModel); ok {
+	if ok {
 		return m.CreatedRoutine(), nil
 	}
 
