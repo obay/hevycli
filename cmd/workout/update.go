@@ -109,6 +109,11 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		req.Workout.Title = updateTitle
 	}
 
+	req.Workout.Title, err = cmdutil.CleanTitle("workout", req.Workout.Title)
+	if err != nil {
+		return err
+	}
+
 	// Update the workout
 	workout, err := client.UpdateWorkout(workoutID, &req)
 	if err != nil {
