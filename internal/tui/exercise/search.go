@@ -11,6 +11,7 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
+	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/common"
 )
 
@@ -19,9 +20,9 @@ type ExerciseItem struct {
 	exercise api.ExerciseTemplate
 }
 
-func (i ExerciseItem) Title() string { return i.exercise.Title }
+func (i ExerciseItem) Title() string { return output.Sanitize(i.exercise.Title) }
 func (i ExerciseItem) Description() string {
-	return i.exercise.PrimaryMuscleGroup + " • " + i.exercise.Equipment
+	return output.Sanitize(i.exercise.PrimaryMuscleGroup + " • " + i.exercise.Equipment)
 }
 func (i ExerciseItem) FilterValue() string { return i.exercise.Title }
 
@@ -186,7 +187,7 @@ func (m *SearchModel) updateList() {
 func (m SearchModel) View() string {
 	if m.quitting {
 		if m.selected != nil {
-			return common.SuccessStyle.Render(fmt.Sprintf("Selected: %s\n", m.selected.Title))
+			return common.SuccessStyle.Render(fmt.Sprintf("Selected: %s\n", output.Sanitize(m.selected.Title)))
 		}
 		return ""
 	}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
+	"github.com/obay/hevycli/internal/output"
 	tuiExercise "github.com/obay/hevycli/internal/tui/exercise"
 )
 
@@ -52,10 +53,10 @@ func runInteractive(cmd *cobra.Command, args []string) error {
 // printSelection writes the exercise picked in the browser to w.
 func printSelection(w io.Writer, ex *api.ExerciseTemplate) {
 	_, _ = fmt.Fprintf(w, "\nSelected exercise:\n")
-	_, _ = fmt.Fprintf(w, "  ID: %s\n", ex.ID)
-	_, _ = fmt.Fprintf(w, "  Title: %s\n", ex.Title)
-	_, _ = fmt.Fprintf(w, "  Primary Muscle: %s\n", ex.PrimaryMuscleGroup)
+	_, _ = fmt.Fprintf(w, "  ID: %s\n", output.Sanitize(ex.ID))
+	_, _ = fmt.Fprintf(w, "  Title: %s\n", output.Sanitize(ex.Title))
+	_, _ = fmt.Fprintf(w, "  Primary Muscle: %s\n", output.Sanitize(ex.PrimaryMuscleGroup))
 	if ex.Equipment != "" {
-		_, _ = fmt.Fprintf(w, "  Equipment: %s\n", ex.Equipment)
+		_, _ = fmt.Fprintf(w, "  Equipment: %s\n", output.Sanitize(ex.Equipment))
 	}
 }
