@@ -148,6 +148,42 @@ func TestGetSingle_NoRecordIsDecodeError(t *testing.T) {
 	}
 }
 
+// The same for workouts, which the API returns bare, and routines, which it
+// returns as {"routine": {...}}.
+func TestGetWorkoutAndRoutine_NoRecordIsDecodeError(t *testing.T) {
+	getWorkout := func(c *Client) error { _, err := c.GetWorkout("x1"); return err }
+	getRoutine := func(c *Client) error { _, err := c.GetRoutine("x1"); return err }
+	tests := []struct {
+		name        string
+		contentType string
+		body        string
+		call        func(c *Client) error
+	}{
+		{"workout empty object", "application/json", `{}`, getWorkout},
+		{"workout null", "application/json", `null`, getWorkout},
+		{"workout wrapped", "application/json", `{"workout":{"id":"x1","title":"Legs"}}`, getWorkout},
+		{"workout not JSON", "text/html", `<html>maintenance</html>`, getWorkout},
+		{"routine empty object", "application/json", `{}`, getRoutine},
+		{"routine null", "application/json", `{"routine":null}`, getRoutine},
+		{"routine without id", "application/json", `{"routine":{"title":"Pull"}}`, getRoutine},
+		{"routine bare", "application/json", `{"id":"x1","title":"Pull"}`, getRoutine},
+		{"routine not JSON", "text/html", `<html>maintenance</html>`, getRoutine},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", tt.contentType)
+				_, _ = w.Write([]byte(tt.body))
+			}))
+			t.Cleanup(srv.Close)
+
+			var apiErr *APIError
+			require.ErrorAs(t, tt.call(NewClient("k", WithBaseURL(srv.URL))), &apiErr)
+			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
+		})
+	}
+}
+
 func TestGetRoutineFolder_NotFound(t *testing.T) {
 	srv := httptest.NewServer(http.NotFoundHandler())
 	t.Cleanup(srv.Close)
