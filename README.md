@@ -175,6 +175,7 @@ hevycli stats records --exercise "Bench"  # Filter by exercise
 ```bash
 hevycli config init               # Interactive setup
 hevycli config show               # Display current config
+hevycli config show -o json       # The same, as JSON
 hevycli config set api-key <key>  # Set API key
 hevycli config set base-url <url> # Set API address ("" for the default)
 hevycli config show --config other.yaml  # Use another config file
