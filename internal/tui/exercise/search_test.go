@@ -76,6 +76,52 @@ func TestSearchModelAppliesTextTypedWhileLoading(t *testing.T) {
 	assert.Equal(t, "T300", selected.ID)
 }
 
+// Changing the search text must put the cursor on the first match, wherever it
+// was before, so that Enter selects that match.
+func TestSearchModelMovesCursorToFirstMatchWhenSearchChanges(t *testing.T) {
+	client, _ := newTemplateServer(t, 620)
+	loaded := loadExercises(client)()
+
+	tests := []struct {
+		name  string
+		downs int
+		query string
+		want  string
+	}{
+		{"fewer matches than the cursor position", 5, "Exercise 300", "T300"},
+		{"more matches than the cursor position", 3, "Exercise 30", "T30"},
+		{"cursor on a later page", 30, "Exercise 30", "T30"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = NewSearchModel(client)
+			m, _ = m.Update(loaded)
+			for range tt.downs {
+				m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+			}
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tt.query)})
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+			selected := m.(SearchModel).Selected()
+			require.NotNil(t, selected, "the first match is selectable")
+			assert.Equal(t, tt.want, selected.ID)
+		})
+	}
+
+	t.Run("search text deleted", func(t *testing.T) {
+		var m tea.Model = NewSearchModel(client)
+		m, _ = m.Update(loaded)
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("3")})
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyBackspace})
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+		selected := m.(SearchModel).Selected()
+		require.NotNil(t, selected)
+		assert.Equal(t, "T1", selected.ID)
+	})
+}
+
 // escOnError is a terminal that presses esc once the program shows an error.
 type escOnError struct {
 	keys    *io.PipeWriter
