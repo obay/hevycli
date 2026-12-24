@@ -235,6 +235,12 @@ func noArgs(cmd *cobra.Command, args []string) error {
 
 // initializeApp loads configuration and sets up the formatter
 func initializeApp(cmd *cobra.Command, args []string) error {
+	// An empty value, such as --config "$UNSET", must not fall back to the
+	// default file and its account.
+	if cfgFile == "" && cmd.Flags().Changed("config") {
+		return errors.New("--config is empty: give it the path of a config file")
+	}
+
 	// Skip initialization for config init command (chicken-egg problem)
 	if cmd.Name() == "init" && cmd.Parent() != nil && cmd.Parent().Name() == "config" {
 		return nil
