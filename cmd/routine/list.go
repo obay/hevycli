@@ -222,10 +222,11 @@ func routineTable(routines []api.Routine, cfg *config.Config) *output.SimpleTabl
 }
 
 func truncateString(s string, maxLen int) string {
-	if len(s) <= maxLen {
+	r := []rune(s)
+	if len(r) <= maxLen {
 		return s
 	}
-	return s[:maxLen-3] + "..."
+	return string(r[:maxLen-3]) + "..."
 }
 
 // filterByFolder returns the routines that belong to the folder with the

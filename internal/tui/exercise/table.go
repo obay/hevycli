@@ -296,10 +296,11 @@ func RunTable(client *api.Client) (TableResult, error) {
 }
 
 func truncate(s string, max int) string {
-	if len(s) <= max {
+	r := []rune(s)
+	if len(r) <= max {
 		return s
 	}
-	return s[:max-3] + "..."
+	return string(r[:max-3]) + "..."
 }
 
 func min(a, b int) int {
