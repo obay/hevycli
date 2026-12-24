@@ -11,4 +11,3 @@ config:
 ignores:
   - .claude/** # other worktrees
   - CLAUDE.md # one import line, not a document
-  - PRD.md # not clean yet
