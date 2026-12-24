@@ -9,9 +9,17 @@ Every change reaches `main` through a pull request. Nothing is pushed to `main` 
 The same path applies to every pull request, whether it comes from an outside contributor or from the maintainer's own working sessions:
 
 1. **The author opens the pull request and gets CI green.** The author does not merge it.
-2. **A fresh reviewer reviews it independently.** The reviewer is never the session or person that wrote the change. It reviews the code, the trust questions (new dependencies, network calls, credentials, anything that reaches the user's Hevy account), and any behaviour change users or scripts will notice. It posts a verdict with a recommendation: merge, or the changes needed.
-3. **The maintainer approves each merge.** A pull request merges only after the maintainer has approved it. A reviewer's recommendation alone is not approval.
-4. **The pull request is rebased onto current `main` and merged with a rebase merge.** If the reviewer asked for changes, the author makes them and the pull request goes back to step 2.
+2. **A fresh reviewer session reviews it independently.** The reviewer is never the session or person that wrote the change. It checks:
+   - **Code**: it is correct and does what the pull request says.
+   - **Tests**: a fix or a behaviour change comes with tests that fail without it.
+   - **Trust**: new dependencies, network calls, credentials, and anything that reaches the user's Hevy account.
+   - **Behaviour**: any change that users or scripts will notice.
+   - **Documents**: they still match what the code does.
+   - **Live read-only suite**: run for any change to API calls, decoding or output, as described in [Live read-only tests](#live-read-only-tests).
+3. **The reviewer posts a verdict on the pull request: APPROVE, or the changes needed.** The verdict names the commit it reviewed. If changes are needed, the author makes them and the pull request goes back to step 2.
+4. **On APPROVE, the reviewer merges it with a rebase merge, at the commit it reviewed.** CI must be green on that commit. `gh pr merge <N> --rebase --match-head-commit <sha>` refuses to merge if the branch has moved. If `main` has moved since the review, the pull request is rebased onto it first; the reviewer then checks the new commit and waits for its CI before merging.
+
+**Nobody asks the maintainer whether to merge.** The independent review and the tests decide. This applies to outside contributions too.
 
 ### AI trailers in outside contributions
 
