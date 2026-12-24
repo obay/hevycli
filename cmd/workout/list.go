@@ -273,7 +273,7 @@ func runList(cmd *cobra.Command, args []string) error {
 
 		for _, w := range allWorkouts {
 			duration := formatDuration(w.Duration())
-			date := w.StartTime.Local().Format(cfg.Display.DateFormat)
+			date := output.LocalDate(w.StartTime, cfg.Display.DateFormat)
 			table.AddRow(
 				w.ID,
 				output.Truncate(w.Title, 30),
