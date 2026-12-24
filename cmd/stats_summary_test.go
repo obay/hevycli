@@ -17,7 +17,11 @@ import (
 func dailyWorkouts(ranges ...[2]int) string {
 	// A minute ago, so that today's workout is already in the past. Should
 	// midnight pass during the test, it becomes yesterday's and the streak holds.
-	latest := time.Now().UTC().Add(-time.Minute)
+	now := time.Now().UTC()
+	latest := now.Add(-time.Minute)
+	if midnight := now.Truncate(24 * time.Hour); latest.Before(midnight) {
+		latest = midnight // still today, in the first minute of the day
+	}
 	var workouts []string
 	for _, r := range ranges {
 		for ago := r[0]; ago <= r[1]; ago++ {
@@ -80,7 +84,8 @@ func TestStatsSummaryStreaksAreNotCutAtThePeriod(t *testing.T) {
 	}
 }
 
-// Only the streaks look past the period; every other number stays inside it.
+// Only the streaks look past the period; every other number stays inside it. A
+// week is today and the 7 days before it, all of each day (HEV-116).
 func TestStatsSummaryTotalsStayInsideThePeriod(t *testing.T) {
 	c := newCLI(t, newFakeAPI(t, respond(http.StatusOK, dailyWorkouts([2]int{0, 59}))).URL)
 	c.env = []string{"TZ=UTC"}
@@ -88,6 +93,6 @@ func TestStatsSummaryTotalsStayInsideThePeriod(t *testing.T) {
 	res := c.run("stats", "summary", "--period", "week")
 
 	require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-	assert.Contains(t, res.stdout, "Total workouts:      7\n")
+	assert.Contains(t, res.stdout, "Total workouts:      8\n")
 	assert.Contains(t, res.stdout, "Workouts/week:       7.0\n")
 }
