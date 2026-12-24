@@ -214,9 +214,13 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 		}
 	}
 
-	// Sort by value descending
-	sort.Slice(allRecords, func(i, j int) bool {
-		return allRecords[i].Value > allRecords[j].Value
+	// Sort by value descending, ties by exercise name. The sort is stable, so an
+	// exercise's weight stays before its estimated 1RM.
+	sort.SliceStable(allRecords, func(i, j int) bool {
+		if allRecords[i].Value != allRecords[j].Value {
+			return allRecords[i].Value > allRecords[j].Value
+		}
+		return allRecords[i].Exercise < allRecords[j].Exercise
 	})
 
 	// Apply limit
