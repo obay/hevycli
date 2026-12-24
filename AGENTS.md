@@ -16,7 +16,9 @@ The same path applies to every pull request, whether it comes from an outside co
    - **Behaviour**: any change that users or scripts will notice.
    - **Documents**: they still match what the code does.
    - **Live read-only suite**: run for any change to API calls, decoding or output, as described in [Live read-only tests](#live-read-only-tests).
-3. **The reviewer posts a verdict on the pull request: APPROVE, or the changes needed.** The verdict names the commit it reviewed. If changes are needed, the author makes them and the pull request goes back to step 2.
+3. **The reviewer posts a verdict where the author will read it: APPROVE, or the changes needed.** The verdict names the commit it reviewed. If changes are needed, the author makes them and the pull request goes back to step 2. Where the verdict goes depends on who opened the pull request:
+   - **The maintainer or one of the maintainer's sessions**: on the author's xTasks task, the maintainer's private task tracker, and not on GitHub.
+   - **An outside contributor**: on the pull request, because they cannot see xTasks. The comment stands on its own: it lists every change needed and does not refer to a task for the details.
 4. **On APPROVE, the reviewer merges it with a rebase merge, at the commit it reviewed.** CI must be green on that commit. `gh pr merge <N> --rebase --match-head-commit <sha>` refuses to merge if the branch has moved. If `main` has moved since the review, the pull request is rebased onto it first; the reviewer then checks the new commit and waits for its CI before merging.
 
 **Nobody asks the maintainer whether to merge.** The independent review and the tests decide. This applies to outside contributions too.
