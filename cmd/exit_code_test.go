@@ -3,12 +3,14 @@ package cmd
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/output"
 )
 
 // README "Exit Codes" and "Error Codes": an API failure sets the process exit
@@ -51,9 +53,34 @@ func TestAPIErrorSetsExitCodeAndJSONCode(t *testing.T) {
 	}
 }
 
-func TestMissingAPIKeyExitsWithGeneralError(t *testing.T) {
-	res := newCLI(t, defaultURL).run("workout", "get", "w1", "--config", t.TempDir()+"/missing.yaml")
+// README "Error Codes" (HEV-84): a missing API key is an authentication error,
+// like a key the API rejects, for every command that needs one.
+func TestMissingAPIKeyIsAuthError(t *testing.T) {
+	for _, args := range [][]string{
+		{"workout", "list"},
+		{"routine", "get", "r1"},
+		{"exercise", "search", "bench"},
+		{"folder", "list"},
+		{"stats", "summary"},
+	} {
+		t.Run(strings.Join(args, " "), func(t *testing.T) {
+			c := newCLI(t, defaultURL)
+			args := append(args, "--config", t.TempDir()+"/missing.yaml", "-o")
 
-	assert.Equal(t, api.ExitGeneralError, res.exitCode)
-	assert.Contains(t, res.stderr, "API key not configured")
+			for _, format := range []string{"table", "plain"} {
+				res := c.run(append(args, format)...)
+				assert.Equal(t, api.ExitAuthError, res.exitCode, "%s: stderr: %s", format, res.stderr)
+				assert.Contains(t, res.stderr, "API key not configured")
+				assert.Contains(t, res.stderr, "hevycli config init")
+			}
+
+			res := c.run(append(args, "json")...)
+			assert.Equal(t, api.ExitAuthError, res.exitCode, "stderr: %s", res.stderr)
+			var body output.ErrorResponse
+			require.NoError(t, json.Unmarshal([]byte(res.stderr), &body), "stderr: %s", res.stderr)
+			assert.Equal(t, "INVALID_API_KEY", body.Error.Code)
+			assert.Contains(t, body.Error.Message, "API key not configured")
+			assert.Contains(t, body.Error.Message, "hevycli config init")
+		})
+	}
 }
