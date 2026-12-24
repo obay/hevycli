@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/go-resty/resty/v2"
@@ -291,7 +292,7 @@ func (c *Client) handleResponse(resp *resty.Response) error {
 	case http.StatusUnauthorized:
 		return ErrInvalidAPIKey
 	case http.StatusForbidden:
-		return ErrForbidden
+		return forbiddenError(resp.Body())
 	case http.StatusNotFound:
 		return ErrNotFound
 	case http.StatusTooManyRequests:
@@ -305,6 +306,20 @@ func (c *Client) handleResponse(resp *resty.Response) error {
 		}
 		return nil
 	}
+}
+
+// forbiddenError explains a 403. The API sends a message when a free account
+// reached a limit, such as its number of routines; ErrForbidden is for a 403
+// without one.
+func forbiddenError(body []byte) *APIError {
+	var reply struct {
+		Error   string `json:"error"`
+		Message string `json:"message"`
+	}
+	if json.Unmarshal(body, &reply) != nil || strings.TrimSpace(reply.Message) == "" {
+		return ErrForbidden
+	}
+	return NewAPIErrorWithDetails(ErrForbidden.ErrorCode, reply.Message, reply.Error)
 }
 
 // CreateWorkout creates a new workout
