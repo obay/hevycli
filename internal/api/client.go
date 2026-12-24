@@ -150,7 +150,12 @@ func (c *Client) GetWorkoutCount() (int, error) {
 		return 0, err
 	}
 
-	return result.WorkoutCount, nil
+	// Without a count, the body was something else. A count of 0 is valid.
+	if result.WorkoutCount == nil {
+		return 0, requestError("fetch workout count", &decodeError{errors.New(`response has no "workout_count"`)})
+	}
+
+	return *result.WorkoutCount, nil
 }
 
 // GetRoutines fetches all routines
