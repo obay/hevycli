@@ -92,6 +92,7 @@ Caveats:
 - An empty result gives an empty list, for example `{"workouts": [], "count": 0}` in JSON output.
 - `--until` alone pages through every workout; `--since` stops early.
 - Fetching every page is not a consistent snapshot. An item added while paging can shift another onto the next page (it is returned once), and an item can be missed. Run the command again to check; this cannot be ruled out.
+- If the number of pages changes while every page is fetched, for example because a workout saved in the app starts a new page, the fetch starts again once. If it changes again, the command fails and prints no list; run it again.
 
 #### Updating a workout
 

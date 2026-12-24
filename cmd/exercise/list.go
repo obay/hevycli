@@ -37,7 +37,9 @@ choose one of:
 
 Fetching every page is not a consistent snapshot: a template added while it pages can
 shift an item onto the next page (it is returned once), and an item can be
-missed. Run the command again to check; this cannot be ruled out.
+missed. Run the command again to check; this cannot be ruled out. If the number
+of pages changes while it pages, the fetch starts again once; if it changes
+again, the command fails and prints no list.
 
 Examples:
   hevycli exercise list              # Interactive table (terminal) or first page
