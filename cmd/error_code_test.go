@@ -54,6 +54,7 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"completion tcsh",
 		"workout create",
 		"workout list --all --page 2",
+		"workout list -o xml",
 		"workout events",
 
 		// Found by the command.
@@ -84,6 +85,7 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"exercise create --file " + badJSON,
 		"stats summary --period bogus",
 		"stats progress Squat --period bogus",
+		"stats records --limit 0",
 		"config set bogus x",
 		"config set units bogus",
 		"config set default-output bogus",
