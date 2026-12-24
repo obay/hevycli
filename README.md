@@ -243,6 +243,8 @@ HEVYCLI_UNITS=imperial
 HEVYCLI_NO_COLOR=true
 ```
 
+The output format must be `json`, `table` or `plain`, in lower case. With any other value in `HEVYCLI_OUTPUT_FORMAT` or the config file, commands stop with an error that names the variable or file, unless you pass a valid `--output`. To correct the file, run `hevycli config set default-output table`.
+
 Environment variables override the config file, including a file passed with `--config`. If `HEVYCLI_API_KEY` is set, that key is used, not the one in the file.
 
 ## AI Agent Integration
