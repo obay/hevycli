@@ -153,7 +153,8 @@ func (m SearchModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// filterExercises filters the exercise list based on search input
+// filterExercises filters the exercise list based on search input and selects
+// the first match: the old position may lie past the end of the new list
 func (m *SearchModel) filterExercises() {
 	query := strings.ToLower(m.textInput.Value())
 	if query == "" {
@@ -169,6 +170,7 @@ func (m *SearchModel) filterExercises() {
 		}
 	}
 	m.updateList()
+	m.list.ResetSelected()
 }
 
 // updateList updates the list items
