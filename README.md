@@ -284,6 +284,8 @@ With `--output json`, a failure is reported as `{"error": {"code": ..., "message
 | `API_ERROR`       | 1         | The API returned another error status                           |
 | `NETWORK_ERROR`   | 5         | The request could not be sent or its response could not be read |
 | `DECODE_ERROR`    | 1         | The response was received but did not match the expected format |
+| `INVALID_INPUT`   | 1         | An argument, flag, value or input file is missing or not valid  |
+| `GENERAL_ERROR`   | 1         | Any other failure; the message says what went wrong             |
 
 ## Development
 

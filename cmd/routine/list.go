@@ -83,7 +83,7 @@ type listOptions struct {
 func (o listOptions) validate() error {
 	if o.folderSet {
 		if o.folder <= 0 {
-			return fmt.Errorf("invalid folder ID %d: must be a positive integer", o.folder)
+			return cmdutil.InvalidInputf("invalid folder ID %d: must be a positive integer", o.folder)
 		}
 		return nil
 	}

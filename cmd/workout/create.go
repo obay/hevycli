@@ -79,12 +79,12 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	// Read workout data from file
 	data, err := os.ReadFile(createFile)
 	if err != nil {
-		return fmt.Errorf("failed to read file: %w", err)
+		return cmdutil.InvalidInputf("failed to read file: %w", err)
 	}
 
 	var req api.CreateWorkoutRequest
 	if err := json.Unmarshal(data, &req); err != nil {
-		return fmt.Errorf("failed to parse JSON: %w", err)
+		return cmdutil.InvalidInputf("failed to parse JSON: %w", err)
 	}
 
 	// Override title if provided
