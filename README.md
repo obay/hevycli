@@ -280,7 +280,7 @@ With `--output json`, a failure is reported as `{"error": {"code": ..., "message
 | Code              | Exit code | Meaning                                                         |
 | ----------------- | --------- | --------------------------------------------------------------- |
 | `INVALID_API_KEY` | 3         | The API key is missing, invalid or expired                      |
-| `FORBIDDEN`       | 1         | Access forbidden (the Hevy API requires Hevy Pro)               |
+| `FORBIDDEN`       | 1         | Not allowed: no Hevy Pro, or a free account's limit is reached  |
 | `NOT_FOUND`       | 6         | The resource does not exist                                     |
 | `RATE_LIMITED`    | 4         | Too many requests; try again later                              |
 | `API_ERROR`       | 1         | The API returned another error status                           |
