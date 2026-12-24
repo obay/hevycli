@@ -139,6 +139,7 @@ func init() {
 	rejectUnknownHelpTopics(rootCmd)
 	rejectExtraArgs(rootCmd)
 	defineHelpFlags(rootCmd)
+	hideOutputValueInUsage(rootCmd)
 }
 
 // defineHelpFlags defines --help on c and every command below it. cobra
