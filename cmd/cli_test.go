@@ -105,6 +105,9 @@ func (c *cli) run(args ...string) cliResult {
 		"HOME="+c.home,
 		"USERPROFILE="+c.home, // os.UserHomeDir on Windows
 		"HTTPS_PROXY="+proxy.URL,
+		// The race detector pauses a race-built program for 1 s when it exits.
+		// Keep the developer's own options; the last one given wins.
+		"GORACE="+strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0"),
 	)
 	cmd.Env = append(cmd.Env, c.env...)
 
