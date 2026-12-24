@@ -16,6 +16,7 @@ import (
 	"github.com/obay/hevycli/cmd/stats"
 	"github.com/obay/hevycli/cmd/workout"
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	internalConfig "github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
@@ -36,6 +37,7 @@ var (
 	// Global state
 	cfg       *internalConfig.Config
 	formatter output.Formatter
+	started   bool // the RunE of the chosen command was called
 )
 
 // rootCmd represents the base command when called without any subcommands
@@ -63,6 +65,10 @@ Get your API key at: https://hevy.com/settings?developer
 // Execute adds all child commands to the root command and sets flags appropriately.
 func Execute() {
 	if cmd, err := rootCmd.ExecuteC(); err != nil {
+		if !started {
+			// cobra or an Args check refused the command line.
+			err = cmdutil.InvalidInput(err)
+		}
 		// Format error based on output format
 		if formatter != nil {
 			output.PrintError(formatter, err)
@@ -140,6 +146,7 @@ func init() {
 	rejectExtraArgs(rootCmd)
 	defineHelpFlags(rootCmd)
 	hideOutputValueInUsage(rootCmd)
+	recordStart(rootCmd)
 }
 
 // defineHelpFlags defines --help on c and every command below it. cobra
@@ -150,6 +157,21 @@ func defineHelpFlags(c *cobra.Command) {
 	c.InitDefaultHelpFlag()
 	for _, sub := range c.Commands() {
 		defineHelpFlags(sub)
+	}
+}
+
+// recordStart makes every command below root set started when its RunE is
+// called. cobra checks required flags and flag groups after
+// PersistentPreRunE, so only RunE itself marks the end of those checks.
+func recordStart(root *cobra.Command) {
+	for _, c := range root.Commands() {
+		if run := c.RunE; run != nil {
+			c.RunE = func(cmd *cobra.Command, args []string) error {
+				started = true
+				return run(cmd, args)
+			}
+		}
+		recordStart(c)
 	}
 }
 

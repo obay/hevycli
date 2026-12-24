@@ -2,7 +2,6 @@ package workout
 
 import (
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"time"
@@ -93,12 +92,12 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	// Read workout data from file
 	data, err := os.ReadFile(updateFile)
 	if err != nil {
-		return fmt.Errorf("failed to read file: %w", err)
+		return cmdutil.InvalidInputf("failed to read file: %w", err)
 	}
 
 	var req api.UpdateWorkoutRequest
 	if err := json.Unmarshal(data, &req); err != nil {
-		return fmt.Errorf("failed to parse JSON: %w", err)
+		return cmdutil.InvalidInputf("failed to parse JSON: %w", err)
 	}
 	if err := validateWorkoutUpdate(&req); err != nil {
 		return err
@@ -144,7 +143,7 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 // private workout would silently become public.
 func validateWorkoutUpdate(req *api.UpdateWorkoutRequest) error {
 	if req.Workout.IsPrivate == nil {
-		return errors.New(`"is_private" is required in the workout file: set it to true or false (the API makes the workout public when it is omitted)`)
+		return cmdutil.InvalidInputf(`"is_private" is required in the workout file: set it to true or false (the API makes the workout public when it is omitted)`)
 	}
 	return nil
 }

@@ -90,19 +90,19 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		// Read from file
 		data, err := os.ReadFile(exerciseCreateFile)
 		if err != nil {
-			return fmt.Errorf("failed to read file: %w", err)
+			return cmdutil.InvalidInputf("failed to read file: %w", err)
 		}
 
 		if err := json.Unmarshal(data, &req); err != nil {
-			return fmt.Errorf("failed to parse JSON: %w", err)
+			return cmdutil.InvalidInputf("failed to parse JSON: %w", err)
 		}
 	} else {
 		// Build from flags
 		if exerciseCreateTitle == "" {
-			return fmt.Errorf("--title is required when not using --file")
+			return cmdutil.InvalidInputf("--title is required when not using --file")
 		}
 		if exerciseCreateMuscle == "" {
-			return fmt.Errorf("--muscle is required when not using --file")
+			return cmdutil.InvalidInputf("--muscle is required when not using --file")
 		}
 
 		req = api.CreateCustomExerciseRequest{
