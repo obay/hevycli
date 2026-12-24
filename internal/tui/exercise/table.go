@@ -216,9 +216,9 @@ func (m *TableModel) updateTableRows() {
 			custom = "Yes"
 		}
 		rows[i] = table.Row{
-			output.Truncate(ex.Title, 38),
-			ex.PrimaryMuscleGroup,
-			ex.Equipment,
+			output.Truncate(output.Sanitize(ex.Title), 38),
+			output.Sanitize(ex.PrimaryMuscleGroup),
+			output.Sanitize(ex.Equipment),
 			custom,
 		}
 	}

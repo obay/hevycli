@@ -2,6 +2,7 @@ package output
 
 import (
 	"strings"
+	"unicode"
 
 	"github.com/rivo/uniseg"
 )
@@ -32,4 +33,15 @@ func Truncate(s string, width int) string {
 // %-*s counts code points, which misaligns emoji and separate accent marks.
 func PadRight(s string, width int) string {
 	return s + strings.Repeat(" ", max(0, width-uniseg.StringWidth(s)))
+}
+
+// Sanitize replaces control characters with spaces, so stored text such as an
+// exercise title cannot inject terminal escape sequences into human output.
+func Sanitize(s string) string {
+	return strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return ' '
+		}
+		return r
+	}, s)
 }
