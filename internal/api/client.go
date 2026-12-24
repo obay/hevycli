@@ -87,7 +87,17 @@ func (c *Client) ValidateAuth() error {
 		return requestError("connect to API", err)
 	}
 
-	return c.handleResponse(resp)
+	if err := c.handleResponse(resp); err != nil {
+		return err
+	}
+
+	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
+	// Such a reply did not come from the Hevy API and proves nothing about the key.
+	if result.Workouts == nil {
+		return requestError("connect to API", &decodeError{errors.New("response is not a JSON workouts page")})
+	}
+
+	return nil
 }
 
 // GetWorkouts fetches workouts with pagination
