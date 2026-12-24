@@ -398,8 +398,8 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 func (m BuilderModel) handleEnter() (tea.Model, tea.Cmd) {
 	switch m.mode {
 	case ModeTitle:
-		if m.titleInput.Value() != "" {
-			m.title = m.titleInput.Value()
+		if title := strings.TrimSpace(m.titleInput.Value()); title != "" {
+			m.title = title
 			m.mode = ModeExerciseList
 			m.titleInput.Blur()
 		}
