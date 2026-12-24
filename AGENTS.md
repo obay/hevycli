@@ -37,13 +37,17 @@ New commits from the maintainer and the maintainer's sessions carry no AI traile
 
 CI runs on every pull request to `main` (`.github/workflows/ci.yaml`):
 
-| Job        | What it runs                                                                                 | Blocks a merge?        |
-| ---------- | -------------------------------------------------------------------------------------------- | ---------------------- |
-| `test`     | `go build ./...` and `go test -race ./...`                                                   | No, not yet: see below |
-| `lint`     | `golangci-lint`, with `continue-on-error`, so it never fails                                 | No                     |
-| `markdown` | `markdownlint-cli2` on every Markdown file except those ignored in `.markdownlint-cli2.yaml` | No, not yet: see below |
+| Job        | What it runs                                                                                 | Required to merge?                 |
+| ---------- | -------------------------------------------------------------------------------------------- | ---------------------------------- |
+| `test`     | `go build ./...` and `go test -race ./...`                                                   | Yes                                |
+| `lint`     | `golangci-lint`, with `continue-on-error`                                                    | Yes, but it never fails: see below |
+| `markdown` | `markdownlint-cli2` on every Markdown file except those ignored in `.markdownlint-cli2.yaml` | Yes                                |
 
-**Until required status checks are configured on `main`, nothing enforces any of this.** GitHub does not block a merge with red or missing checks, and does not require a review. The procedure above holds because the people and sessions merging follow it, not because the forge stops them. Check that CI is green on the pull request's latest commit before asking for review, and again before merging.
+**The `main: required checks` ruleset enforces this on GitHub, for administrators too.** A pull request merges only when `test`, `lint` and `markdown` have passed on its latest commit. A missing or unfinished check blocks it like a failed one, and so does a direct push to `main` of a commit without passing checks. `gh api repos/obay/hevycli/rules/branches/main` shows the rules in force.
+
+- **The required checks are matched by job name.** Renaming or removing a job in `ci.yaml` blocks every pull request until the ruleset is changed to match.
+- **`lint` reports success even when it finds problems**, because of `continue-on-error`. Requiring it only makes the merge wait for it, until that line is removed.
+- **GitHub does not enforce the rest of the procedure.** It does not require the independent review, or that the branch is up to date with `main`. Those hold because the people and sessions merging follow them.
 
 ## Live read-only tests
 
