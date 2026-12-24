@@ -1,7 +1,10 @@
 package cmdutil
 
 import (
+	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -10,11 +13,18 @@ import (
 	"github.com/obay/hevycli/internal/config"
 )
 
-// LoadConfig loads the config file that cmd uses (see ConfigPath). When the
-// file holds the API key and other users can read it, LoadConfig says so on
-// stderr, with the command that fixes it, unless --quiet is set.
+// LoadConfig loads the config file that cmd uses (see ConfigPath). A file that
+// --config names must exist; the default file need not. When the file holds
+// the API key and other users can read it, LoadConfig says so on stderr, with
+// the command that fixes it, unless --quiet is set.
 func LoadConfig(cmd *cobra.Command) (*config.Config, error) {
-	cfg, err := config.Load(ConfigPath(cmd))
+	path := ConfigPath(cmd)
+	if path != "" {
+		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+			return nil, fmt.Errorf("the --config file does not exist: %s", path)
+		}
+	}
+	cfg, err := config.Load(path)
 	if err != nil {
 		return nil, err
 	}
