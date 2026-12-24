@@ -3,6 +3,7 @@ package output
 import (
 	"encoding/json"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -51,6 +52,18 @@ func (f *JSONFormatter) FormatError(err error) string {
 	var coder interface{ Code() string }
 	if errors.As(err, &coder) {
 		errObj.Error.Code = coder.Code()
+	}
+
+	// The text of such an error also holds its code and details. Keep only its
+	// message, next to what the wrapping errors say.
+	var detailed interface {
+		error
+		Message() string
+		Details() string
+	}
+	if errors.As(err, &detailed) {
+		errObj.Error.Message = strings.Replace(err.Error(), detailed.Error(), detailed.Message(), 1)
+		errObj.Error.Details = detailed.Details()
 	}
 
 	b, _ := json.MarshalIndent(errObj, "", "  ")
