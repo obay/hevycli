@@ -2,9 +2,7 @@
 
 Changes that people and scripts using hevycli need to know about. The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
-## Unreleased
-
-Planned for v0.4.0.
+## v0.4.0 (2026-12-23)
 
 ### Breaking changes
 
@@ -46,6 +44,7 @@ Planned for v0.4.0.
 - **`routine create` works without a folder.** When the JSON file has no `folder_id`, or sets it to `null`, the routine goes into the default "My Routines" folder. Before, the Hevy API refused it with an error.
 - **`routine update` sends `folder_id`** when the JSON file sets it to a number, so it can move a routine to another folder. Before, it was left out without a message. Check `folder_id` in your existing update files.
 - **`workout get` and `routine get` report an empty reply as an error.** When the Hevy API answers without a workout or routine, they now stop with `DECODE_ERROR` and exit code 1. Before, they printed an empty record and exited with 0. `workout start --routine` stops with the same error instead of opening a session with no exercises.
+- **`workout count` reports a reply without a count as an error.** It now stops with `DECODE_ERROR` and exit code 1. Before, it printed 0 and exited with 0. An account without workouts still gets 0.
 - **Create and update commands report an empty reply as an error too.** This covers `workout create`, `workout update`, `routine create`, `routine update`, `folder create` and `exercise create`. When the Hevy API answers without a record, they now stop with `DECODE_ERROR` and exit code 1. Before, they could print an empty record and exit with 0. Hevy may still have saved the change, so check before you try again.
 - **`folder create` and `exercise create` print the ID of the new item.** Before, the ID was empty.
 - **A blank title is an error in `folder create`, `exercise create` and `routine create`.** A title that is empty or only spaces now stops the command with exit code 1, and nothing is sent. Spaces around a title are removed. Before, the title was sent to the Hevy API as it was.
@@ -54,6 +53,7 @@ Planned for v0.4.0.
 - **`stats records` prints JSON when nothing matches.** With JSON output it now prints an empty `personal_records` list. Before, it printed the sentence "No personal records found." instead of JSON. Scripts that look for that sentence should check for an empty list. Table and plain output still print the sentence.
 - **Errors in arguments and flags are JSON when JSON output is requested,** with `--output json`, `HEVYCLI_OUTPUT_FORMAT` or the config file. This covers missing or extra arguments, unknown flags, invalid flag values and unknown commands, and also the errors of `config init`. Before, they were plain text. They are still printed on standard error, and argument and flag errors still exit with 1.
 - **A missing argument prints only the error.** Before, a command run without a required argument outside a terminal also printed its help on standard output, even with `--output json`. The exit code is still 1.
+- **`--help` works anywhere on the command line.** `hevycli --help -o json` and `hevycli --help workout list` now print the help. Before, both failed with an unknown command error, and `hevycli workout --help list` printed the help for `workout` instead of `workout list`. `--help` before a command that does not exist, such as `hevycli --help bogus`, is now an error with exit code 1. Before, it printed the general help and exited with 0.
 - **Saving settings makes the config file private.** `config init` and `config set` now set an existing config file to be readable and writable only by its owner (mode 0600), because it holds the API key. Before, an existing file kept its permissions. If another user account reads that file, give that account its own config file or `HEVYCLI_API_KEY`.
 - **Saving settings no longer saves environment variables.** `config set` and `config init` now write only what is in the config file and what you change. Before, `config set` also wrote the values of `HEVYCLI_*` variables, `HEVYCLI_API_KEY` among them, and `config init` wrote `HEVYCLI_API_BASE_URL`. If you ran them with such a variable set, check the file for values you did not mean to save. `config init` also no longer asks to overwrite an existing configuration when the only API key is in `HEVYCLI_API_KEY`; a script that answers that question must drop the answer.
 - **`exercise interactive` fails when the exercises cannot be loaded.** After you leave the screen, it now prints the error and exits with a non-zero code. Before, it printed nothing and exited with 0.
@@ -61,3 +61,8 @@ Planned for v0.4.0.
 - **Interactive lists show everything.** Before, the pickers for workouts, routines and folders failed with an error, and those for exercises stopped after about 500. Now they load every item.
 - **`routine builder` accepts typed text.** Before, it ignored typing, so no title could be entered and no routine could be built.
 - **Long titles are cut between whole characters** in the tables of `workout list`, `routine list`, `exercise list`, `exercise search` and `stats records`, the interactive exercise table and the interactive workout session. Before, a title with accented letters or emoji could be cut too early or show a broken character.
+
+### Known issues
+
+- **`--since` and `--until` use UTC days, but lists show local dates.** A workout near midnight can be missing from the day it is listed under, or show up on the day before or after. To be safe, ask for one day more on each side.
+- **`config show` ignores `--output json`.** It always prints YAML.
