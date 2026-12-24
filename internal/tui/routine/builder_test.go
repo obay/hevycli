@@ -313,6 +313,38 @@ func TestBuilderShowsConfirmScreenAgainAfterFailedSave(t *testing.T) {
 	assert.Contains(t, m.View(), "Save Routine?")
 }
 
+// The error of a failed save must not show while the save is tried again, or
+// the retry looks failed before it has an answer. A new failure shows again.
+func TestBuilderClearsOldErrorWhenSaveIsTriedAgain(t *testing.T) {
+	m, _ := savingBuilder(t, api.NewClient("k"))
+	m, _ = m.Update(errMsg{err: fmt.Errorf("no network")})
+	require.Contains(t, m.View(), "Error: no network")
+
+	m = press(m, tea.KeyEnter, 1)
+	assert.Contains(t, m.View(), "Loading...")
+	assert.NotContains(t, m.View(), "Error:")
+
+	m, _ = m.Update(errMsg{err: fmt.Errorf("server down")})
+	assert.Contains(t, m.View(), "Error: server down")
+	assert.NotContains(t, m.View(), "no network")
+}
+
+// The error of a failed save belongs to the confirm screen: once the user goes
+// back to change the routine, it must not follow them to the other screens.
+func TestBuilderClearsSaveErrorWhenLeavingConfirmScreen(t *testing.T) {
+	m, _ := savingBuilder(t, api.NewClient("k"))
+	m, _ = m.Update(errMsg{err: fmt.Errorf("no network")})
+	require.Contains(t, m.View(), "Error: no network")
+
+	m = press(m, tea.KeyEsc, 1)
+	assert.Contains(t, m.View(), "[s] save routine")
+	assert.NotContains(t, m.View(), "Error:")
+
+	m = typeText(m, "s")
+	assert.Contains(t, m.View(), "Save Routine?")
+	assert.NotContains(t, m.View(), "Error:")
+}
+
 // savingBuilder returns a builder whose create request, cmd, has been asked for
 // but not answered yet.
 func savingBuilder(t *testing.T, client *api.Client) (m tea.Model, cmd tea.Cmd) {
