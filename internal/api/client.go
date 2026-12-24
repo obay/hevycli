@@ -119,6 +119,12 @@ func (c *Client) GetWorkouts(page, pageSize int) (*WorkoutsResponse, error) {
 		return nil, err
 	}
 
+	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
+	// never ran. An empty account has an empty list, not a missing one.
+	if result.Workouts == nil {
+		return nil, requestError("fetch workouts", &decodeError{errors.New("response is not a JSON workouts page")})
+	}
+
 	return &result, nil
 }
 
@@ -187,6 +193,12 @@ func (c *Client) GetRoutines(page, pageSize int) (*RoutinesResponse, error) {
 		return nil, err
 	}
 
+	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
+	// never ran. An empty account has an empty list, not a missing one.
+	if result.Routines == nil {
+		return nil, requestError("fetch routines", &decodeError{errors.New("response is not a JSON routines page")})
+	}
+
 	return &result, nil
 }
 
@@ -234,6 +246,12 @@ func (c *Client) GetExerciseTemplates(page, pageSize int) (*ExerciseTemplatesRes
 		return nil, err
 	}
 
+	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
+	// never ran. An empty account has an empty list, not a missing one.
+	if result.ExerciseTemplates == nil {
+		return nil, requestError("fetch exercise templates", &decodeError{errors.New("response is not a JSON exercise templates page")})
+	}
+
 	return &result, nil
 }
 
@@ -254,6 +272,12 @@ func (c *Client) GetRoutineFolders(page, pageSize int) (*RoutineFoldersResponse,
 
 	if err := c.handleResponse(resp); err != nil {
 		return nil, err
+	}
+
+	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
+	// never ran. An empty account has an empty list, not a missing one.
+	if result.RoutineFolders == nil {
+		return nil, requestError("fetch routine folders", &decodeError{errors.New("response is not a JSON routine folders page")})
 	}
 
 	return &result, nil
