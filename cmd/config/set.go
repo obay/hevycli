@@ -158,14 +158,14 @@ func runSet(cmd *cobra.Command, args []string) error {
 	case "default-output", "output-format", "output":
 		value = strings.ToLower(value)
 		if value != "json" && value != "table" && value != "plain" {
-			return fmt.Errorf("invalid output format: %s (must be json, table, or plain)", value)
+			return cmdutil.InvalidInputf("invalid output format: %s (must be json, table, or plain)", value)
 		}
 		cfg.Display.OutputFormat = value
 
 	case "units":
 		value = strings.ToLower(value)
 		if value != "metric" && value != "imperial" {
-			return fmt.Errorf("invalid units: %s (must be metric or imperial)", value)
+			return cmdutil.InvalidInputf("invalid units: %s (must be metric or imperial)", value)
 		}
 		cfg.Display.Units = value
 
@@ -183,7 +183,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		cfg.API.BaseURL = value
 
 	default:
-		return fmt.Errorf("unknown configuration key: %s\n\nAvailable keys: api-key, default-output, units, color, date-format, time-format, base-url", key)
+		return cmdutil.InvalidInputf("unknown configuration key: %s\n\nAvailable keys: api-key, default-output, units, color, date-format, time-format, base-url", key)
 	}
 
 	// Save configuration

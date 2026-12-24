@@ -1,9 +1,10 @@
 package stats
 
 import (
-	"fmt"
 	"math"
 	"time"
+
+	"github.com/obay/hevycli/internal/cmdutil"
 )
 
 // periodStart returns noon on the first local day of the period named by
@@ -22,7 +23,7 @@ func periodStart(period string, now time.Time) (time.Time, error) {
 	case "all":
 		return time.Time{}, nil
 	default:
-		return time.Time{}, fmt.Errorf("invalid period: %s (use week, month, year, or all)", period)
+		return time.Time{}, cmdutil.InvalidInputf("invalid period: %s (use week, month, year, or all)", period)
 	}
 }
 

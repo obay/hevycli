@@ -177,7 +177,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 // "no exercises found", which looks like an empty library.
 func validateSearchLimit(limit int) error {
 	if limit <= 0 {
-		return fmt.Errorf("invalid --limit %d: must be a positive integer", limit)
+		return cmdutil.InvalidInputf("invalid --limit %d: must be a positive integer", limit)
 	}
 	return nil
 }
