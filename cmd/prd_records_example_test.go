@@ -9,29 +9,29 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// HEV-220: the API returns one set for each record of the PRD example, and
-// stats records must print those records in the order the example shows. The
-// estimated 1RM records of the same sets are left out of the comparison: the
-// example does not show them (HEV-226).
-func TestPRDStatsRecordsExampleIsInTheOrderOfTheOutput(t *testing.T) {
-	type record struct {
-		Exercise   string  `json:"exercise"`
-		RecordType string  `json:"record_type"`
-		Value      float64 `json:"value"`
-		Unit       string  `json:"unit"`
-		Reps       int     `json:"reps"`
-		Date       string  `json:"date"`
-		WorkoutID  string  `json:"workout_id"`
+// HEV-220, HEV-226: the API returns one set for each weight record of the PRD
+// example, and stats records must print exactly that example: the weight and the
+// estimated 1RM of each set, highest value first.
+func TestPRDStatsRecordsExampleMatchesTheOutput(t *testing.T) {
+	const heading = "### 11.3 Personal Records"
+	require.Equal(t, "hevycli stats records --limit 5 --output json", prdBlock(t, heading, "bash"))
+	example := prdExample(t, heading)
+	var records struct {
+		PersonalRecords []struct {
+			Exercise   string  `json:"exercise"`
+			RecordType string  `json:"record_type"`
+			Value      float64 `json:"value"`
+			Reps       int     `json:"reps"`
+			Date       string  `json:"date"`
+			WorkoutID  string  `json:"workout_id"`
+		} `json:"personal_records"`
 	}
-	type response struct {
-		Records []record `json:"personal_records"`
-	}
-	var example, got response
-	require.NoError(t, json.Unmarshal([]byte(prdExample(t, "### 11.3 Personal Records")), &example))
-	require.Greater(t, len(example.Records), 1, "one record has no order")
+	require.NoError(t, json.Unmarshal([]byte(example), &records))
 	var workouts []map[string]any
-	for _, r := range example.Records {
-		require.Equal(t, "weight", r.RecordType)
+	for _, r := range records.PersonalRecords {
+		if r.RecordType != "weight" {
+			continue
+		}
 		workouts = append(workouts, map[string]any{
 			"id": r.WorkoutID, "start_time": r.Date + "T10:00:00Z", "end_time": r.Date + "T11:00:00Z",
 			"exercises": []any{map[string]any{
@@ -40,6 +40,7 @@ func TestPRDStatsRecordsExampleIsInTheOrderOfTheOutput(t *testing.T) {
 			}},
 		})
 	}
+	require.Greater(t, len(workouts), 1, "one exercise shows no order")
 	body, err := json.Marshal(map[string]any{"page": 1, "page_count": 1, "workouts": workouts})
 	require.NoError(t, err)
 	c := newCLI(t, newFakeAPI(t, respond(http.StatusOK, string(body))).URL)
@@ -48,12 +49,5 @@ func TestPRDStatsRecordsExampleIsInTheOrderOfTheOutput(t *testing.T) {
 	res := c.run("stats", "records", "--limit", "5", "--output", "json")
 
 	require.Zero(t, res.exitCode, res.stderr)
-	require.NoError(t, json.Unmarshal([]byte(res.stdout), &got), res.stdout)
-	var weights []record
-	for _, r := range got.Records {
-		if r.RecordType == "weight" {
-			weights = append(weights, r)
-		}
-	}
-	assert.Equal(t, example.Records, weights)
+	assert.JSONEq(t, example, res.stdout)
 }
