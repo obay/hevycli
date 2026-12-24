@@ -1,6 +1,9 @@
 package exercise
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -53,4 +56,26 @@ func TestTableModelCutsLongTitlesByCharacter(t *testing.T) {
 			assert.Contains(t, m.View(), " "+tt.want+" ")
 		})
 	}
+}
+
+// HEV-200: when the exercises cannot be loaded, leaving the table must report
+// that error. Its API error decides the exit code, so it has to stay in the chain.
+func TestRunTableReturnsLoadError(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	t.Cleanup(srv.Close)
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	stdin, keys := io.Pipe()
+	t.Cleanup(func() { _ = keys.Close() })
+	terminal := &escOnError{keys: keys}
+
+	result, err := RunTable(client, tea.WithInput(stdin), tea.WithOutput(terminal))
+
+	assert.Nil(t, result.Selected)
+	require.Error(t, err, "the load error is returned after esc")
+	var apiErr *api.APIError
+	require.ErrorAs(t, err, &apiErr)
+	assert.Equal(t, api.ExitAuthError, apiErr.ExitCode())
 }

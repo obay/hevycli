@@ -279,10 +279,11 @@ func (m TableModel) GetResult() TableResult {
 	}
 }
 
-// RunTable runs the interactive table and returns the result
-func RunTable(client *api.Client) (TableResult, error) {
+// RunTable runs the interactive table and returns the result. opts are added to
+// the program's options.
+func RunTable(client *api.Client, opts ...tea.ProgramOption) (TableResult, error) {
 	model := NewTableModel(client)
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	if err != nil {
