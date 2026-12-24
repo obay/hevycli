@@ -38,14 +38,7 @@ func TestHelpFlagWorksInAnyOrder(t *testing.T) {
 
 			assert.Equal(t, 0, got.exitCode)
 			assert.Empty(t, got.stderr)
-			assert.Equal(t, helpIntro(want.stdout), helpIntro(got.stdout))
+			assert.Equal(t, want.stdout, got.stdout)
 		})
 	}
-}
-
-// helpIntro returns help up to its flag list. That part names the command;
-// the flag list can vary with the values of the flags given.
-func helpIntro(help string) string {
-	intro, _, _ := strings.Cut(help, "Flags:")
-	return intro
 }
