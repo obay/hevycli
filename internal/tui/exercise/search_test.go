@@ -159,3 +159,32 @@ func TestRunReturnsLoadError(t *testing.T) {
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, api.ExitAuthError, apiErr.ExitCode())
 }
+
+// hostileTemplate has terminal escape sequences in every text field a row
+// shows: ESC, the one-character CSI (U+009B), a line break and a bell.
+func hostileTemplate() api.ExerciseTemplate {
+	return api.ExerciseTemplate{
+		ID:                 "T1",
+		Title:              "Leg\x1b[2Jday\u009b31m\nend",
+		PrimaryMuscleGroup: "quads\x1b[1Aup",
+		Equipment:          "bar\x07bell",
+	}
+}
+
+// HEV-91: text from the account must not reach the terminal as an escape
+// sequence, neither in the list nor in the line shown after a selection. The
+// selected exercise itself keeps its stored text.
+func TestSearchModelReplacesControlCharacters(t *testing.T) {
+	var m tea.Model = NewSearchModel(nil)
+	m, _ = m.Update(exercisesLoadedMsg{exercises: []api.ExerciseTemplate{hostileTemplate()}})
+
+	assert.Contains(t, m.View(), "Leg [2Jday 31m end")
+	assert.Contains(t, m.View(), "quads [1Aup • bar bell")
+
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	assert.Contains(t, m.View(), "Selected: Leg [2Jday 31m end")
+
+	selected := m.(SearchModel).Selected()
+	require.NotNil(t, selected)
+	assert.Equal(t, hostileTemplate(), *selected)
+}

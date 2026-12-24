@@ -79,3 +79,19 @@ func TestRunTableReturnsLoadError(t *testing.T) {
 	require.ErrorAs(t, err, &apiErr)
 	assert.Equal(t, api.ExitAuthError, apiErr.ExitCode())
 }
+
+// HEV-91: text from the account must not reach the terminal as an escape
+// sequence. The selected exercise itself keeps its stored text.
+func TestTableModelReplacesControlCharacters(t *testing.T) {
+	var m tea.Model = NewTableModel(nil)
+	m, _ = m.Update(tableExercisesLoadedMsg{exercises: []api.ExerciseTemplate{hostileTemplate()}})
+
+	assert.Contains(t, m.View(), "Leg [2Jday 31m end")
+	assert.Contains(t, m.View(), "quads [1Aup")
+	assert.Contains(t, m.View(), "bar bell")
+
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	selected := m.(TableModel).GetResult().Selected
+	require.NotNil(t, selected)
+	assert.Equal(t, hostileTemplate(), *selected)
+}
