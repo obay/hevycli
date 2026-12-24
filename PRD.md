@@ -550,15 +550,15 @@ hevycli stats records [flags]
 ```text
 $ hevycli workout list --limit 3
 
-┌──────────────────────────────────────┬─────────────────────┬────────────────┬──────────┬────────────┐
-│ ID                                   │ Title               │ Date           │ Duration │ Exercises  │
-├──────────────────────────────────────┼─────────────────────┼────────────────┼──────────┼────────────┤
-│ a1b2c3d4-e5f6-7890-abcd-ef1234567890 │ Push Day            │ 2024-12-17     │ 1h 15m   │ 5          │
-│ b2c3d4e5-f6a7-8901-bcde-f12345678901 │ Pull Day            │ 2024-12-15     │ 1h 05m   │ 6          │
-│ c3d4e5f6-a7b8-9012-cdef-123456789012 │ Leg Day             │ 2024-12-13     │ 1h 30m   │ 7          │
-└──────────────────────────────────────┴─────────────────────┴────────────────┴──────────┴────────────┘
+┌──────────────────────────────────────┬──────────┬────────────┬──────────┬───────────┐
+│ ID                                   │ Title    │ Date       │ Duration │ Exercises │
+├──────────────────────────────────────┼──────────┼────────────┼──────────┼───────────┤
+│ a1b2c3d4-e5f6-7890-abcd-ef1234567890 │ Push Day │ 2024-12-17 │ 1h 15m   │ 5         │
+│ b2c3d4e5-f6a7-8901-bcde-f12345678901 │ Pull Day │ 2024-12-15 │ 1h 5m    │ 6         │
+│ c3d4e5f6-a7b8-9012-cdef-123456789012 │ Leg Day  │ 2024-12-13 │ 1h 30m   │ 7         │
+└──────────────────────────────────────┴──────────┴────────────┴──────────┴───────────┘
 
-Showing 3 of 127 workouts
+Showing 3 workout(s)
 ```
 
 ### 7.2 JSON Format (Machine Readable)
@@ -613,9 +613,9 @@ hevycli workout list --limit 1 --output json
 ```bash
 $ hevycli workout list --limit 3 --output plain
 
-a1b2c3d4-e5f6-7890-abcd-ef1234567890|Push Day|2024-12-17|75|5
-b2c3d4e5-f6a7-8901-bcde-f12345678901|Pull Day|2024-12-15|65|6
-c3d4e5f6-a7b8-9012-cdef-123456789012|Leg Day|2024-12-13|90|7
+a1b2c3d4-e5f6-7890-abcd-ef1234567890|Push Day|2024-12-17|1h 15m|5
+b2c3d4e5-f6a7-8901-bcde-f12345678901|Pull Day|2024-12-15|1h 5m|6
+c3d4e5f6-a7b8-9012-cdef-123456789012|Leg Day|2024-12-13|1h 30m|7
 ```
 
 ---
@@ -761,7 +761,7 @@ HEVYCLI_NO_COLOR=true
 1. **Consistent JSON schema** - Output structure never changes between versions
 2. **Explicit error messages** - Clear, actionable error descriptions
 3. **Predictable command structure** - Verb-noun pattern (workout list, workout create)
-4. **Comprehensive data** - Always include IDs, timestamps, and computed fields
+4. **Comprehensive data** - Records keep the IDs and timestamps the API returns; computed values, such as total volume and average duration, come from the `stats` commands
 5. **Exit codes** - Standard exit codes for success (0) and various failure modes
 
 ### 10.2 Recommended AI Agent Workflow
@@ -782,12 +782,13 @@ hevycli workout update <id> --file /tmp/updated.json --output json
 
 ### 10.3 Error Response Format (JSON)
 
+Errors go to stderr. This is what `hevycli workout list --output json` prints when the API key is rejected:
+
 ```json
 {
   "error": {
     "code": "INVALID_API_KEY",
-    "message": "The provided API key is invalid or expired",
-    "details": "Please verify your API key at https://hevy.com/settings?developer",
+    "message": "failed to fetch workouts: INVALID_API_KEY: The provided API key is invalid or expired (Please verify your API key at https://hevy.com/settings?developer)",
     "timestamp": "2024-12-17T10:00:00Z"
   }
 }
@@ -855,8 +856,8 @@ hevycli stats progress "Bench Press" --metric 1rm --output json
 ```json
 {
   "exercise": "Bench Press (Barbell)",
-  "metric": "estimated_1rm",
-  "unit": "kg",
+  "metric": "1rm",
+  "unit": "kg (estimated)",
   "data_points": [
     { "date": "2024-10-01", "value": 95.0 },
     { "date": "2024-10-15", "value": 97.5 },
