@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/spf13/cobra"
+	"golang.org/x/term"
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
@@ -18,6 +19,14 @@ var (
 	searchEquipment string
 	searchLimit     int
 )
+
+// eraseProgress blanks the progress line and returns to its start.
+const eraseProgress = "\r                    \r"
+
+// stderrIsTerminal is a variable so that tests can stand in for a terminal.
+var stderrIsTerminal = func() bool {
+	return term.IsTerminal(int(os.Stderr.Fd()))
+}
 
 var searchCmd = &cobra.Command{
 	Use:   "search <query>",
@@ -83,6 +92,10 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	results := []api.ExerciseTemplate{}
 	page := 1
 
+	// The progress line is for a person watching the terminal, never for
+	// stdout or a file, which hold only the results.
+	showProgress := outputFmt == "table" && stderrIsTerminal()
+
 	for len(results) < searchLimit {
 		resp, err := client.GetExerciseTemplates(page, cmdutil.MaxExercisePageSize)
 		if err != nil {
@@ -103,14 +116,13 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		}
 		page++
 
-		// Progress indicator
-		if outputFmt == "table" {
-			fmt.Printf("\rSearching... page %d", page)
+		if showProgress {
+			fmt.Fprintf(cmd.ErrOrStderr(), "\rSearching... page %d", page)
 		}
 	}
 
-	if outputFmt == "table" {
-		fmt.Print("\r                    \r")
+	if showProgress {
+		fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
 	}
 
 	// Format output
