@@ -164,8 +164,3 @@ func TestFetchExercisesErrors(t *testing.T) {
 		assert.Nil(t, got)
 	}
 }
-
-func TestTruncateString(t *testing.T) {
-	assert.Equal(t, "short", truncateString("short", 30))
-	assert.Equal(t, "ééééé...", truncateString("ééééééééééé", 8))
-}

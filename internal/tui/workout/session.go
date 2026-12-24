@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/common"
 )
 
@@ -415,10 +416,7 @@ func (m SessionModel) renderExerciseList() string {
 			status = "●"
 		}
 
-		name := ex.Template.Title
-		if r := []rune(name); len(r) > 18 {
-			name = string(r[:15]) + "..."
-		}
+		name := output.Truncate(ex.Template.Title, 18)
 
 		b.WriteString(fmt.Sprintf("%s%s %s\n", prefix, status, style.Render(name)))
 	}

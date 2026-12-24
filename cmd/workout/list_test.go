@@ -366,11 +366,6 @@ func TestParseDateRangeSentinels(t *testing.T) {
 	assert.False(t, r.isZero(), "until 0000-12-31 is a bound")
 }
 
-func TestTruncateString(t *testing.T) {
-	assert.Equal(t, "short", truncateString("short", 30))
-	assert.Equal(t, "ééééé...", truncateString("ééééééééééé", 8))
-}
-
 func TestFetchAllWorkoutsDropsDuplicatesAcrossPages(t *testing.T) {
 	// A workout inserted mid-fetch shifted "b" from page 1 onto page 2.
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

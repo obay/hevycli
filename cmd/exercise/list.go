@@ -177,7 +177,7 @@ func runList(cmd *cobra.Command, args []string) error {
 
 			table.AddRow(
 				ex.ID,
-				truncateString(ex.Title, 30),
+				output.Truncate(ex.Title, 30),
 				ex.PrimaryMuscleGroup,
 				ex.Equipment,
 				custom,
@@ -196,12 +196,4 @@ func runList(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
-}
-
-func truncateString(s string, maxLen int) string {
-	r := []rune(s)
-	if len(r) <= maxLen {
-		return s
-	}
-	return string(r[:maxLen-3]) + "..."
 }

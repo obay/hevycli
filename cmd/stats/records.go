@@ -279,10 +279,7 @@ func printRecordsTable(data RecordsData) {
 	fmt.Println("   ─────────────────────────────────────────────────────────────────────")
 
 	for _, pr := range data.PersonalRecords {
-		exercise := pr.Exercise
-		if r := []rune(exercise); len(r) > 32 {
-			exercise = string(r[:29]) + "..."
-		}
+		exercise := output.PadRight(output.Truncate(pr.Exercise, 32), 32)
 
 		recordType := pr.RecordType
 		if recordType == "estimated_1rm" {
@@ -294,7 +291,7 @@ func printRecordsTable(data RecordsData) {
 			valueStr = fmt.Sprintf("%.1f %s × %d", pr.Value, pr.Unit, pr.Reps)
 		}
 
-		fmt.Printf("   %-32s  %-12s  %-12s  %s\n",
+		fmt.Printf("   %s  %-12s  %-12s  %s\n",
 			exercise, recordType, valueStr, pr.Date)
 	}
 	fmt.Println()

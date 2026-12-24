@@ -274,7 +274,7 @@ func runList(cmd *cobra.Command, args []string) error {
 			date := w.StartTime.Local().Format(cfg.Display.DateFormat)
 			table.AddRow(
 				w.ID,
-				truncateString(w.Title, 30),
+				output.Truncate(w.Title, 30),
 				date,
 				duration,
 				fmt.Sprintf("%d", w.ExerciseCount()),
@@ -323,12 +323,4 @@ func formatDuration(d time.Duration) string {
 		return fmt.Sprintf("%dh %dm", hours, minutes)
 	}
 	return fmt.Sprintf("%dm", minutes)
-}
-
-func truncateString(s string, maxLen int) string {
-	r := []rune(s)
-	if len(r) <= maxLen {
-		return s
-	}
-	return string(r[:maxLen-3]) + "..."
 }
