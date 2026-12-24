@@ -20,6 +20,10 @@ type Config struct {
 	// its mode lets group or others read it; otherwise it is empty. It is
 	// never saved.
 	ExposedFile string `mapstructure:"-" yaml:"-"`
+
+	// outputFormatSource is where Load found Display.OutputFormat: the name
+	// of an environment variable, or the path of the config file.
+	outputFormatSource string
 }
 
 // APIConfig holds API-related configuration
@@ -132,7 +136,7 @@ func Load(cfgFile string) (*Config, error) {
 	_ = v.BindEnv("display.color", "HEVYCLI_COLOR")
 
 	// Unmarshal into Config struct
-	cfg := &Config{ExposedFile: exposedFile}
+	cfg := &Config{ExposedFile: exposedFile, outputFormatSource: outputFormatSource(cfgFile)}
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
@@ -142,7 +146,24 @@ func Load(cfgFile string) (*Config, error) {
 		cfg.API.BaseURL = DefaultConfig().API.BaseURL
 	}
 
+	// Likewise, an empty output_format means the default format
+	if cfg.Display.OutputFormat == "" {
+		cfg.Display.OutputFormat = DefaultConfig().Display.OutputFormat
+	}
+
 	return cfg, nil
+}
+
+// outputFormatSource returns the environment variable that sets the output
+// format, or else cfgFile. viper reads the variables in this order and ignores
+// empty ones.
+func outputFormatSource(cfgFile string) string {
+	for _, name := range []string{"HEVYCLI_DISPLAY_OUTPUT_FORMAT", "HEVYCLI_OUTPUT_FORMAT"} {
+		if os.Getenv(name) != "" {
+			return name
+		}
+	}
+	return cfgFile
 }
 
 // isFile reports whether path can be reached and is not a directory.
@@ -231,14 +252,24 @@ func (c *Config) GetAPIKey() string {
 	return c.API.Key
 }
 
-// Validate checks if the configuration is valid
-func (c *Config) Validate() error {
-	// Validate output format
+// ValidateOutputFormat checks that the output format is one hevycli can print.
+// The error names the environment variable or file that Load read it from.
+func (c *Config) ValidateOutputFormat() error {
 	switch c.Display.OutputFormat {
 	case "json", "table", "plain":
-		// Valid
-	default:
-		return fmt.Errorf("invalid output format: %s (must be json, table, or plain)", c.Display.OutputFormat)
+		return nil
+	}
+	source := ""
+	if c.outputFormatSource != "" {
+		source = " in " + c.outputFormatSource
+	}
+	return fmt.Errorf("invalid output format %q%s: must be json, table or plain", c.Display.OutputFormat, source)
+}
+
+// Validate checks if the configuration is valid
+func (c *Config) Validate() error {
+	if err := c.ValidateOutputFormat(); err != nil {
+		return err
 	}
 
 	// Validate units

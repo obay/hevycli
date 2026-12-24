@@ -173,8 +173,15 @@ func initializeApp(cmd *cobra.Command, args []string) error {
 	// Override config with flags
 	if cmd.Flags().Changed("output") {
 		cfg.Display.OutputFormat = outputFmt.String()
-	} else if outputFmt == "" {
-		outputFmt = outputFlag(cfg.Display.OutputFormat)
+	} else {
+		if usesOutputFormat(cmd) {
+			if err := cfg.ValidateOutputFormat(); err != nil {
+				return err
+			}
+		}
+		if outputFmt == "" {
+			outputFmt = outputFlag(cfg.Display.OutputFormat)
+		}
 	}
 
 	if cmd.Flags().Changed("no-color") {
@@ -203,6 +210,22 @@ func initializeApp(cmd *cobra.Command, args []string) error {
 	})
 
 	return nil
+}
+
+// usesOutputFormat reports whether an unknown configured output format must
+// stop cmd. It must not stop config set, which can repair the value, or the
+// commands that never use it: a shell runs completion at startup and
+// __complete on every Tab, and a command group only prints its help.
+func usesOutputFormat(cmd *cobra.Command) bool {
+	if cmd.HasSubCommands() {
+		return false
+	}
+	switch cmd.CommandPath() {
+	case "hevycli config set", "hevycli help", "hevycli version",
+		"hevycli completion", "hevycli " + cobra.ShellCompRequestCmd:
+		return false
+	}
+	return true
 }
 
 // GetConfig returns the current configuration
