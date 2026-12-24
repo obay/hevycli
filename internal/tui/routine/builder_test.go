@@ -485,3 +485,28 @@ func TestRunReturnsNothingWhenLeftBeforeSave(t *testing.T) {
 	assert.Nil(t, routine)
 	assert.NoError(t, err)
 }
+
+// A save that Hevy answers must return the routine, not the error for leaving
+// during a save.
+func TestRunReturnsSavedRoutine(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			fmt.Fprint(w, `{"routine": {"id": "R1", "title": "Push"}}`)
+			return
+		}
+		fmt.Fprint(w, `{"page": 1, "page_count": 1, "exercise_templates": [{"id": "T1", "title": "Bench Press"}]}`)
+	}))
+	t.Cleanup(srv.Close)
+	stdin, keys := io.Pipe()
+	t.Cleanup(func() { _ = keys.Close() })
+	go func() { _, _ = io.WriteString(keys, "Push\ra") }()
+	terminal := &typist{keys: keys, wait: "Bench Press", then: "\rs\r"}
+
+	routine, err := Run(api.NewClient("k", api.WithBaseURL(srv.URL)),
+		tea.WithInput(stdin), tea.WithOutput(terminal))
+
+	require.NoError(t, err)
+	require.NotNil(t, routine)
+	assert.Equal(t, "R1", routine.ID)
+}
