@@ -291,3 +291,23 @@ func TestBuilderShowsScreensWhileLoading(t *testing.T) {
 	assert.Contains(t, m.View(), "1 exercises found")
 	assert.NotContains(t, m.View(), "Loading")
 }
+
+// While the routine is saved the screen says so; if saving fails, the confirm
+// screen comes back with the error, so that the user can try again.
+func TestBuilderShowsConfirmScreenAgainAfterFailedSave(t *testing.T) {
+	m := newBuilder("Bench Press")
+	m = typeText(m, "Push")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "s")
+	assert.Contains(t, m.View(), "Save Routine?")
+
+	m = press(m, tea.KeyEnter, 1)
+	assert.Contains(t, m.View(), "Loading...")
+	assert.NotContains(t, m.View(), "Save Routine?")
+
+	m, _ = m.Update(errMsg{err: fmt.Errorf("no network")})
+	assert.Contains(t, m.View(), "Error: no network")
+	assert.Contains(t, m.View(), "Save Routine?")
+}
