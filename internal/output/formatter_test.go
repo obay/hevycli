@@ -97,7 +97,7 @@ func TestJSONFormatter_FormatError_Code(t *testing.T) {
 	wrapped := fmt.Errorf("failed to fetch routine: %w", &codedError{code: "NOT_FOUND"})
 	assert.Contains(t, f.FormatError(wrapped), `"code": "NOT_FOUND"`)
 
-	assert.NotContains(t, f.FormatError(errors.New("plain")), `"code"`)
+	assert.Contains(t, f.FormatError(errors.New("plain")), `"code": "GENERAL_ERROR"`)
 }
 
 func TestPlainFormatter_Format(t *testing.T) {
