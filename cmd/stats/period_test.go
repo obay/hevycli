@@ -190,3 +190,50 @@ func TestComputeSummaryStats_AllWithoutWorkouts(t *testing.T) {
 		t.Errorf("period = %s to %s, want 2026-12-23 for both", got.Period.Start, got.Period.End)
 	}
 }
+
+// HEV-175: a period from the same date in an earlier month starts on that
+// month's last day when the month is too short to have the date, not some days
+// into the month after it.
+func TestPeriodStart_DateMissingInEarlierMonth(t *testing.T) {
+	withLocal(t, vancouver)
+	tests := []struct {
+		name, period, today, want string
+	}{
+		{"31st after February", "month", "2026-03-31", "2026-02-28"},
+		{"29th after February", "month", "2026-03-29", "2026-02-28"},
+		{"31st after a leap February", "month", "2028-03-31", "2028-02-29"},
+		{"31st after a month of 30 days", "month", "2026-07-31", "2026-06-30"},
+		{"leap day, a year back", "year", "2028-02-29", "2027-02-28"},
+		{"last month has the date", "month", "2026-03-28", "2026-02-28"},
+		{"across the new year", "month", "2026-01-31", "2025-12-31"},
+		{"last year has the date", "year", "2026-03-31", "2025-03-31"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			today, err := time.ParseInLocation("2006-01-02", tt.today, vancouver)
+			if err != nil {
+				t.Fatal(err)
+			}
+			first, err := time.ParseInLocation("2006-01-02", tt.want, vancouver)
+			if err != nil {
+				t.Fatal(err)
+			}
+			now := today.Add(20 * time.Hour)
+			ws := firstDayHistory(t, first)
+			start := mustPeriodStart(t, tt.period, now)
+
+			summary := computeSummaryStats(ws, start, now)
+			if summary.Period.Start != tt.want {
+				t.Errorf("summary starts on %s, want %s", summary.Period.Start, tt.want)
+			}
+			if summary.Workouts.Total != 3 {
+				t.Errorf("summary counts %d workouts, want the 3 on %s", summary.Workouts.Total, tt.want)
+			}
+
+			progress := computeProgress(ws, "bench", "weight", start, now)
+			if len(progress.DataPoints) == 0 || progress.DataPoints[0].Date != tt.want {
+				t.Errorf("progress data points = %+v, want the first on %s", progress.DataPoints, tt.want)
+			}
+		})
+	}
+}
