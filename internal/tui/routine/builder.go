@@ -346,6 +346,8 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.mode = ModeAddExercise
 			m.templateSearch.Focus()
 		case ModeConfirm:
+			// Only a failed save can leave an error here, and it ends with the screen.
+			m.err = nil
 			m.mode = ModeExerciseList
 		}
 		return m, nil
@@ -477,7 +479,8 @@ func (m BuilderModel) handleEnter() (tea.Model, tea.Cmd) {
 		m.notesInput.Blur()
 
 	case ModeConfirm:
-		// Save routine
+		// Save routine. The error of an earlier try would make this one look failed.
+		m.err = nil
 		m.saving = true
 		return m, createRoutine(m.client, m.title, m.exercises)
 	}
