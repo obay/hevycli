@@ -306,6 +306,12 @@ func (m BuilderModel) acceptsText() bool {
 
 // handleKeyPress processes key events based on current mode
 func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	// No screen shows while the routine is saved, so a key would act unseen, and
+	// a second Enter would create the routine twice. Only quitting works.
+	if m.saving && msg.Type != tea.KeyCtrlC {
+		return m, nil
+	}
+
 	// Text goes to the input before any shortcut is matched: several letters can
 	// arrive as one message, and String() of the text "tab" equals the tab key's.
 	// The input compares strings too; marking the text as pasted, which puts its
