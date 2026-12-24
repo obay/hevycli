@@ -127,6 +127,11 @@ func (c *Client) GetWorkout(id string) (*Workout, error) {
 		return nil, err
 	}
 
+	// The API returns the bare workout. Without an ID, the body was something else.
+	if result.ID == "" {
+		return nil, requestError("fetch workout", &decodeError{errors.New(`response has no workout "id"`)})
+	}
+
 	return &result, nil
 }
 
@@ -185,6 +190,11 @@ func (c *Client) GetRoutine(id string) (*Routine, error) {
 
 	if err := c.handleResponse(resp); err != nil {
 		return nil, err
+	}
+
+	// The API returns {"routine": {...}}. Without an ID, the body was something else.
+	if result.Routine.ID == "" {
+		return nil, requestError("fetch routine", &decodeError{errors.New(`response has no routine "id"`)})
 	}
 
 	return &result.Routine, nil
