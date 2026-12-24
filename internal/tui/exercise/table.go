@@ -11,6 +11,7 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
+	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/common"
 )
 
@@ -215,7 +216,7 @@ func (m *TableModel) updateTableRows() {
 			custom = "Yes"
 		}
 		rows[i] = table.Row{
-			truncate(ex.Title, 38),
+			output.Truncate(ex.Title, 38),
 			ex.PrimaryMuscleGroup,
 			ex.Equipment,
 			custom,
@@ -293,14 +294,6 @@ func RunTable(client *api.Client) (TableResult, error) {
 	}
 
 	return TableResult{Cancelled: true}, nil
-}
-
-func truncate(s string, max int) string {
-	r := []rune(s)
-	if len(r) <= max {
-		return s
-	}
-	return string(r[:max-3]) + "..."
 }
 
 func min(a, b int) int {
