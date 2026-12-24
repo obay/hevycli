@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -65,7 +66,8 @@ func TestMissingAPIKeyIsAuthError(t *testing.T) {
 	} {
 		t.Run(strings.Join(args, " "), func(t *testing.T) {
 			c := newCLI(t, defaultURL)
-			args := append(args, "--config", t.TempDir()+"/missing.yaml", "-o")
+			require.NoError(t, os.Remove(c.defaultConfig()))
+			args := append(args, "-o")
 
 			for _, format := range []string{"table", "plain"} {
 				res := c.run(append(args, format)...)
