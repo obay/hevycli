@@ -135,3 +135,58 @@ func TestPeriodStart_DayWithoutMidnight(t *testing.T) {
 		t.Errorf("period start = %s, want 2022-03-13", got.Period.Start)
 	}
 }
+
+// HEV-174: all time starts at the first workout, wherever it is in the history,
+// not at a fixed date long before it.
+func TestComputeSummaryStats_AllStartsAtFirstWorkout(t *testing.T) {
+	withLocal(t, vancouver)
+	now := time.Date(2026, 12, 23, 20, 0, 0, 0, vancouver)
+	// 4 workouts a week for the 52 weeks up to today, newest first as the API
+	// returns them.
+	var raw []string
+	for week := 0; week < 52; week++ {
+		for _, day := range []int{0, 2, 4, 6} {
+			raw = append(raw, workoutAt(time.Date(2026, 12, 23-7*week-day, 18, 0, 0, 0, vancouver)))
+		}
+	}
+
+	got := computeSummaryStats(decodeWorkouts(t, raw...), mustPeriodStart(t, "all", now), now)
+
+	if got.Period.Start != "2025-12-25" || got.Period.End != "2026-12-23" {
+		t.Errorf("period = %s to %s, want 2025-12-25 to 2026-12-23", got.Period.Start, got.Period.End)
+	}
+	if got.Workouts.Total != 208 {
+		t.Errorf("total workouts = %d, want 208", got.Workouts.Total)
+	}
+	if got.Consistency.WorkoutsPerWeek != 4 {
+		t.Errorf("workouts per week = %v, want 4", got.Consistency.WorkoutsPerWeek)
+	}
+}
+
+// HEV-174: a history shorter than a week is not scaled up: one workout, today,
+// is 1 a week and not 7.
+func TestComputeSummaryStats_AllInFirstWeek(t *testing.T) {
+	withLocal(t, vancouver)
+	now := time.Date(2026, 12, 23, 20, 0, 0, 0, vancouver)
+
+	got := computeSummaryStats(decodeWorkouts(t, workoutAt(now.Add(-2*time.Hour))), mustPeriodStart(t, "all", now), now)
+
+	if got.Period.Start != "2026-12-23" {
+		t.Errorf("period start = %s, want 2026-12-23", got.Period.Start)
+	}
+	if got.Consistency.WorkoutsPerWeek != 1 {
+		t.Errorf("workouts per week = %v, want 1", got.Consistency.WorkoutsPerWeek)
+	}
+}
+
+// HEV-174: without a workout, all time is only today.
+func TestComputeSummaryStats_AllWithoutWorkouts(t *testing.T) {
+	withLocal(t, vancouver)
+	now := time.Date(2026, 12, 23, 20, 0, 0, 0, vancouver)
+
+	got := computeSummaryStats(nil, mustPeriodStart(t, "all", now), now)
+
+	if got.Period.Start != "2026-12-23" || got.Period.End != "2026-12-23" {
+		t.Errorf("period = %s to %s, want 2026-12-23 for both", got.Period.Start, got.Period.End)
+	}
+}

@@ -374,8 +374,17 @@ func (s *suite) statsSummary(t *testing.T) {
 		p, _ := s.json(t, "stats", "summary", "--period", period)["period"].(object)
 		start, err1 := time.Parse(time.DateOnly, str(p, "start"))
 		end, err2 := time.Parse(time.DateOnly, str(p, "end"))
-		if err1 != nil || err2 != nil || !start.Before(end) {
+		if err1 != nil || err2 != nil || start.After(end) {
 			t.Errorf("--period %s: period start and end are not two ordered dates", period)
+		}
+		if period == "all" && len(s.workouts) > 0 {
+			first := s.day(s.workouts[0], "start_time")
+			for _, w := range s.workouts {
+				first = min(first, s.day(w, "start_time"))
+			}
+			if str(p, "start") != first {
+				t.Error("--period all: the period does not start on the day of the first workout")
+			}
 		}
 	}
 	mustContain(t, "table", s.ok(t, "stats", "summary", "--period", "all"),
