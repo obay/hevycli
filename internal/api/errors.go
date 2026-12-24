@@ -32,6 +32,16 @@ func (e *APIError) Code() string {
 	return e.ErrorCode
 }
 
+// Message returns what went wrong, without the code and the details
+func (e *APIError) Message() string {
+	return e.ErrorMessage
+}
+
+// Details returns more about the error, or "" when there is nothing to add
+func (e *APIError) Details() string {
+	return e.ErrorDetails
+}
+
 // ExitCode returns the appropriate exit code for this error
 func (e *APIError) ExitCode() int {
 	switch e.ErrorCode {

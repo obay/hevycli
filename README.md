@@ -276,7 +276,7 @@ hevycli workout create --file /tmp/workout.json --output json
 
 ### Error Codes
 
-With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ...}}`. The `code` is one of:
+With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ..., "details": ..., "timestamp": ...}}`. `message` says what failed and why. `details` adds to it, such as how to fix the problem, and is left out when there is nothing to add. The `code` is one of:
 
 | Code              | Exit code | Meaning                                                         |
 | ----------------- | --------- | --------------------------------------------------------------- |
