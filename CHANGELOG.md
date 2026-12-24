@@ -2,7 +2,7 @@
 
 Changes that people and scripts using hevycli need to know about. The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
-## v0.4.0 (2026-12-23)
+## v0.4.0
 
 ### Breaking changes
 
@@ -15,7 +15,7 @@ Changes that people and scripts using hevycli need to know about. The generated 
 - **`exercise search --limit` must be 1 or more.** Zero or a negative number is now an error. Before, the command printed "No exercises found" and exited with 0. There is no upper limit.
 - **`stats records --limit` must be 1 or more.** Zero or a negative number is now an error. Before, zero printed no records and exited with 0, and a negative number crashed the command. There is no upper limit.
 - **An invalid `--since` or `--until` date is an error.** Before, `workout list` ignored it and listed workouts without that filter. Dates are written `YYYY-MM-DD`.
-- **Filters that can never match are errors.** This applies to `workout list` with a `--since` date after the `--until` date, and to `workout events --type` with a value other than `updated` or `deleted`. Before, both returned nothing and exited with 0.
+- **Filters that can never match are errors.** This applies to `workout list` with a `--since` date after the `--until` date, to `workout events --type` with a value other than `updated` or `deleted`, and to `routine list --folder` with a value that is not a whole number of 1 or more. Before, all of these returned nothing and exited with 0, except an empty `--folder ""`, for example from an unset variable in a script, which listed routines without the filter.
 - **An unknown subcommand is an error.** `hevycli workout bogus`, for example, now exits with 1. Before, it printed the help for `workout` and exited with 0, so a script could take a typo for a success.
 - **An extra argument is an error.** Commands that take no arguments, such as `workout list` and `stats summary`, now stop with exit code 1 when they are given one. Before, they ignored it, so `workout list 2026-12-01`, with `--since` forgotten, listed workouts without that filter and exited with 0. This also applies to a value after an on/off flag: write `--all` or `--all=true`, not `--all true`.
 - **An unknown `--output` value is an error.** `-o` and `--output` accept only `json`, `table` and `plain`, in lower case. Any other value, such as `xml` or `JSON`, now stops the command with exit code 1. Before, hevycli printed a table and exited with 0.
@@ -45,6 +45,8 @@ Changes that people and scripts using hevycli need to know about. The generated 
 - **`routine update` sends `folder_id`** when the JSON file sets it to a number, so it can move a routine to another folder. Before, it was left out without a message. Check `folder_id` in your existing update files.
 - **`workout get` and `routine get` report an empty reply as an error.** When the Hevy API answers without a workout or routine, they now stop with `DECODE_ERROR` and exit code 1. Before, they printed an empty record and exited with 0. `workout start --routine` stops with the same error instead of opening a session with no exercises.
 - **`workout count` reports a reply without a count as an error.** It now stops with `DECODE_ERROR` and exit code 1. Before, it printed 0 and exited with 0. An account without workouts still gets 0.
+- **Lists, searches and `stats` report an incomplete reply as an error.** This covers all `list` commands, `workout events`, `exercise search` and the `stats` commands. When the Hevy API answers with JSON that lacks the list or its page numbers, they now stop with `DECODE_ERROR` and exit code 1. Before, most of them showed an empty result and exited with 0. A reply that is not JSON at all, such as a maintenance page, still shows as an empty result, except in `workout events`, where it is an error.
+- **The API key check needs a real answer from the Hevy API.** `config init` and `config set api-key` now reject the key and exit with 1 when the address answers with something other than Hevy data, such as a web page from a wrong `base_url` or a proxy. Before, they saved the key as valid.
 - **Create and update commands report an empty reply as an error too.** This covers `workout create`, `workout update`, `routine create`, `routine update`, `folder create` and `exercise create`. When the Hevy API answers without a record, they now stop with `DECODE_ERROR` and exit code 1. Before, they could print an empty record and exit with 0. Hevy may still have saved the change, so check before you try again.
 - **`folder create` and `exercise create` print the ID of the new item.** Before, the ID was empty.
 - **A blank title is an error in `folder create`, `exercise create` and `routine create`.** A title that is empty or only spaces now stops the command with exit code 1, and nothing is sent. Spaces around a title are removed. Before, the title was sent to the Hevy API as it was.
@@ -65,4 +67,5 @@ Changes that people and scripts using hevycli need to know about. The generated 
 ### Known issues
 
 - **`--since` and `--until` use UTC days, but lists show local dates.** A workout near midnight can be missing from the day it is listed under, or show up on the day before or after. To be safe, ask for one day more on each side.
+- **`workout events --since ""` returns every event.** An empty date, for example from an unset variable in a script, should be an error, as it was in v0.3.1. Check that the variable is set.
 - **`config show` ignores `--output json`.** It always prints YAML.
