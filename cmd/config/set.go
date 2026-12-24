@@ -57,9 +57,10 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Load existing config; a missing file gives the defaults. A file that
-	// does not load is left alone, not replaced.
-	cfg, err := config.Load(cmdutil.ConfigPath(cmd))
+	// Load the file without the environment, whose values must not be saved. A
+	// missing file gives the defaults. A file that does not load is left alone,
+	// not replaced.
+	cfg, err := config.LoadFile(cmdutil.ConfigPath(cmd))
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
@@ -145,7 +146,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 	case "api-key", "apikey", "key":
 		if validateKey && value != "" {
 			fmt.Print("Validating API key... ")
-			client := api.NewClient(value, api.WithBaseURL(cfg.API.BaseURL))
+			client := api.NewClient(value, api.WithBaseURL(cfg.GetBaseURL()))
 			if err := client.ValidateAuth(); err != nil {
 				fmt.Println("FAILED")
 				return fmt.Errorf("invalid API key: %w", err)

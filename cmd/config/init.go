@@ -44,9 +44,9 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	// Check if config already exists. A file that does not load is asked
 	// about too, because --config can name a file that is not a config.
-	existingCfg, err := config.Load(cmdutil.ConfigPath(cmd))
+	existingCfg, err := config.LoadFile(cmdutil.ConfigPath(cmd))
 	if err == nil {
-		// Not prompted for, so keep it: the key is validated against this API
+		// Not prompted for, so keep it
 		cfg.API.BaseURL = existingCfg.API.BaseURL
 	}
 	if err != nil || existingCfg.API.Key != "" {
@@ -75,7 +75,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 
 	// Validate the API key
 	fmt.Print("Validating API key... ")
-	client := api.NewClient(apiKey, api.WithBaseURL(cfg.API.BaseURL))
+	client := api.NewClient(apiKey, api.WithBaseURL(cfg.GetBaseURL()))
 	if err := client.ValidateAuth(); err != nil {
 		fmt.Println("FAILED")
 		return fmt.Errorf("invalid API key: %w", err)

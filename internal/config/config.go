@@ -89,8 +89,21 @@ func EnsureConfigDir() error {
 	return nil
 }
 
-// Load reads configuration from file, environment, and returns a Config struct
+// Load returns the settings that commands use: the config file with the
+// HEVYCLI_* environment variables applied over it. Never save them: use
+// LoadFile to change a config file.
 func Load(cfgFile string) (*Config, error) {
+	return load(cfgFile, true)
+}
+
+// LoadFile returns the settings in the config file alone, with the defaults
+// for what it leaves out. Commands that save settings start from these, so
+// that no environment variable, such as the API key, ends up in the file.
+func LoadFile(cfgFile string) (*Config, error) {
+	return load(cfgFile, false)
+}
+
+func load(cfgFile string, useEnv bool) (*Config, error) {
 	v := viper.New()
 
 	// The default file is exactly ConfigPath, the one Save writes. Without a
@@ -124,19 +137,23 @@ func Load(cfgFile string) (*Config, error) {
 		}
 	}
 
-	// Environment variable support
-	v.SetEnvPrefix("HEVYCLI")
-	v.AutomaticEnv()
-	v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
+	formatSource := cfgFile
+	if useEnv {
+		// Environment variable support
+		v.SetEnvPrefix("HEVYCLI")
+		v.AutomaticEnv()
+		v.SetEnvKeyReplacer(strings.NewReplacer(".", "_"))
 
-	// Bind specific environment variables
-	_ = v.BindEnv("api.key", "HEVYCLI_API_KEY")
-	_ = v.BindEnv("display.output_format", "HEVYCLI_OUTPUT_FORMAT")
-	_ = v.BindEnv("display.units", "HEVYCLI_UNITS")
-	_ = v.BindEnv("display.color", "HEVYCLI_COLOR")
+		// Bind specific environment variables
+		_ = v.BindEnv("api.key", "HEVYCLI_API_KEY")
+		_ = v.BindEnv("display.output_format", "HEVYCLI_OUTPUT_FORMAT")
+		_ = v.BindEnv("display.units", "HEVYCLI_UNITS")
+		_ = v.BindEnv("display.color", "HEVYCLI_COLOR")
+		formatSource = outputFormatSource(cfgFile)
+	}
 
 	// Unmarshal into Config struct
-	cfg := &Config{ExposedFile: exposedFile, outputFormatSource: outputFormatSource(cfgFile)}
+	cfg := &Config{ExposedFile: exposedFile, outputFormatSource: formatSource}
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
@@ -259,6 +276,14 @@ func (c *Config) GetAPIKey() string {
 		return key
 	}
 	return c.API.Key
+}
+
+// GetBaseURL returns the API address with precedence: env > config
+func (c *Config) GetBaseURL() string {
+	if url := os.Getenv("HEVYCLI_API_BASE_URL"); url != "" {
+		return url
+	}
+	return c.API.BaseURL
 }
 
 // ValidateOutputFormat checks that the output format is one hevycli can print.
