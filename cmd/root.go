@@ -83,7 +83,6 @@ func Execute() {
 func requestedFormat(cmd *cobra.Command, args []string) output.FormatType {
 	lenient := pflag.NewFlagSet("", pflag.ContinueOnError)
 	lenient.ParseErrorsWhitelist.UnknownFlags = true
-	cmd.InitDefaultHelpFlag() // cobra has not, if the command is unknown
 	cmd.Flags().VisitAll(func(f *pflag.Flag) {
 		lenient.StringP(f.Name, f.Shorthand, "", "")
 		lenient.Lookup(f.Name).NoOptDefVal = f.NoOptDefVal
@@ -138,6 +137,18 @@ func init() {
 
 	rejectUnknownSubcommands(rootCmd)
 	rejectExtraArgs(rootCmd)
+	defineHelpFlags(rootCmd)
+}
+
+// defineHelpFlags defines --help on c and every command below it. cobra
+// defines it only on the command it has found, and while it searches it takes
+// the word after an undefined --help as its value: "--help -o json" then
+// failed on an unknown command "json".
+func defineHelpFlags(c *cobra.Command) {
+	c.InitDefaultHelpFlag()
+	for _, sub := range c.Commands() {
+		defineHelpFlags(sub)
+	}
 }
 
 // rejectUnknownSubcommands makes every command group below root fail on an
