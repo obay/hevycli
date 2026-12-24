@@ -89,19 +89,16 @@ func EnsureConfigDir() error {
 func Load(cfgFile string) (*Config, error) {
 	v := viper.New()
 
-	// Set config file location. Without a home directory there is no default
-	// config file: only defaults and environment variables apply.
+	// The default file is exactly ConfigPath, the one Save writes. Without a
+	// home directory, or a file there, only defaults and environment variables
+	// apply.
 	readFile := true
-	if cfgFile != "" {
-		v.SetConfigFile(cfgFile)
-		v.SetConfigType("yaml") // whatever its extension: SaveTo writes YAML
-	} else if dir, err := ConfigDir(); err == nil {
-		v.AddConfigPath(dir)
-		v.SetConfigName("config")
-		v.SetConfigType("yaml")
-	} else {
-		readFile = false
+	if cfgFile == "" {
+		path, err := ConfigPath()
+		cfgFile, readFile = path, err == nil && isFile(path)
 	}
+	v.SetConfigFile(cfgFile)
+	v.SetConfigType("yaml") // whatever its extension: SaveTo writes YAML
 
 	// Set defaults
 	v.SetDefault("api.base_url", "https://api.hevyapp.com/v1")
@@ -114,13 +111,8 @@ func Load(cfgFile string) (*Config, error) {
 	// Read config file (ignore if not found)
 	exposedFile := ""
 	if readFile {
-		if err := v.ReadInConfig(); err != nil {
-			if _, ok := err.(viper.ConfigFileNotFoundError); !ok {
-				// Only return error if it's not a "file not found" error
-				if !os.IsNotExist(err) {
-					return nil, fmt.Errorf("failed to read config: %w", err)
-				}
-			}
+		if err := v.ReadInConfig(); err != nil && !os.IsNotExist(err) {
+			return nil, fmt.Errorf("failed to read config: %w", err)
 		}
 		// Before the environment is bound, so this is the key in the file
 		if v.GetString("api.key") != "" && readableByOthers(v.ConfigFileUsed()) {
@@ -151,6 +143,12 @@ func Load(cfgFile string) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// isFile reports whether path can be reached and is not a directory.
+func isFile(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && !info.IsDir()
 }
 
 // readableByOthers reports whether the mode of the file at path lets group or
