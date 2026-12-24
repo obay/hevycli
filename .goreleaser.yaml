@@ -73,6 +73,14 @@ homebrew_casks:
     description: "CLI for the Hevy fitness tracking platform"
     binaries:
       - hevycli
+    # The binary is not signed, so macOS kills it while it carries the
+    # quarantine flag that Homebrew puts on every cask.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ "{{" }}staged_path{{ "}}" }}/hevycli"], must_succeed: false
+          end
     commit_author:
       name: goreleaserbot
       email: bot@goreleaser.com
