@@ -86,15 +86,17 @@ func registerEventsFlags(cmd *cobra.Command) {
 func runEvents(cmd *cobra.Command, args []string) error {
 	// --since and --all both fetch every page; cobra has already checked that
 	// exactly one fetch mode was chosen.
-	fetchAll := eventsAll || cmd.Flags().Changed("since")
+	sinceSet := cmd.Flags().Changed("since")
+	fetchAll := eventsAll || sinceSet
 	if err := validateEventsFlags(fetchAll, eventsLimit, eventsPage, eventsType); err != nil {
 		return err
 	}
 
 	// Parse the since date. Without --since, sinceTime stays zero, which
-	// fetches from the start of your history.
+	// fetches from the start of your history. An empty --since is an invalid
+	// date, not a missing flag.
 	var sinceTime time.Time
-	if eventsSince != "" {
+	if sinceSet {
 		t, err := time.Parse("2006-01-02", eventsSince)
 		if err != nil {
 			return cmdutil.InvalidInputf("invalid date format, use YYYY-MM-DD: %w", err)
