@@ -177,6 +177,7 @@ func Save(cfg *Config) error {
 
 // SaveTo writes the configuration to a specific file path. The file holds the
 // API key, so only its owner can read it afterwards, whatever its mode before.
+// Only a regular file is made private; a device or pipe keeps its mode.
 func SaveTo(cfg *Config, path string) error {
 	// Ensure directory exists
 	dir := filepath.Dir(path)
@@ -201,6 +202,8 @@ func SaveTo(cfg *Config, path string) error {
 // and writable by its owner only. os.WriteFile applies its mode only to a file
 // it creates, so an existing file would keep looser permissions. The mode
 // changes before anything is written: if it cannot, the old content stays.
+// Anything but a regular file, such as /dev/null, is only written to: its mode
+// is not ours to change, and it has no old content to remove.
 func writePrivate(path string, data []byte) (err error) {
 	f, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE, 0600)
 	if err != nil {
@@ -212,11 +215,17 @@ func writePrivate(path string, data []byte) (err error) {
 		}
 	}()
 
-	if err := f.Chmod(0600); err != nil {
+	info, err := f.Stat()
+	if err != nil {
 		return err
 	}
-	if err := f.Truncate(0); err != nil {
-		return err
+	if info.Mode().IsRegular() {
+		if err := f.Chmod(0600); err != nil {
+			return err
+		}
+		if err := f.Truncate(0); err != nil {
+			return err
+		}
 	}
 	_, err = f.Write(data)
 	return err
