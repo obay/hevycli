@@ -158,7 +158,7 @@ func TestGetWorkoutCount(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(WorkoutCountResponse{WorkoutCount: 127})
+		_, _ = w.Write([]byte(`{"workout_count":127}`))
 	}))
 	defer server.Close()
 
