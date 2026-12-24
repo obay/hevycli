@@ -38,6 +38,9 @@ Periods, in whole local days:
   year     - From the same date last year
   all      - All time (default)
 
+If that month does not have the date, the period starts on the month's last day:
+on March 31, month starts on February 28 or 29.
+
 Examples:
   hevycli stats progress "Bench Press"
   hevycli stats progress "Squat" --metric 1rm
