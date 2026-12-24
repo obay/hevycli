@@ -1,6 +1,16 @@
 package cmdutil
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
+
+// pageCountError reports a page whose page count differs from page 1's.
+type pageCountError struct{ page, got, want int }
+
+func (e *pageCountError) Error() string {
+	return fmt.Sprintf("page %d reported %d pages, but page 1 reported %d", e.page, e.got, e.want)
+}
 
 // FetchAllPages calls fetch for page 1, 2, ... until the last page or until
 // stop returns true for a page. It returns the items in API order.
@@ -8,15 +18,37 @@ import "fmt"
 // fetch returns the items of the requested page, the page number the API
 // reported, and the total page count.
 //
-// It is an error if the API reports a page other than the one requested, or
-// a page count different from the one page 1 reported, so a response that
-// drops page_count or ends early cannot pass for the last page. The only
-// exception is an empty feed: page 1 with no items and page count 0.
+// It is an error if the API reports a page other than the one requested.
+// If a page reports a page count different from the one page 1 reported, the
+// list changed while it was being fetched, for example because a saved
+// workout started a new page. The items are then dropped and the fetch starts
+// again from page 1, once. If the count changes again it is an error, so a
+// response that drops page_count or ends early cannot pass for the last page.
+// The only exception is an empty feed: page 1 with no items and page count 0.
 //
 // Paging ends when the requested page is the last one (page >= pageCount).
 // stop may be nil; when it returns true for a page, that page is still
-// included in the result.
+// included in the result. After a restart stop sees page 1 again, so it must
+// not keep state between calls.
 func FetchAllPages[T any](
+	fetch func(page int) (items []T, respPage, pageCount int, err error),
+	stop func(page []T) bool,
+) ([]T, error) {
+	items, err := fetchPagesOnce(fetch, stop)
+	var changed *pageCountError
+	if !errors.As(err, &changed) {
+		return items, err
+	}
+	items, err = fetchPagesOnce(fetch, stop)
+	if errors.As(err, &changed) {
+		return nil, fmt.Errorf("the number of pages changed during the fetch, and again on the second try: %w; run the command again", err)
+	}
+	return items, err
+}
+
+// fetchPagesOnce is one try of FetchAllPages. It returns a *pageCountError
+// when the page count changes.
+func fetchPagesOnce[T any](
 	fetch func(page int) (items []T, respPage, pageCount int, err error),
 	stop func(page []T) bool,
 ) ([]T, error) {
@@ -37,7 +69,7 @@ func FetchAllPages[T any](
 			return nil, fmt.Errorf("requested page %d but the API returned page %d", p, respPage)
 		}
 		if pageCount != total {
-			return nil, fmt.Errorf("page %d reported %d pages, but page 1 reported %d", p, pageCount, total)
+			return nil, &pageCountError{page: p, got: pageCount, want: total}
 		}
 		all = append(all, items...)
 		if p >= total || (stop != nil && stop(items)) {
