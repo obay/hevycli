@@ -121,7 +121,7 @@ func runProgress(cmd *cobra.Command, args []string) error {
 	case "all":
 		startDate = time.Date(2000, 1, 1, 0, 0, 0, 0, time.Local)
 	default:
-		return fmt.Errorf("invalid period: %s", progressPeriod)
+		return cmdutil.InvalidInputf("invalid period: %s", progressPeriod)
 	}
 
 	// Fetch all workouts

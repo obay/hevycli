@@ -41,12 +41,13 @@ func (f *JSONFormatter) Format(data interface{}) (string, error) {
 func (f *JSONFormatter) FormatError(err error) string {
 	errObj := ErrorResponse{
 		Error: ErrorDetail{
+			Code:      "GENERAL_ERROR", // unless err has its own
 			Message:   err.Error(),
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 		},
 	}
 
-	// Commands wrap API errors with %w, so search the whole chain for a code.
+	// Commands wrap errors that have a code with %w, so search the whole chain for a code.
 	var coder interface{ Code() string }
 	if errors.As(err, &coder) {
 		errObj.Error.Code = coder.Code()
@@ -63,7 +64,7 @@ type ErrorResponse struct {
 
 // ErrorDetail contains error details
 type ErrorDetail struct {
-	Code      string `json:"code,omitempty"`
+	Code      string `json:"code"`
 	Message   string `json:"message"`
 	Details   string `json:"details,omitempty"`
 	Timestamp string `json:"timestamp"`

@@ -50,10 +50,10 @@ func FetchAllPages[T any](
 // maxLimit is the largest page size the endpoint accepts.
 func ValidatePageFlags(page, limit, maxLimit int) error {
 	if limit < 1 || limit > maxLimit {
-		return fmt.Errorf("invalid --limit %d: must be between 1 and %d", limit, maxLimit)
+		return InvalidInputf("invalid --limit %d: must be between 1 and %d", limit, maxLimit)
 	}
 	if page < 1 {
-		return fmt.Errorf("invalid --page %d: must be a positive integer", page)
+		return InvalidInputf("invalid --page %d: must be a positive integer", page)
 	}
 	return nil
 }

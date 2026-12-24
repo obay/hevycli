@@ -111,19 +111,19 @@ func parseDateRange(since string, sinceSet bool, until string, untilSet bool) (d
 	if sinceSet {
 		t, err := time.Parse(dateLayout, since)
 		if err != nil {
-			return r, fmt.Errorf("invalid --since %q: use YYYY-MM-DD", since)
+			return r, cmdutil.InvalidInputf("invalid --since %q: use YYYY-MM-DD", since)
 		}
 		r.since, r.hasSince = t, true
 	}
 	if untilSet {
 		t, err := time.Parse(dateLayout, until)
 		if err != nil {
-			return r, fmt.Errorf("invalid --until %q: use YYYY-MM-DD", until)
+			return r, cmdutil.InvalidInputf("invalid --until %q: use YYYY-MM-DD", until)
 		}
 		r.until, r.hasUntil = t.Add(day), true
 	}
 	if r.hasSince && r.hasUntil && !r.since.Before(r.until) {
-		return r, fmt.Errorf("--since %s is after --until %s", since, until)
+		return r, cmdutil.InvalidInputf("--since %s is after --until %s", since, until)
 	}
 	return r, nil
 }

@@ -97,7 +97,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	if eventsSince != "" {
 		t, err := time.Parse("2006-01-02", eventsSince)
 		if err != nil {
-			return fmt.Errorf("invalid date format, use YYYY-MM-DD: %w", err)
+			return cmdutil.InvalidInputf("invalid date format, use YYYY-MM-DD: %w", err)
 		}
 		sinceTime = t
 	}
@@ -209,10 +209,10 @@ func validateEventsFlags(all bool, limit, page int, eventType string) error {
 		return validateEventType(eventType)
 	}
 	if limit < 1 || limit > maxEventsPageSize {
-		return fmt.Errorf("invalid --limit %d: must be between 1 and %d", limit, maxEventsPageSize)
+		return cmdutil.InvalidInputf("invalid --limit %d: must be between 1 and %d", limit, maxEventsPageSize)
 	}
 	if page < 1 {
-		return fmt.Errorf("invalid --page %d: must be a positive integer", page)
+		return cmdutil.InvalidInputf("invalid --page %d: must be a positive integer", page)
 	}
 	return validateEventType(eventType)
 }
@@ -223,7 +223,7 @@ func validateEventType(eventType string) error {
 	case "", api.EventTypeUpdated, api.EventTypeDeleted:
 		return nil
 	default:
-		return fmt.Errorf("invalid --type %q: must be %q or %q", eventType, api.EventTypeUpdated, api.EventTypeDeleted)
+		return cmdutil.InvalidInputf("invalid --type %q: must be %q or %q", eventType, api.EventTypeUpdated, api.EventTypeDeleted)
 	}
 }
 

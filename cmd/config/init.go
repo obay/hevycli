@@ -70,7 +70,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	apiKey = strings.TrimSpace(apiKey)
 
 	if apiKey == "" {
-		return fmt.Errorf("API key is required")
+		return cmdutil.InvalidInputf("API key is required")
 	}
 
 	// Validate the API key

@@ -1,10 +1,11 @@
 package folder
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/spf13/cobra"
+
+	"github.com/obay/hevycli/internal/cmdutil"
 )
 
 // Cmd is the folder command
@@ -25,7 +26,7 @@ Examples:
 func parseFolderID(s string) (int, error) {
 	id, err := strconv.Atoi(s)
 	if err != nil || id <= 0 {
-		return 0, fmt.Errorf("invalid folder ID %q: must be a positive integer", s)
+		return 0, cmdutil.InvalidInputf("invalid folder ID %q: must be a positive integer", s)
 	}
 	return id, nil
 }

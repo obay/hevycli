@@ -44,7 +44,7 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		if title == "" {
-			return fmt.Errorf("folder title cannot be empty")
+			return cmdutil.InvalidInputf("folder title cannot be empty")
 		}
 	}
 
