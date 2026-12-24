@@ -78,7 +78,8 @@ type BuilderModel struct {
 	restInput      textinput.Model
 	notesInput     textinput.Model
 	editingIndex   int
-	loading        bool
+	loading        bool // the exercise templates are being fetched
+	saving         bool // the create request is running
 	err            error
 	saved          bool
 	createdRoutine *api.Routine
@@ -258,6 +259,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case errMsg:
 		m.err = msg.err
 		m.loading = false
+		m.saving = false
 	}
 
 	// Lists handle messages other than keys here; keys reach them only through
@@ -468,7 +470,7 @@ func (m BuilderModel) handleEnter() (tea.Model, tea.Cmd) {
 
 	case ModeConfirm:
 		// Save routine
-		m.loading = true
+		m.saving = true
 		return m, createRoutine(m.client, m.title, m.exercises)
 	}
 
@@ -534,8 +536,9 @@ func (m BuilderModel) View() string {
 		b.WriteString("\n\n")
 	}
 
-	// Loading state
-	if m.loading {
+	// Saving state. Fetching the templates does not hide the screens: keys work
+	// meanwhile, and the user must see what they do.
+	if m.saving {
 		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading..."))
 		b.WriteString("\n")
 		return b.String()
@@ -602,12 +605,17 @@ func (m BuilderModel) renderAddExerciseMode() string {
 	b.WriteString(m.templateSearch.View())
 	b.WriteString("\n\n")
 
-	b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render(
-		fmt.Sprintf("%d exercises found", len(m.filteredTempls))))
-	b.WriteString("\n\n")
+	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+	if m.loading {
+		b.WriteString(muted.Render("Loading exercises..."))
+		b.WriteString("\n\n")
+	} else {
+		b.WriteString(muted.Render(fmt.Sprintf("%d exercises found", len(m.filteredTempls))))
+		b.WriteString("\n\n")
 
-	b.WriteString(m.templateList.View())
-	b.WriteString("\n")
+		b.WriteString(m.templateList.View())
+		b.WriteString("\n")
+	}
 
 	b.WriteString(common.HelpStyle.Render("↑/↓ navigate • enter select • esc cancel"))
 
