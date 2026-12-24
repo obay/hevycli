@@ -678,10 +678,11 @@ func (m BuilderModel) CreatedRoutine() *api.Routine {
 	return m.createdRoutine
 }
 
-// Run starts the interactive routine builder
-func Run(client *api.Client) (*api.Routine, error) {
+// Run starts the interactive routine builder. opts are added to the program's
+// options.
+func Run(client *api.Client, opts ...tea.ProgramOption) (*api.Routine, error) {
 	model := NewBuilderModel(client)
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	if err != nil {
