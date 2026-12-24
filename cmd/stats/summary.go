@@ -28,6 +28,9 @@ Periods, in whole local days:
   year    - From the same date last year
   all     - From your first workout
 
+If that month does not have the date, the period starts on the month's last day:
+on March 31, month starts on February 28 or 29.
+
 A streak counts in full when any of its days is in the period, even if it
 started earlier.
 

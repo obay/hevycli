@@ -16,14 +16,24 @@ func periodStart(period string, now time.Time) (time.Time, error) {
 	case "week":
 		return today.AddDate(0, 0, -7), nil
 	case "month":
-		return today.AddDate(0, -1, 0), nil
+		return sameDateMonthsAgo(today, 1), nil
 	case "year":
-		return today.AddDate(-1, 0, 0), nil
+		return sameDateMonthsAgo(today, 12), nil
 	case "all":
 		return time.Time{}, nil
 	default:
 		return time.Time{}, fmt.Errorf("invalid period: %s (use week, month, year, or all)", period)
 	}
+}
+
+// sameDateMonthsAgo returns noon on the local date of today, the given number of
+// months earlier, or on the last day of that month if it is too short to have
+// the date. AddDate would go on into the next month: from March 31 to March 3.
+func sameDateMonthsAgo(today time.Time, months int) time.Time {
+	y, m, d := today.Local().Date()
+	m -= time.Month(months)
+	lastDay := time.Date(y, m+1, 0, 12, 0, 0, 0, time.Local).Day()
+	return time.Date(y, m, min(d, lastDay), 12, 0, 0, 0, time.Local)
 }
 
 // inPeriod reports whether t is in the period from start to end: on start's
