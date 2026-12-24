@@ -565,6 +565,7 @@ $ hevycli workout list --limit 1 --output json
 
 ```json
 {
+  "count": 1,
   "workouts": [
     {
       "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
@@ -572,12 +573,8 @@ $ hevycli workout list --limit 1 --output json
       "description": "Chest, shoulders, triceps",
       "start_time": "2024-12-17T10:00:00Z",
       "end_time": "2024-12-17T11:15:00Z",
-      "duration_minutes": 75,
       "created_at": "2024-12-17T11:16:00Z",
       "updated_at": "2024-12-17T11:16:00Z",
-      "exercise_count": 5,
-      "total_sets": 20,
-      "total_volume_kg": 5400.0,
       "exercises": [
         {
           "index": 0,
@@ -586,31 +583,26 @@ $ hevycli workout list --limit 1 --output json
           "sets": [
             {
               "index": 0,
-              "set_type": "warmup",
-              "weight_kg": 60.0,
-              "reps": 10,
-              "rpe": null
+              "type": "warmup",
+              "weight_kg": 60,
+              "reps": 10
             },
             {
               "index": 1,
-              "set_type": "normal",
-              "weight_kg": 100.0,
+              "type": "normal",
+              "weight_kg": 100,
               "reps": 8,
-              "rpe": 8.0
+              "rpe": 8
             }
           ]
         }
       ]
     }
-  ],
-  "pagination": {
-    "page": 1,
-    "page_size": 1,
-    "total_count": 127,
-    "has_more": true
-  }
+  ]
 }
 ```
+
+`count` is the number of workouts in this output, not in the account. Optional fields without a value, such as the RPE of the first set, are left out.
 
 ### 7.3 Plain Text Format (Minimal, Scriptable)
 
