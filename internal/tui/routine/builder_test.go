@@ -311,3 +311,93 @@ func TestBuilderShowsConfirmScreenAgainAfterFailedSave(t *testing.T) {
 	assert.Contains(t, m.View(), "Error: no network")
 	assert.Contains(t, m.View(), "Save Routine?")
 }
+
+// savingBuilder returns a builder whose create request, cmd, has been asked for
+// but not answered yet.
+func savingBuilder(t *testing.T, client *api.Client) (m tea.Model, cmd tea.Cmd) {
+	t.Helper()
+	m = NewBuilderModel(client)
+	m, _ = m.Update(templatesLoadedMsg{templates: []api.ExerciseTemplate{{ID: "T1", Title: "Bench Press"}}})
+	m = typeText(m, "Push")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "s")
+	m, cmd = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, cmd, "the builder must send the create request")
+	require.Contains(t, m.View(), "Loading...")
+	return m, cmd
+}
+
+// While the routine is saved no screen shows, so keys must change nothing: if
+// saving fails, the confirm screen comes back as the user left it.
+func TestBuilderIgnoresKeysWhileSaving(t *testing.T) {
+	text := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	esc, enter := tea.KeyMsg{Type: tea.KeyEsc}, tea.KeyMsg{Type: tea.KeyEnter}
+	for name, keys := range map[string][]tea.KeyMsg{
+		"esc":                     {esc},
+		"esc to before the title": {esc, esc, esc},
+		"delete the exercise":     {esc, text("d")},
+		"add an exercise":         {esc, text("a"), enter},
+		"edit the exercise":       {esc, enter, text("7"), enter},
+		"change the title":        {esc, esc, text("x"), enter, text("s")},
+		"text spelling ctrl+c":    {text("ctrl+c")},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, _ := savingBuilder(t, api.NewClient("k"))
+			for _, key := range keys {
+				var cmd tea.Cmd
+				m, cmd = m.Update(key)
+				assert.Nil(t, cmd, "%q must start nothing", key)
+			}
+			assert.Contains(t, m.View(), "Loading...")
+
+			m, _ = m.Update(errMsg{err: fmt.Errorf("no network")})
+			assert.Contains(t, m.View(), "Save Routine?")
+			assert.Contains(t, m.View(), "Title: Push\n")
+			assert.Contains(t, m.View(), "Exercises: 1\n")
+			assert.Contains(t, m.View(), "1. Bench Press (3 sets)")
+		})
+	}
+}
+
+// Ctrl+C still quits while the routine is saved, or a slow request would trap
+// the user.
+func TestBuilderQuitsWithCtrlCWhileSaving(t *testing.T) {
+	m, _ := savingBuilder(t, api.NewClient("k"))
+	_, cmd := m.Update(tea.KeyMsg{Type: tea.KeyCtrlC})
+	require.NotNil(t, cmd)
+	assert.Equal(t, tea.QuitMsg{}, cmd())
+}
+
+// Enter pressed again while the routine is saved must not create it twice, but
+// after a failed save it must try again.
+func TestBuilderSendsOneCreateRequestPerSave(t *testing.T) {
+	posts := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		posts++
+		w.Header().Set("Content-Type", "application/json")
+		if posts == 1 {
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprint(w, `{"error": "refused"}`)
+			return
+		}
+		fmt.Fprint(w, `{"routine": {"id": "R1", "title": "Push"}}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	m, save := savingBuilder(t, api.NewClient("k", api.WithBaseURL(srv.URL)))
+	m, again := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	assert.Nil(t, again, "a second Enter must not send a second request")
+
+	m, _ = m.Update(save())
+	assert.Contains(t, m.View(), "Save Routine?")
+	assert.Equal(t, 1, posts)
+
+	m, retry := m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	require.NotNil(t, retry, "a failed save can be tried again")
+	m, _ = m.Update(retry())
+	assert.Equal(t, 2, posts)
+	require.NotNil(t, m.(BuilderModel).CreatedRoutine())
+	assert.Equal(t, "R1", m.(BuilderModel).CreatedRoutine().ID)
+}
