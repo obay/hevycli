@@ -137,6 +137,7 @@ func init() {
 	rootCmd.AddCommand(versionCmd)
 
 	rejectUnknownSubcommands(rootCmd)
+	rejectExtraArgs(rootCmd)
 }
 
 // rejectUnknownSubcommands makes every command group below root fail on an
@@ -153,6 +154,28 @@ func rejectUnknownSubcommands(root *cobra.Command) {
 		}
 		rejectUnknownSubcommands(c)
 	}
+}
+
+// rejectExtraArgs makes every command below root that sets no Args validator
+// fail when it is given an argument. Without this, cobra ignores the argument,
+// so "workout list 2026-12-01", with --since forgotten, would list everything.
+// A command that takes arguments must therefore set Args.
+func rejectExtraArgs(root *cobra.Command) {
+	for _, c := range root.Commands() {
+		if c.Args == nil {
+			c.Args = noArgs
+		}
+		rejectExtraArgs(c)
+	}
+}
+
+// noArgs is cobra.NoArgs with an error that fits a command without
+// subcommands: cobra's calls the argument an unknown command.
+func noArgs(cmd *cobra.Command, args []string) error {
+	if len(args) > 0 {
+		return fmt.Errorf("unexpected argument %q: %q takes no arguments", args[0], cmd.CommandPath())
+	}
+	return nil
 }
 
 // initializeApp loads configuration and sets up the formatter
