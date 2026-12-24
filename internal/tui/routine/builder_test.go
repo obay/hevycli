@@ -246,3 +246,25 @@ func TestBuilderSearchTypedWhileLoadingApplies(t *testing.T) {
 	}})
 	assert.Contains(t, m.View(), "1 exercises found")
 }
+
+// A title of nothing but spaces is no title: Enter must stay on the title
+// screen, and a real title typed after it must still work.
+func TestBuilderRefusesBlankTitle(t *testing.T) {
+	m := newBuilder("Bench Press")
+	m = typeText(m, "  ")
+	m = press(m, tea.KeyEnter, 1)
+	assert.Contains(t, m.View(), "enter continue", "the title screen stays open")
+	assert.Empty(t, m.(BuilderModel).title)
+
+	m = typeText(m, "Legs")
+	m = press(m, tea.KeyEnter, 1)
+	assert.Contains(t, m.View(), "[a] add exercise")
+}
+
+// Spaces around the title are dropped; spaces inside it are kept.
+func TestBuilderTrimsTitle(t *testing.T) {
+	m := newBuilder("Bench Press")
+	m = typeText(m, "  Leg  day ")
+	m = press(m, tea.KeyEnter, 1)
+	assert.Equal(t, "Leg  day", m.(BuilderModel).title)
+}
