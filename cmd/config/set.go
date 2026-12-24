@@ -149,7 +149,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 			client := api.NewClient(value, api.WithBaseURL(cfg.GetBaseURL()))
 			if err := client.ValidateAuth(); err != nil {
 				fmt.Println("FAILED")
-				return fmt.Errorf("invalid API key: %w", err)
+				return keyCheckError(err)
 			}
 			fmt.Println("OK")
 		}
