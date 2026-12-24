@@ -71,24 +71,27 @@ func (c apiClient) fetch(path string) (object, error) {
 	var status int
 	var statusText string
 	var body []byte
-	err := c.limit.do(func() (limited bool, err error) {
+	err := c.limit.do(func() (outcome, error) {
 		req, err := http.NewRequest(http.MethodGet, c.base+path, nil)
 		if err != nil {
-			return false, requestError(path, err)
+			return answered, requestError(path, err)
 		}
 		req.Header.Set("api-key", c.key)
 		client := http.Client{Timeout: 30 * time.Second}
 		resp, err := client.Do(req)
 		if err != nil {
-			return false, requestError(path, err)
+			return unreachable, requestError(path, err)
 		}
 		body, err = io.ReadAll(resp.Body)
 		_ = resp.Body.Close()
 		if err != nil {
-			return false, requestError(path, err)
+			return unreachable, requestError(path, err)
 		}
 		status, statusText = resp.StatusCode, resp.Status
-		return status == http.StatusTooManyRequests, nil
+		if status == http.StatusTooManyRequests {
+			return limited, nil
+		}
+		return answered, nil
 	})
 	if err != nil {
 		return nil, err

@@ -129,25 +129,32 @@ type Result struct {
 
 // Run checks args against the allowlist and only then starts the binary. A
 // non-zero exit is reported in Result, not as an error, except for a rate
-// limit: Run waits that out and starts the command again. Stdin is empty, so a
-// command that would prompt fails instead of waiting.
+// limit: Run waits that out and starts the command again. It also starts the
+// command once more after a network failure. Stdin is empty, so a command that
+// would prompt fails instead of waiting.
 func (r Runner) Run(args ...string) (Result, error) {
 	if err := CheckReadOnly(args); err != nil {
 		return Result{}, err
 	}
 	var res Result
-	err := r.Limit.do(func() (limited bool, err error) {
+	err := r.Limit.do(func() (outcome, error) {
 		var stdout, stderr bytes.Buffer
 		cmd := exec.Command(r.Bin, args...)
 		cmd.Env = r.Env
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
-		err = cmd.Run()
+		err := cmd.Run()
 		var exit *exec.ExitError
 		if err != nil && !errors.As(err, &exit) {
-			return false, err
+			return answered, err
 		}
 		res = Result{stdout.String(), stderr.String(), cmd.ProcessState.ExitCode()}
-		return res.ExitCode == cliRateLimited, nil
+		switch res.ExitCode {
+		case cliRateLimited:
+			return limited, nil
+		case cliNetworkError:
+			return unreachable, nil
+		}
+		return answered, nil
 	})
 	if err != nil {
 		return Result{}, err
