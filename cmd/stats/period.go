@@ -8,7 +8,8 @@ import (
 
 // periodStart returns noon on the first local day of the period named by
 // --period, for a command that runs at now. The whole day is in the period:
-// compare with inPeriod, not with the time itself.
+// compare with inPeriod, not with the time itself. For "all" it returns the zero
+// time, which is before every workout.
 func periodStart(period string, now time.Time) (time.Time, error) {
 	today := localNoon(now)
 	switch period {
@@ -19,7 +20,7 @@ func periodStart(period string, now time.Time) (time.Time, error) {
 	case "year":
 		return today.AddDate(-1, 0, 0), nil
 	case "all":
-		return time.Date(2000, 1, 1, 12, 0, 0, 0, time.Local), nil
+		return time.Time{}, nil
 	default:
 		return time.Time{}, fmt.Errorf("invalid period: %s (use week, month, year, or all)", period)
 	}
