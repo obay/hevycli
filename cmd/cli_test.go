@@ -109,6 +109,12 @@ func (c *cli) run(args ...string) cliResult {
 		// Keep the developer's own options; the last one given wins.
 		"GORACE="+strings.TrimSpace(os.Getenv("GORACE")+" atexit_sleep_ms=0"),
 	)
+	collectCoverage := func() {}
+	if testing.CoverMode() != "" {
+		var dir string
+		dir, collectCoverage = privateCoverDir(c.t)
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+dir)
+	}
 	cmd.Env = append(cmd.Env, c.env...)
 
 	var stdout, stderr bytes.Buffer
@@ -121,10 +127,39 @@ func (c *cli) run(args ...string) cliResult {
 	if err != nil && !errors.As(err, &exitErr) {
 		require.NoError(c.t, err)
 	}
+	collectCoverage()
 	return cliResult{
 		exitCode: cmd.ProcessState.ExitCode(),
 		stdout:   stdout.String(),
 		stderr:   stderr.String(),
+	}
+}
+
+// privateCoverDir returns a coverage directory for one child process, and a
+// function that moves its files to the directory go test reads.
+//
+// Children must not write to that one directly. On exit, each writes Go's
+// coverage meta-data through a temporary file named after the time alone. The
+// macOS clock ticks in microseconds, so two children can pick the same name;
+// the second rename then fails, and Go prints "coverage meta-data emit failed"
+// to the child's stderr.
+func privateCoverDir(t *testing.T) (dir string, collect func()) {
+	t.Helper()
+	shared := os.Getenv("GOCOVERDIR")
+	if shared == "" {
+		return t.TempDir(), func() {}
+	}
+	// Inside shared, so that the files can be renamed into place.
+	dir, err := os.MkdirTemp(shared, "cli-")
+	require.NoError(t, err)
+	return dir, func() {
+		t.Helper()
+		files, err := os.ReadDir(dir)
+		require.NoError(t, err)
+		for _, f := range files {
+			require.NoError(t, os.Rename(filepath.Join(dir, f.Name()), filepath.Join(shared, f.Name())))
+		}
+		require.NoError(t, os.Remove(dir))
 	}
 }
 
