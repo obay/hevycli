@@ -532,6 +532,22 @@ type RoutineFolderResponse struct {
 	RoutineFolder RoutineFolder `json:"routine_folder"`
 }
 
+// UnmarshalJSON accepts a bare folder (the spec) and {"routine_folder": {...}}.
+// CreateRoutineFolder rejects a folder without an ID.
+func (r *RoutineFolderResponse) UnmarshalJSON(data []byte) error {
+	var wrapper struct {
+		RoutineFolder json.RawMessage `json:"routine_folder"`
+	}
+	if err := json.Unmarshal(data, &wrapper); err != nil {
+		return err
+	}
+	raw := wrapper.RoutineFolder
+	if missing(raw) {
+		raw = data // bare folder
+	}
+	return json.Unmarshal(raw, &r.RoutineFolder)
+}
+
 // ---- Custom Exercise Types ----
 
 // ExerciseType represents the type of exercise tracking
@@ -606,4 +622,41 @@ type CreateCustomExerciseData struct {
 // ExerciseTemplateResponse represents the response from POST /exercise_templates
 type ExerciseTemplateResponse struct {
 	ExerciseTemplate ExerciseTemplate `json:"exercise_template"`
+}
+
+// UnmarshalJSON accepts {"id": <integer>} (the spec), a bare template and
+// {"exercise_template": {...}}. The ID may be a number or a string.
+// CreateCustomExercise rejects a template without an ID.
+func (r *ExerciseTemplateResponse) UnmarshalJSON(data []byte) error {
+	var wrapper struct {
+		ExerciseTemplate json.RawMessage `json:"exercise_template"`
+	}
+	if err := json.Unmarshal(data, &wrapper); err != nil {
+		return err
+	}
+	raw := wrapper.ExerciseTemplate
+	if missing(raw) {
+		raw = data // bare template, or only its ID
+	}
+	type plain ExerciseTemplate
+	var template struct {
+		plain
+		ID json.RawMessage `json:"id"` // takes precedence over plain.ID
+	}
+	if err := json.Unmarshal(raw, &template); err != nil {
+		return err
+	}
+	r.ExerciseTemplate = ExerciseTemplate(template.plain)
+	if missing(template.ID) {
+		return nil
+	}
+	if template.ID[0] == '"' {
+		return json.Unmarshal(template.ID, &r.ExerciseTemplate.ID)
+	}
+	var id json.Number
+	if err := json.Unmarshal(template.ID, &id); err != nil {
+		return err
+	}
+	r.ExerciseTemplate.ID = id.String()
+	return nil
 }
