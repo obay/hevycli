@@ -2,22 +2,38 @@ package stats
 
 import (
 	"fmt"
+	"math"
 	"time"
 )
 
-// periodStart returns where the period named by --period starts, for a command
-// that runs at now.
+// periodStart returns noon on the first local day of the period named by
+// --period, for a command that runs at now. The whole day is in the period:
+// compare with inPeriod, not with the time itself.
 func periodStart(period string, now time.Time) (time.Time, error) {
+	today := localNoon(now)
 	switch period {
 	case "week":
-		return now.AddDate(0, 0, -7), nil
+		return today.AddDate(0, 0, -7), nil
 	case "month":
-		return now.AddDate(0, -1, 0), nil
+		return today.AddDate(0, -1, 0), nil
 	case "year":
-		return now.AddDate(-1, 0, 0), nil
+		return today.AddDate(-1, 0, 0), nil
 	case "all":
-		return time.Date(2000, 1, 1, 0, 0, 0, 0, time.Local), nil
+		return time.Date(2000, 1, 1, 12, 0, 0, 0, time.Local), nil
 	default:
 		return time.Time{}, fmt.Errorf("invalid period: %s (use week, month, year, or all)", period)
 	}
+}
+
+// inPeriod reports whether t is in the period from start to end: on start's
+// local day or later, and not after end. It compares days, because midnight
+// does not exist on every day in every timezone.
+func inPeriod(t, start, end time.Time) bool {
+	return localDay(t) >= localDay(start) && !t.After(end)
+}
+
+// periodDays returns the number of local days from start to end, counting both.
+func periodDays(start, end time.Time) int {
+	// Round: a day is 23 or 25 hours long where clocks change.
+	return int(math.Round(localNoon(end).Sub(localNoon(start)).Hours()/24)) + 1
 }
