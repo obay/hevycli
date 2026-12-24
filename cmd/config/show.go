@@ -2,11 +2,14 @@ package config
 
 import (
 	"fmt"
+	"os"
 
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 
 	"github.com/obay/hevycli/internal/cmdutil"
+	"github.com/obay/hevycli/internal/config"
+	"github.com/obay/hevycli/internal/output"
 )
 
 var showSecrets bool
@@ -17,7 +20,9 @@ var showCmd = &cobra.Command{
 	Long: `Display the current hevycli configuration values.
 
 By default, sensitive values like the API key are masked.
-Use --show-secrets to reveal them.`,
+Use --show-secrets to reveal them.
+
+The output is YAML, or JSON with --output json.`,
 	RunE: runShow,
 }
 
@@ -45,6 +50,16 @@ func runShow(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	outputFmt := cfg.Display.OutputFormat
+	if cmd.Flags().Changed("output") {
+		outputFmt, _ = cmd.Flags().GetString("output")
+	}
+
+	if outputFmt == "json" {
+		formatter := output.NewFormatter(output.Options{Format: output.FormatJSON})
+		return output.Print(formatter, newConfigJSON(cmd, displayCfg), os.Stdout)
+	}
+
 	out, err := yaml.Marshal(displayCfg)
 	if err != nil {
 		return fmt.Errorf("failed to format config: %w", err)
@@ -59,4 +74,36 @@ func runShow(cmd *cobra.Command, args []string) error {
 	fmt.Print(string(out))
 
 	return nil
+}
+
+// configJSON is the JSON output of config show. The settings have the same
+// names as in the config file.
+type configJSON struct {
+	ConfigFile *string     `json:"config_file"` // null without a home directory
+	API        apiJSON     `json:"api"`
+	Display    displayJSON `json:"display"`
+}
+
+type apiJSON struct {
+	Key     string `json:"key"`
+	BaseURL string `json:"base_url"`
+}
+
+type displayJSON struct {
+	OutputFormat string `json:"output_format"`
+	Color        bool   `json:"color"`
+	Units        string `json:"units"`
+	DateFormat   string `json:"date_format"`
+	TimeFormat   string `json:"time_format"`
+}
+
+func newConfigJSON(cmd *cobra.Command, cfg config.Config) configJSON {
+	out := configJSON{
+		API:     apiJSON(cfg.API),
+		Display: displayJSON(cfg.Display),
+	}
+	if path, err := configFile(cmd); err == nil {
+		out.ConfigFile = &path
+	}
+	return out
 }
