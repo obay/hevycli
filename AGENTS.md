@@ -47,6 +47,7 @@ HEVYCLI_API_KEY=<key> make e2e-live REPO=/path/to/checkout   # another checkout,
 ```
 
 - **`RUN INVALID` means Hevy's rate limit did not lift, not that hevycli is broken.** The suite waits out a limit for up to 10 minutes in total. After that it skips what it could not check and fails with that message. Run it again later, and do not record the run as a result.
+- **One network failure is tried again, a repeated one fails the check.** A timeout or a dropped connection gets one more try, at most 5 times in a run, and each is logged as `network failure`. A check that still fails with `NETWORK_ERROR` or exit code 5 points at the network first: run the suite again before blaming hevycli.
 - **Do not run it twice in a row or in two sessions at once.** The limit seems to apply to the whole machine, so runs slow each other down.
 - **Keep the key out of files and shell history.** With 1Password: `HEVYCLI_API_KEY='op://<vault>/<item>/<field>' op run -- make e2e-live`.
 - **The account is somebody's real training history, so only read commands run.** `e2e/guard.go` holds the allowlist and refuses anything else before the binary starts. Never add a command that writes; prove writes with `httptest` and raw JSON fixtures.

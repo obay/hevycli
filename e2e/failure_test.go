@@ -5,7 +5,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
-	"time"
 )
 
 // AGENTS.md promises that failures name fields and positions, never values.
@@ -82,7 +81,7 @@ func TestFetch_FailureNamesNoValues(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			srv := httptest.NewServer(tc.handler)
 			defer srv.Close()
-			_, err := apiClient{base: srv.URL, key: secretKey, limit: newRateLimit(t, time.Sleep)}.fetch(tc.path)
+			_, err := apiClient{base: srv.URL, key: secretKey, limit: newRateLimit(t, noSleep)}.fetch(tc.path)
 			if err == nil {
 				t.Fatal("no error")
 			}
