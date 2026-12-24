@@ -22,7 +22,7 @@ func inputFile(t *testing.T, content string) string {
 	return path
 }
 
-// assertTitleRefused runs a create command and checks that it fails with
+// assertTitleRefused runs a create or update command and checks that it fails with
 // wantErr and sends nothing to the API.
 func assertTitleRefused(t *testing.T, wantErr string, args ...string) {
 	t.Helper()
@@ -35,7 +35,7 @@ func assertTitleRefused(t *testing.T, wantErr string, args ...string) {
 	assert.Empty(t, server.requestKeys(), "a request was sent")
 }
 
-// sentTitle runs a create command and returns the title it sends inside the
+// sentTitle runs a create or update command and returns the title it sends inside the
 // JSON object named record.
 func sentTitle(t *testing.T, record string, args ...string) string {
 	t.Helper()
@@ -117,4 +117,28 @@ func TestRoutineCreateTrimsTitle(t *testing.T) {
 
 	assert.Equal(t, "Push Day", sentTitle(t, "routine", "routine", "create", "--file", file))
 	assert.Equal(t, "Pull Day", sentTitle(t, "routine", "routine", "create", "--file", file, "--title", " Pull Day "))
+}
+
+func TestWorkoutCreateRefusesBlankTitle(t *testing.T) {
+	const wantErr = "workout title cannot be empty"
+	named := inputFile(t, `{"workout":{"title":"Leg Day","start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z","exercises":[]}}`)
+	blank := inputFile(t, `{"workout":{"title":"   ","start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z","exercises":[]}}`)
+	missing := inputFile(t, `{"workout":{"start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z","exercises":[]}}`)
+
+	t.Run("file", func(t *testing.T) {
+		assertTitleRefused(t, wantErr, "workout", "create", "--file", blank)
+	})
+	t.Run("file without a title", func(t *testing.T) {
+		assertTitleRefused(t, wantErr, "workout", "create", "--file", missing)
+	})
+	t.Run("flag over file", func(t *testing.T) {
+		assertTitleRefused(t, wantErr, "workout", "create", "--file", named, "--title", "   ")
+	})
+}
+
+func TestWorkoutCreateTrimsTitle(t *testing.T) {
+	file := inputFile(t, `{"workout":{"title":" Leg Day  ","start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z","exercises":[]}}`)
+
+	assert.Equal(t, "Leg Day", sentTitle(t, "workout", "workout", "create", "--file", file))
+	assert.Equal(t, "Arm Day", sentTitle(t, "workout", "workout", "create", "--file", file, "--title", " Arm Day "))
 }
