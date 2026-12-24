@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 
 	"github.com/spf13/cobra"
@@ -13,6 +14,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/config"
 )
 
 func TestFilterByFolder(t *testing.T) {
@@ -229,4 +231,26 @@ func TestFetchRoutinesOutOfRangePage(t *testing.T) {
 	require.NoError(t, err)
 	assert.NotNil(t, got)
 	assert.Empty(t, got)
+}
+
+// HEV-137: titles are cut by characters, so a cut never leaves half an
+// accented letter or emoji, and only titles over 30 characters are cut.
+func TestRoutineTableCutsLongTitlesByCharacter(t *testing.T) {
+	tests := []struct {
+		name  string
+		title string
+		want  string
+	}{
+		{"accented, 31 characters", strings.Repeat("é", 31), strings.Repeat("é", 27) + "..."},
+		{"emoji at the cut", strings.Repeat("a", 26) + "💪💪💪💪💪", strings.Repeat("a", 26) + "💪..."},
+		{"accented, 30 characters", strings.Repeat("é", 30), strings.Repeat("é", 30)},
+		{"ASCII, 31 characters", strings.Repeat("a", 31), strings.Repeat("a", 27) + "..."},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rows := routineTable([]api.Routine{{ID: "r1", Title: tt.title}}, &config.Config{}).Rows()
+			require.Len(t, rows, 1)
+			assert.Equal(t, tt.want, rows[0][1])
+		})
+	}
 }
