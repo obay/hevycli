@@ -884,15 +884,6 @@ hevycli stats records --limit 5 --output json
 {
   "personal_records": [
     {
-      "exercise": "Bench Press (Barbell)",
-      "record_type": "weight",
-      "value": 110.0,
-      "unit": "kg",
-      "reps": 5,
-      "date": "2024-12-15",
-      "workout_id": "abc123"
-    },
-    {
       "exercise": "Squat (Barbell)",
       "record_type": "weight",
       "value": 140.0,
@@ -900,6 +891,15 @@ hevycli stats records --limit 5 --output json
       "reps": 5,
       "date": "2024-12-10",
       "workout_id": "def456"
+    },
+    {
+      "exercise": "Bench Press (Barbell)",
+      "record_type": "weight",
+      "value": 110.0,
+      "unit": "kg",
+      "reps": 5,
+      "date": "2024-12-15",
+      "workout_id": "abc123"
     }
   ]
 }
