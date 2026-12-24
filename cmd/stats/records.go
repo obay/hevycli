@@ -39,7 +39,7 @@ func init() {
 	recordsCmd.Flags().StringVar(&recordsExercise, "exercise", "",
 		"filter by exercise name")
 	recordsCmd.Flags().IntVar(&recordsLimit, "limit", 10,
-		"number of records to show")
+		"number of records to show (1 or more)")
 }
 
 // PersonalRecord represents a personal record
@@ -59,6 +59,10 @@ type RecordsData struct {
 }
 
 func runRecords(cmd *cobra.Command, args []string) error {
+	if recordsLimit < 1 {
+		return fmt.Errorf("invalid --limit %d: must be a positive integer", recordsLimit)
+	}
+
 	client, cfg, err := cmdutil.NewClient(cmd)
 	if err != nil {
 		return err
