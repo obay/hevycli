@@ -6,11 +6,12 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
 	"github.com/stretchr/testify/assert"
 )
 
-// HEV-162: exercise names are cut by characters, so a cut never leaves half an
-// accented letter or emoji, and only names over 32 characters are cut.
+// HEV-162, HEV-163: exercise names are cut by visible characters, so a cut never leaves half an
+// accented letter or emoji, and only names over 32 columns are cut.
 func TestStatsRecordsCutsLongNamesByCharacter(t *testing.T) {
 	tests := []struct {
 		name     string
@@ -18,7 +19,10 @@ func TestStatsRecordsCutsLongNamesByCharacter(t *testing.T) {
 		want     string
 	}{
 		{"accented, 33 characters", strings.Repeat("é", 33), strings.Repeat("é", 29) + "..."},
-		{"emoji at the cut", strings.Repeat("a", 28) + "💪💪💪💪💪", strings.Repeat("a", 28) + "💪..."},
+		{"emoji at the cut", strings.Repeat("a", 27) + "💪💪💪💪💪", strings.Repeat("a", 27) + "💪..."},
+		{"flag at the cut", strings.Repeat("a", 28) + "🇨🇦🇨🇦🇨🇦", strings.Repeat("a", 28) + "..."},
+		{"separate accents that fit", strings.Repeat("e\u0301", 32), strings.Repeat("e\u0301", 32)},
+		{"double-width characters", strings.Repeat("腕", 32), strings.Repeat("腕", 14) + "..."},
 		{"accented, 32 characters", strings.Repeat("é", 32), strings.Repeat("é", 32)},
 		{"ASCII, 33 characters", strings.Repeat("a", 33), strings.Repeat("a", 29) + "..."},
 	}
@@ -33,8 +37,9 @@ func TestStatsRecordsCutsLongNamesByCharacter(t *testing.T) {
 			res := newCLI(t, server.URL).run("stats", "records", "-o", "table")
 
 			assert.Zero(t, res.exitCode, "stderr: %s", res.stderr)
-			// Every name fills the 32-character column, so the type follows it.
-			assert.Contains(t, res.stdout, "\n   "+tt.want+"  weight ")
+			// The type starts in the same place whatever the name is made of.
+			gap := strings.Repeat(" ", 32-lipgloss.Width(tt.want)+2)
+			assert.Contains(t, res.stdout, "\n   "+tt.want+gap+"weight ")
 		})
 	}
 }

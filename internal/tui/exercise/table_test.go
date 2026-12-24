@@ -29,8 +29,8 @@ func TestTableModelSelectsTemplateOnLastPage(t *testing.T) {
 	assert.Equal(t, []int{100, 100, 100, 100, 100, 100, 100}, *pageSizes)
 }
 
-// HEV-137: titles are cut by characters, so a cut never leaves half an
-// accented letter or emoji, and only titles over 38 characters are cut.
+// HEV-137, HEV-163: titles are cut by visible characters, so a cut never leaves half an
+// accented letter or emoji, and only titles over 38 columns are cut.
 func TestTableModelCutsLongTitlesByCharacter(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -38,7 +38,10 @@ func TestTableModelCutsLongTitlesByCharacter(t *testing.T) {
 		want  string
 	}{
 		{"accented, 39 characters", strings.Repeat("é", 39), strings.Repeat("é", 35) + "..."},
-		{"emoji at the cut", strings.Repeat("a", 34) + "💪💪💪💪💪", strings.Repeat("a", 34) + "💪..."},
+		{"emoji at the cut", strings.Repeat("a", 33) + "💪💪💪💪💪", strings.Repeat("a", 33) + "💪..."},
+		{"flag at the cut", strings.Repeat("a", 34) + "🇨🇦🇨🇦🇨🇦", strings.Repeat("a", 34) + "..."},
+		{"separate accents that fit", strings.Repeat("e\u0301", 38), strings.Repeat("e\u0301", 38)},
+		{"double-width characters", strings.Repeat("腕", 38), strings.Repeat("腕", 17) + "..."},
 		{"accented, 38 characters", strings.Repeat("é", 38), strings.Repeat("é", 38)},
 		{"ASCII, 39 characters", strings.Repeat("a", 39), strings.Repeat("a", 35) + "..."},
 	}

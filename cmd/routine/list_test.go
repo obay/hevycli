@@ -233,8 +233,8 @@ func TestFetchRoutinesOutOfRangePage(t *testing.T) {
 	assert.Empty(t, got)
 }
 
-// HEV-137: titles are cut by characters, so a cut never leaves half an
-// accented letter or emoji, and only titles over 30 characters are cut.
+// HEV-137, HEV-163: titles are cut by visible characters, so a cut never leaves half an
+// accented letter or emoji, and only titles over 30 columns are cut.
 func TestRoutineTableCutsLongTitlesByCharacter(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -242,7 +242,10 @@ func TestRoutineTableCutsLongTitlesByCharacter(t *testing.T) {
 		want  string
 	}{
 		{"accented, 31 characters", strings.Repeat("é", 31), strings.Repeat("é", 27) + "..."},
-		{"emoji at the cut", strings.Repeat("a", 26) + "💪💪💪💪💪", strings.Repeat("a", 26) + "💪..."},
+		{"emoji at the cut", strings.Repeat("a", 25) + "💪💪💪💪💪", strings.Repeat("a", 25) + "💪..."},
+		{"flag at the cut", strings.Repeat("a", 26) + "🇨🇦🇨🇦🇨🇦", strings.Repeat("a", 26) + "..."},
+		{"separate accents that fit", strings.Repeat("e\u0301", 30), strings.Repeat("e\u0301", 30)},
+		{"double-width characters", strings.Repeat("腕", 30), strings.Repeat("腕", 13) + "..."},
 		{"accented, 30 characters", strings.Repeat("é", 30), strings.Repeat("é", 30)},
 		{"ASCII, 31 characters", strings.Repeat("a", 31), strings.Repeat("a", 27) + "..."},
 	}

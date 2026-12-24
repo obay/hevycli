@@ -10,9 +10,9 @@ import (
 	"github.com/obay/hevycli/internal/api"
 )
 
-// HEV-162: names in the exercise list are cut by characters, so a cut never
-// leaves half an accented letter or emoji, and only names over 18 characters
-// are cut.
+// HEV-162, HEV-163: names in the exercise list are cut by visible characters, so a cut never
+// leaves half an accented letter or emoji, and only names over 18 columns are
+// cut.
 func TestSessionExerciseListCutsLongNamesByCharacter(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -20,7 +20,10 @@ func TestSessionExerciseListCutsLongNamesByCharacter(t *testing.T) {
 		want  string
 	}{
 		{"accented, 19 characters", strings.Repeat("é", 19), strings.Repeat("é", 15) + "..."},
-		{"emoji at the cut", strings.Repeat("a", 14) + "💪💪💪💪💪", strings.Repeat("a", 14) + "💪..."},
+		{"emoji at the cut", strings.Repeat("a", 13) + "💪💪💪💪💪", strings.Repeat("a", 13) + "💪..."},
+		{"flag at the cut", strings.Repeat("a", 14) + "🇨🇦🇨🇦🇨🇦", strings.Repeat("a", 14) + "..."},
+		{"separate accents that fit", strings.Repeat("e\u0301", 18), strings.Repeat("e\u0301", 18)},
+		{"double-width characters", strings.Repeat("腕", 18), strings.Repeat("腕", 7) + "..."},
 		{"accented, 18 characters", strings.Repeat("é", 18), strings.Repeat("é", 18)},
 		{"ASCII, 19 characters", strings.Repeat("a", 19), strings.Repeat("a", 15) + "..."},
 	}
