@@ -203,9 +203,10 @@ func (r *WorkoutsResponse) UnmarshalJSON(data []byte) error {
 	return json.Unmarshal(data, (*plain)(r))
 }
 
-// WorkoutCountResponse represents the /workouts/count endpoint response
+// WorkoutCountResponse represents the /workouts/count endpoint response.
+// WorkoutCount is nil when the response has no count, which is not a count of 0.
 type WorkoutCountResponse struct {
-	WorkoutCount int `json:"workout_count"`
+	WorkoutCount *int `json:"workout_count"`
 }
 
 // RoutinesResponse represents the /routines endpoint response
