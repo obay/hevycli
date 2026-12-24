@@ -416,8 +416,8 @@ func (m SessionModel) renderExerciseList() string {
 		}
 
 		name := ex.Template.Title
-		if len(name) > 18 {
-			name = name[:15] + "..."
+		if r := []rune(name); len(r) > 18 {
+			name = string(r[:15]) + "..."
 		}
 
 		b.WriteString(fmt.Sprintf("%s%s %s\n", prefix, status, style.Render(name)))

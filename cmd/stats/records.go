@@ -276,8 +276,8 @@ func printRecordsTable(data RecordsData) {
 
 	for _, pr := range data.PersonalRecords {
 		exercise := pr.Exercise
-		if len(exercise) > 32 {
-			exercise = exercise[:29] + "..."
+		if r := []rune(exercise); len(r) > 32 {
+			exercise = string(r[:29]) + "..."
 		}
 
 		recordType := pr.RecordType
