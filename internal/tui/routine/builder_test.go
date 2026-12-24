@@ -268,3 +268,26 @@ func TestBuilderTrimsTitle(t *testing.T) {
 	m = press(m, tea.KeyEnter, 1)
 	assert.Equal(t, "Leg  day", m.(BuilderModel).title)
 }
+
+// Keys work while the exercises load, so every screen they reach must show.
+func TestBuilderShowsScreensWhileLoading(t *testing.T) {
+	var m tea.Model = NewBuilderModel(api.NewClient("k"))
+	assert.Contains(t, m.View(), "enter continue", "the title screen shows from the start")
+
+	m = typeText(m, "Legs")
+	assert.Contains(t, m.View(), "Legs", "the typed title shows")
+
+	m = press(m, tea.KeyEnter, 1)
+	assert.Contains(t, m.View(), "[a] add exercise")
+
+	m = typeText(m, "a")
+	m = typeText(m, "dead")
+	assert.Contains(t, m.View(), "Search: ")
+	assert.Contains(t, m.View(), "dead", "the typed search shows")
+	assert.Contains(t, m.View(), "Loading exercises...")
+	assert.NotContains(t, m.View(), "0 exercises found", "nothing has been searched yet")
+
+	m, _ = m.Update(templatesLoadedMsg{templates: []api.ExerciseTemplate{{ID: "T1", Title: "Dead Bug"}}})
+	assert.Contains(t, m.View(), "1 exercises found")
+	assert.NotContains(t, m.View(), "Loading")
+}
