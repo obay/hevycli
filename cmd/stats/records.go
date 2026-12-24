@@ -26,7 +26,6 @@ var recordsCmd = &cobra.Command{
 Record types:
   - Max weight lifted
   - Estimated 1RM (one-rep max)
-  - Max volume in a single session
 
 Examples:
   hevycli stats records                        # Top 10 PRs
@@ -115,10 +114,6 @@ type exerciseRecord struct {
 	max1RMReps int
 	max1RMDate string
 	max1RMWID  string
-
-	maxVolume     float64
-	maxVolumeDate string
-	maxVolumeWID  string
 }
 
 func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) RecordsData {
@@ -142,7 +137,6 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 			rec := exerciseRecords[ex.Title]
 
 			// Calculate session metrics
-			var sessionVolume float64
 			var sessionMaxWeight float64
 			var sessionMaxWeightReps int
 			var session1RM float64
@@ -162,11 +156,6 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 				if weight > sessionMaxWeight {
 					sessionMaxWeight = weight
 					sessionMaxWeightReps = reps
-				}
-
-				// Volume
-				if reps > 0 {
-					sessionVolume += weight * float64(reps)
 				}
 
 				// Estimated 1RM (Brzycki formula)
@@ -192,12 +181,6 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 				rec.max1RMReps = session1RMReps
 				rec.max1RMDate = dateStr
 				rec.max1RMWID = w.ID
-			}
-
-			if sessionVolume > rec.maxVolume {
-				rec.maxVolume = sessionVolume
-				rec.maxVolumeDate = dateStr
-				rec.maxVolumeWID = w.ID
 			}
 		}
 	}
