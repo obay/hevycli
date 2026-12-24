@@ -32,6 +32,12 @@ Metrics:
   reps     - Max reps at heaviest weight
   1rm      - Estimated one-rep max (Brzycki formula)
 
+Periods, in whole local days:
+  week     - Today and the 7 days before it
+  month    - From the same date last month
+  year     - From the same date last year
+  all      - All time (default)
+
 Examples:
   hevycli stats progress "Bench Press"
   hevycli stats progress "Squat" --metric 1rm
@@ -163,7 +169,7 @@ func computeProgress(workouts []api.Workout, exerciseName, metric string, start,
 	var matchedExercise string
 
 	for _, w := range workouts {
-		if w.StartTime.Before(start) || w.StartTime.After(end) {
+		if !inPeriod(w.StartTime, start, end) {
 			continue
 		}
 

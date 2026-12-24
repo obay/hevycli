@@ -22,18 +22,18 @@ var summaryCmd = &cobra.Command{
 	Short: "Show workout summary statistics",
 	Long: `Display summary statistics for your workouts over a specified period.
 
-Periods:
-  week    - Last 7 days
-  month   - Last 30 days (default)
-  year    - Last 365 days
+Periods, in whole local days:
+  week    - Today and the 7 days before it
+  month   - From the same date last month (default)
+  year    - From the same date last year
   all     - All time
 
 A streak counts in full when any of its days is in the period, even if it
 started earlier.
 
 Examples:
-  hevycli stats summary                # Last 30 days
-  hevycli stats summary --period week  # Last 7 days
+  hevycli stats summary                # Since this date last month
+  hevycli stats summary --period week  # Today and the 7 days before it
   hevycli stats summary --period all   # All time statistics`,
 	RunE: runSummary,
 }
@@ -125,17 +125,18 @@ func runSummary(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// computeSummaryStats summarizes the workouts between start and end. It takes
-// the whole history, because a streak in the period can start before it.
+// computeSummaryStats summarizes the workouts from start's local day, all of it,
+// up to end. It takes the whole history, because a streak in the period can
+// start before it.
 func computeSummaryStats(history []api.Workout, start, end time.Time) SummaryStats {
 	var workouts []api.Workout
 	historyDates := make(map[string]bool)
 	for _, w := range history {
-		if !w.StartTime.Before(end) {
+		if w.StartTime.After(end) {
 			continue
 		}
 		historyDates[localDay(w.StartTime)] = true
-		if w.StartTime.After(start) {
+		if inPeriod(w.StartTime, start, end) {
 			workouts = append(workouts, w)
 		}
 	}
@@ -213,13 +214,8 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 	}
 
 	// Consistency stats
-	days := end.Sub(start).Hours() / 24
-	if days > 0 {
-		weeks := days / 7
-		if weeks > 0 {
-			stats.Consistency.WorkoutsPerWeek = float64(len(workouts)) / weeks
-		}
-	}
+	weeks := float64(periodDays(start, end)) / 7
+	stats.Consistency.WorkoutsPerWeek = float64(len(workouts)) / weeks
 
 	// Calculate streaks
 	stats.Consistency.LongestStreakDays, stats.Consistency.CurrentStreakDays = calculateStreaks(historyDates, periodDates, end)
