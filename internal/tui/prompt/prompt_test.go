@@ -25,6 +25,41 @@ func TestSearchSelectAppliesQueryTypedWhileLoading(t *testing.T) {
 	assert.Len(t, got.filtered, 1)
 }
 
+// Changing the search text must put the cursor on the first match, wherever it
+// was before, so that Enter selects that match.
+func TestSearchSelectMovesCursorToFirstMatchWhenSearchChanges(t *testing.T) {
+	options := []SelectOption{
+		{ID: "1", Title: "Legs"},
+		{ID: "2", Title: "Pull day"},
+		{ID: "3", Title: "Pull heavy"},
+		{ID: "4", Title: "Push day"},
+	}
+	tests := []struct {
+		name  string
+		downs int
+		query string
+		want  string
+	}{
+		{"fewer matches than the cursor position", 3, "legs", "1"},
+		{"more matches than the cursor position", 1, "pull", "2"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = newSearchSelectModel(SearchSelectConfig{})
+			m, _ = m.Update(optionsLoadedMsg{options: options})
+			for range tt.downs {
+				m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+			}
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tt.query)})
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+			got := m.(searchSelectModel).selected
+			require.NotNil(t, got, "the first match is selectable")
+			assert.Equal(t, tt.want, got.ID)
+		})
+	}
+}
+
 func TestSearchSelectNoMatchDoesNotSelect(t *testing.T) {
 	var m tea.Model = newSearchSelectModel(SearchSelectConfig{})
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("zzz")})
