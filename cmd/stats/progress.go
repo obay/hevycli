@@ -110,18 +110,9 @@ func runProgress(cmd *cobra.Command, args []string) error {
 
 	// Calculate date range
 	now := time.Now()
-	var startDate time.Time
-	switch progressPeriod {
-	case "week":
-		startDate = now.AddDate(0, 0, -7)
-	case "month":
-		startDate = now.AddDate(0, -1, 0)
-	case "year":
-		startDate = now.AddDate(-1, 0, 0)
-	case "all":
-		startDate = time.Date(2000, 1, 1, 0, 0, 0, 0, time.Local)
-	default:
-		return fmt.Errorf("invalid period: %s", progressPeriod)
+	startDate, err := periodStart(progressPeriod, now)
+	if err != nil {
+		return err
 	}
 
 	// Fetch all workouts

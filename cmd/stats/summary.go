@@ -96,18 +96,9 @@ func runSummary(cmd *cobra.Command, args []string) error {
 
 	// Calculate date range based on period
 	now := time.Now()
-	var startDate time.Time
-	switch summaryPeriod {
-	case "week":
-		startDate = now.AddDate(0, 0, -7)
-	case "month":
-		startDate = now.AddDate(0, -1, 0)
-	case "year":
-		startDate = now.AddDate(-1, 0, 0)
-	case "all":
-		startDate = time.Date(2000, 1, 1, 0, 0, 0, 0, time.Local)
-	default:
-		return fmt.Errorf("invalid period: %s (use week, month, year, or all)", summaryPeriod)
+	startDate, err := periodStart(summaryPeriod, now)
+	if err != nil {
+		return err
 	}
 
 	// Fetch all workouts
