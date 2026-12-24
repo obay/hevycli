@@ -189,7 +189,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		}
 		fmt.Println(out)
 
-		if outputFmt == "table" {
+		if quiet, _ := cmd.Flags().GetBool("quiet"); outputFmt == "table" && !quiet {
 			fmt.Printf("\nShowing %d routine(s)\n", len(allRoutines))
 		}
 	}
