@@ -35,6 +35,8 @@ func TestInvalidFetchFlagsSendNoRequest(t *testing.T) {
 		{"workout events --limit 11", "invalid --limit 11: must be between 1 and 10"},
 		{"workout events --page 0", "invalid --page 0: " + page},
 		{"workout events --all --type update", `invalid --type "update": must be "updated" or "deleted"`},
+		// HEV-252: an unset variable in a script must not fetch the whole history.
+		{"workout events --since=", `invalid date format, use YYYY-MM-DD: parsing time "" as "2006-01-02": cannot parse "" as "2006"`},
 	}
 	for _, tt := range tests {
 		t.Run(tt.args, func(t *testing.T) {
