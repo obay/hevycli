@@ -390,7 +390,6 @@ func (m searchSelectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		// Re-apply any query typed while loading so the visible filter and
 		// the selectable items agree.
 		m.filterOptions()
-		m.list.ResetSelected()
 
 	case loadErrMsg:
 		m.loadErr = msg.err
@@ -412,6 +411,8 @@ func (m searchSelectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
+// filterOptions filters the options based on search input and selects the first
+// match: the old position may lie past the end of the new list
 func (m *searchSelectModel) filterOptions() {
 	query := strings.ToLower(m.textInput.Value())
 	if query == "" {
@@ -426,6 +427,7 @@ func (m *searchSelectModel) filterOptions() {
 		}
 	}
 	m.updateList()
+	m.list.ResetSelected()
 }
 
 func (m *searchSelectModel) updateList() {
