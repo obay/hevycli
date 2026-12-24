@@ -31,6 +31,14 @@ func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
 }
 
+// errMissingAPIKey has the code of a rejected key, so scripts handle both as
+// an authentication error.
+var errMissingAPIKey = api.NewAPIErrorWithDetails(
+	api.ErrInvalidAPIKey.ErrorCode,
+	"API key not configured",
+	"Run 'hevycli config init' to set up, or set HEVYCLI_API_KEY",
+)
+
 // NewClient loads the config file that cmd uses (see ConfigPath) and returns
 // a Hevy API client for its API key and base URL, together with the config.
 // Every command that calls the API gets its client here.
@@ -42,7 +50,7 @@ func NewClient(cmd *cobra.Command) (*api.Client, *config.Config, error) {
 
 	apiKey := cfg.GetAPIKey()
 	if apiKey == "" {
-		return nil, nil, fmt.Errorf("API key not configured. Run 'hevycli config init' to set up")
+		return nil, nil, errMissingAPIKey
 	}
 
 	return api.NewClient(apiKey, api.WithBaseURL(cfg.API.BaseURL)), cfg, nil
