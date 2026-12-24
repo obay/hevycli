@@ -98,6 +98,11 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 		req.Routine.Title = routineUpdateTitle
 	}
 
+	req.Routine.Title, err = cmdutil.CleanTitle("routine", req.Routine.Title)
+	if err != nil {
+		return err
+	}
+
 	// Update the routine
 	routine, err := client.UpdateRoutine(routineID, &req)
 	if err != nil {

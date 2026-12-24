@@ -92,6 +92,11 @@ func runCreate(cmd *cobra.Command, args []string) error {
 		req.Workout.Title = createTitle
 	}
 
+	req.Workout.Title, err = cmdutil.CleanTitle("workout", req.Workout.Title)
+	if err != nil {
+		return err
+	}
+
 	// Override privacy if flag is set
 	if cmd.Flags().Changed("private") {
 		req.Workout.IsPrivate = createPrivate
