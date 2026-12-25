@@ -109,14 +109,7 @@ func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Fo
 			setNum := fmt.Sprintf("%d", set.Index+1)
 			setType := string(set.SetType)
 
-			weight := "-"
-			if set.WeightKg != nil {
-				if cfg.Display.Units == "imperial" {
-					weight = fmt.Sprintf("%.1f lbs", *set.WeightKg*2.20462)
-				} else {
-					weight = fmt.Sprintf("%.1f kg", *set.WeightKg)
-				}
-			}
+			weight := output.FormatWeight(set.WeightKg, cfg.Display.Units)
 
 			reps := "-"
 			if set.Reps != nil {

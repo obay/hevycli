@@ -2,6 +2,10 @@
 
 Changes that people and scripts using hevycli need to know about. The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
+## Unreleased
+
+- **`routine get` shows the weight and reps of each set,** or the rep range, in table and plain output. Before, it showed only the set number and type. In plain output, each set line now has two more fields: `1|normal|60.0 kg|8-12`. JSON output is unchanged.
+
 ## v0.4.0
 
 ### Breaking changes
