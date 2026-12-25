@@ -43,16 +43,29 @@ func (w *Workout) TotalSets() int {
 
 // Exercise represents an exercise within a workout or routine.
 type Exercise struct {
-	Index              int    `json:"index"`
-	Title              string `json:"title"`
-	Notes              string `json:"notes,omitempty"`
-	ExerciseTemplateID string `json:"exercise_template_id"`
-	SupersetID         *int   `json:"superset_id,omitempty"`
+	Index int    `json:"index"`
+	Title string `json:"title"`
+	// Notes is deprecated by the API: it is all PinnedNotes joined into one
+	// string.
+	Notes string `json:"notes,omitempty"`
+	// PinnedNotes are the separate notes, oldest first. They must survive a
+	// get-edit-update round trip, because Notes alone would merge them into one.
+	PinnedNotes        []ExerciseNote `json:"pinned_notes,omitempty"`
+	ExerciseTemplateID string         `json:"exercise_template_id"`
+	SupersetID         *int           `json:"superset_id,omitempty"`
 	// RestSeconds is only returned for routine exercises. It must survive a
 	// get-edit-update round trip, because routine updates replace the whole
 	// routine.
 	RestSeconds *int  `json:"rest_seconds,omitempty"`
 	Sets        []Set `json:"sets"`
+}
+
+// ExerciseNote is one note on an exercise in a workout or routine. The API
+// recreates notes with new IDs on every update of the workout or routine.
+type ExerciseNote struct {
+	ID        string    `json:"id"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at,omitzero"`
 }
 
 // Set represents a single set of an exercise

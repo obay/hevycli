@@ -2,6 +2,10 @@
 
 Changes that people and scripts using hevycli need to know about. The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
+## Unreleased
+
+- **JSON output has an exercise's separate notes.** Workout and routine exercises now have `pinned_notes`, a list of notes with `id`, `content` and `created_at`. It is left out when there are none. `notes` is still there, with all of them joined into one string. To keep notes separate in an update, send each `content` in `pinned_notes`, not `notes`.
+
 ## v0.4.0
 
 ### Breaking changes
