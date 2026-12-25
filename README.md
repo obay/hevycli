@@ -86,7 +86,7 @@ Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the firs
 
 Caveats:
 
-- `--since` and `--until` are `YYYY-MM-DD` at midnight UTC, not midnight in your time zone. `--until` includes the whole day. An invalid date is an error.
+- `--since` and `--until` are `YYYY-MM-DD` in your local time zone: `--since` starts at local midnight, and `--until` includes the whole local day. An invalid date is an error.
 - `--since` relies on the API returning workouts newest first, and stops paging after the first page that holds a workout older than the date.
 - In a terminal, a bare `exercise list` opens an interactive table. With `-o json`, config `output_format: json`, `HEVYCLI_OUTPUT_FORMAT=json`, any of `--all`/`--page`/`--limit`, or no terminal, it prints the first page or the chosen mode.
 - An empty result gives an empty list, for example `{"workouts": [], "count": 0}` in JSON output.
@@ -123,7 +123,7 @@ Without it, or with `null`, the command stops with an error and sends nothing. T
 
 Caveats:
 
-- `--since DATE` means midnight UTC on that date, not midnight in your time zone. West of UTC (for example US Pacific) it also returns changes from the previous local evening; east of UTC it misses changes from the first hours of that local day. For an exact local day, pass the day before and drop events older than your local midnight.
+- `--since DATE` means local midnight on that date.
 - The Hevy API returns no events at all when `since` is omitted, although its spec says it defaults to 1970-01-01. hevycli works around this: `--all` and `--page`/`--limit` send `since=1970-01-01T00:00:00Z` explicitly. Keep this in mind if you call `GET /v1/workouts/events` directly.
 - `--since` and `--all` fetch page after page. They are not a consistent snapshot: a workout changed while they run can be skipped. Running the same command again and comparing reduces such gaps.
 
@@ -255,7 +255,7 @@ hevycli is designed for AI agent consumption:
 
 ```bash
 # Fetch workout history as structured JSON
-hevycli workout list --since 2024-12-01 --output json  # every workout since the date (UTC)
+hevycli workout list --since 2024-12-01 --output json  # every workout since local midnight of the date
 
 # Analyze exercise progress
 hevycli stats progress "Bench Press" --output json

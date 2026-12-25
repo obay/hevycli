@@ -35,7 +35,7 @@ var eventsCmd = &cobra.Command{
 
 Choose exactly one way to fetch them:
 
-  --since DATE      every event since DATE (YYYY-MM-DD), all pages
+  --since DATE      every event since local midnight of DATE (YYYY-MM-DD), all pages
   --all             every event in your history, all pages
   --page, --limit   one page of your history (up to 10 events per page)
 
@@ -69,7 +69,7 @@ func init() {
 // --page/--limit are three exclusive ways to fetch, and one is required.
 func registerEventsFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
-	flags.StringVar(&eventsSince, "since", "", "Fetch every event since date (YYYY-MM-DD)")
+	flags.StringVar(&eventsSince, "since", "", "Fetch every event since date (YYYY-MM-DD, local time)")
 	flags.BoolVar(&eventsAll, "all", false, "Fetch every event in your history")
 	flags.IntVar(&eventsPage, "page", 1, "Fetch one page: page number")
 	flags.IntVar(&eventsLimit, "limit", 10, "Fetch one page: events per page (1-10)")
@@ -97,9 +97,9 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	// date, not a missing flag.
 	var sinceTime time.Time
 	if sinceSet {
-		t, err := time.Parse("2006-01-02", eventsSince)
+		t, err := localDayStart(eventsSince, 0)
 		if err != nil {
-			return cmdutil.InvalidInputf("invalid date format, use YYYY-MM-DD: %w", err)
+			return cmdutil.InvalidInputf("invalid --since %q: use YYYY-MM-DD", eventsSince)
 		}
 		sinceTime = t
 	}

@@ -2,6 +2,10 @@
 
 Changes that people and scripts using hevycli need to know about. The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
+## Unreleased
+
+- **`--since` and `--until` use local days.** `workout list --since`/`--until` and `workout events --since` now start at midnight in your time zone, and `--until` includes the whole local day. Before, they meant UTC days, so a workout near midnight could be missing from the day it is listed under. If a script asks for one day more on each side to work around this, remove that.
+
 ## v0.4.0
 
 ### Breaking changes

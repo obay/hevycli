@@ -431,8 +431,8 @@ hevycli workout list [flags]
   --limit int        Number of workouts to fetch (default: 10)
   --page int         Page number for pagination
   --all              Fetch all workouts (auto-pagination)
-  --since string     Filter workouts since date (YYYY-MM-DD)
-  --until string     Filter workouts until date (YYYY-MM-DD)
+  --since string     Filter workouts since date (YYYY-MM-DD, local time)
+  --until string     Filter workouts until date (YYYY-MM-DD, local time)
 
 # Get single workout
 hevycli workout get <workout-id>
@@ -464,7 +464,7 @@ hevycli workout start [flags]
 
 # Get workout events/changes
 hevycli workout events [flags]
-  --since string     Events since date (YYYY-MM-DD)
+  --since string     Events since date (YYYY-MM-DD, local time)
   --type string      Filter by event type: updated, deleted
 ```
 
