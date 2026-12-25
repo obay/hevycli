@@ -549,7 +549,7 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 	params := map[string]string{
 		"page":     fmt.Sprintf("%d", page),
 		"pageSize": fmt.Sprintf("%d", pageSize),
-		"since":    since.Format(time.RFC3339),
+		"since":    since.UTC().Format(time.RFC3339),
 	}
 	resp, err := c.httpClient.R().
 		SetQueryParams(params).

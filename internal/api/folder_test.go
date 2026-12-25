@@ -443,9 +443,13 @@ func TestGetWorkoutEvents_SinceParam(t *testing.T) {
 	_, err = c.GetWorkoutEvents(time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), 1, 10)
 	require.NoError(t, err)
 
-	require.Len(t, queries, 2)
+	_, err = c.GetWorkoutEvents(time.Date(2025, 1, 1, 0, 0, 0, 0, time.FixedZone("UTC-8", -8*60*60)), 1, 10)
+	require.NoError(t, err)
+
+	require.Len(t, queries, 3)
 	// The live API returns nothing when since is omitted, so a zero since must
 	// be sent as the documented default.
 	assert.Equal(t, []string{"1970-01-01T00:00:00Z"}, queries[0]["since"])
 	assert.Equal(t, []string{"2025-01-01T00:00:00Z"}, queries[1]["since"])
+	assert.Equal(t, []string{"2025-01-01T08:00:00Z"}, queries[2]["since"], "a local time must be sent in UTC")
 }
