@@ -81,6 +81,39 @@ func runGet(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
+// routineSetRow returns the Set, Type, Weight and Reps cells for a routine set.
+func routineSetRow(set api.Set, units string) []string {
+	setType := string(set.SetType)
+	if setType == "" {
+		setType = "normal"
+	}
+	return []string{
+		fmt.Sprintf("%d", set.Index+1),
+		setType,
+		output.FormatWeight(set.WeightKg, units),
+		formatRoutineReps(set),
+	}
+}
+
+// formatRoutineReps shows fixed reps, or else the rep range: "8-12" for both
+// ends, "8+" for a start only, "≤12" for an end only. Without either it is "-".
+func formatRoutineReps(set api.Set) string {
+	if set.Reps != nil {
+		return fmt.Sprintf("%d", *set.Reps)
+	}
+	if r := set.RepRange; r != nil {
+		switch {
+		case r.Start != nil && r.End != nil:
+			return fmt.Sprintf("%g-%g", *r.Start, *r.End)
+		case r.Start != nil:
+			return fmt.Sprintf("%g+", *r.Start)
+		case r.End != nil:
+			return fmt.Sprintf("≤%g", *r.End)
+		}
+	}
+	return "-"
+}
+
 func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Formatter) {
 	fmt.Printf("Routine: %s\n", r.Title)
 	fmt.Printf("ID: %s\n", r.ID)
@@ -106,13 +139,9 @@ func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Fo
 
 		// Show set details
 		if len(ex.Sets) > 0 {
-			table := output.NewSimpleTable([]string{"Set", "Type"})
+			table := output.NewSimpleTable([]string{"Set", "Type", "Weight", "Reps"})
 			for _, set := range ex.Sets {
-				setType := string(set.SetType)
-				if setType == "" {
-					setType = "normal"
-				}
-				table.AddRow(fmt.Sprintf("%d", set.Index+1), setType)
+				table.AddRow(routineSetRow(set, cfg.Display.Units)...)
 			}
 
 			out, _ := formatter.Format(table)
