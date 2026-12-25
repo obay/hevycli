@@ -312,18 +312,6 @@ These are the workout and routine models that the API returns, from the [Hevy AP
 }
 ```
 
-#### ExerciseNote
-
-Notes are listed oldest first. They get new IDs whenever their workout or routine is updated.
-
-```json
-{
-  "id": "string",
-  "content": "string",
-  "created_at": "ISO8601"
-}
-```
-
 #### WorkoutSet
 
 ```json
