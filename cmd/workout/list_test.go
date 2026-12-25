@@ -140,6 +140,7 @@ func ids(ws []api.Workout) []string {
 }
 
 func TestFetchWorkouts(t *testing.T) {
+	withLocal(t, time.UTC) // fixtures use UTC calendar days
 	t.Run("since stops early", func(t *testing.T) {
 		var requested []int
 		client := workoutsClient(t, [][]string{
@@ -214,6 +215,7 @@ func TestFetchWorkouts(t *testing.T) {
 }
 
 func TestFilterByDate(t *testing.T) {
+	withLocal(t, time.UTC) // fixtures use UTC calendar days
 	at := func(s string) api.Workout {
 		ts, err := time.Parse(time.RFC3339, s)
 		require.NoError(t, err)
@@ -267,6 +269,7 @@ func TestFetchWorkoutsErrors(t *testing.T) {
 }
 
 func TestFetchWorkoutsBoundariesAndPageSize(t *testing.T) {
+	withLocal(t, time.UTC) // fixtures use UTC calendar days
 	t.Run("since is inclusive and stops after the boundary page", func(t *testing.T) {
 		var requested []int
 		client := workoutsClient(t, [][]string{
@@ -391,6 +394,7 @@ func TestFetchAllWorkoutsDropsDuplicatesAcrossPages(t *testing.T) {
 // A workout saved in the app while the list is fetched can start a new page.
 // The list is fetched again instead of failing.
 func TestFetchWorkoutsPageCountChanges(t *testing.T) {
+	withLocal(t, time.UTC) // fixtures use UTC calendar days
 	for name, opts := range map[string]listOptions{
 		"all":   {all: true},
 		"since": {dates: dr(t, "2024-01-01", "")},
