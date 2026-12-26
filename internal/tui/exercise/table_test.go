@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -238,6 +239,44 @@ func TestTableModelHelpNamesWorkingKeys(t *testing.T) {
 
 			m, _ = m.Update(tea.KeyMsg{Type: leave})
 			assert.Equal(t, tableHelp, helpLine(m), "back in the table")
+		})
+	}
+}
+
+// HEV-404: without an exercise on screen, the arrows and enter do nothing, so the
+// help line offers them only while the table has rows.
+func TestTableModelHelpOffersRowKeysOnlyWithRows(t *testing.T) {
+	text := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	esc := tea.KeyMsg{Type: tea.KeyEsc}
+	loaded := tableExercisesLoadedMsg{exercises: []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}}}
+	const withRows = "↑/↓ navigate • enter select • / search • esc clear/quit • q quit"
+	const withoutRows = "/ search • esc clear/quit • q quit"
+	tests := []struct {
+		name string
+		msgs []tea.Msg
+		want string
+	}{
+		{"loading", nil, withoutRows},
+		{"load error", []tea.Msg{tableLoadErrorMsg{err: errors.New("no network")}}, withoutRows},
+		{"account without exercises", []tea.Msg{tableExercisesLoadedMsg{}}, withoutRows},
+		{"no match", []tea.Msg{loaded, text("/"), text("bench"), enter}, withoutRows},
+		{"loaded", []tea.Msg{loaded}, withRows},
+		{"search without a match cleared", []tea.Msg{loaded, text("/"), text("bench"), enter, esc}, withRows},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = NewTableModel(nil)
+			for _, msg := range tt.msgs {
+				m, _ = m.Update(msg)
+			}
+
+			lines := strings.Split(strings.TrimSpace(m.View()), "\n")
+			assert.Equal(t, tt.want, strings.TrimSpace(lines[len(lines)-1]))
+
+			m, _ = m.Update(enter)
+			assert.Equal(t, tt.want == withRows, m.(TableModel).GetResult().Selected != nil,
+				"enter selects exactly when the help line offers it")
 		})
 	}
 }
