@@ -165,6 +165,21 @@ func TestStartFromRoutineRefusesARoutineWithoutExercises(t *testing.T) {
 	}
 }
 
+// HEV-361: only a --routine that was given is checked; without it the workout is blank.
+func TestStartWithoutRoutineOpensABlankWorkout(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+	}))
+	defer srv.Close()
+
+	result, err := startSession(startCmd, api.NewClient("k", api.WithBaseURL(srv.URL)),
+		tea.WithInput(strings.NewReader("f")), tea.WithOutput(io.Discard))
+
+	require.NoError(t, err)
+	assert.True(t, result.Finished)
+	assert.Equal(t, "New Workout", result.Title)
+}
+
 // saveWorkoutFromRoutine starts a workout from a routine with the given exercises
 // JSON, types keys into the session, finishes and saves it, and returns the
 // exercises that were sent. Each Enter ("\r") in keys completes a set and moves to

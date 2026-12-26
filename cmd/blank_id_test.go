@@ -9,17 +9,16 @@ import (
 	"github.com/obay/hevycli/internal/api"
 )
 
-// assertBlankIDRefused runs a command with an empty and a blank ID in place of
-// the record's ID and checks that it names the missing ID and sends nothing.
+// assertBlankIDRefused runs the command that args returns for an empty and a blank
+// ID of a kind of record, and checks that it names the missing ID and sends nothing.
 // Without an ID the request path is the list's, so the API can answer 200.
-func assertBlankIDRefused(t *testing.T, kind, action string, flags ...string) {
+func assertBlankIDRefused(t *testing.T, kind string, args func(id string) []string) {
 	t.Helper()
 	for name, id := range map[string]string{"empty": "", "spaces": "  ", "newline": "\n"} {
 		t.Run(name, func(t *testing.T) {
 			server := newFakeAPI(t, respond(http.StatusOK, `{"page":1,"page_count":1}`))
-			args := append([]string{kind, action, id, "-o", "json"}, flags...)
 
-			res := newCLI(t, server.URL).run(args...)
+			res := newCLI(t, server.URL).run(append(args(id), "-o", "json")...)
 
 			assert.Equal(t, api.ExitGeneralError, res.exitCode, "stdout: %s", res.stdout)
 			assert.Contains(t, res.stderr, `"INVALID_INPUT"`)
@@ -33,7 +32,7 @@ func assertBlankIDRefused(t *testing.T, kind, action string, flags ...string) {
 func TestGetCommandsRefuseBlankID(t *testing.T) {
 	for _, kind := range []string{"workout", "routine", "exercise"} {
 		t.Run(kind, func(t *testing.T) {
-			assertBlankIDRefused(t, kind, "get")
+			assertBlankIDRefused(t, kind, func(id string) []string { return []string{kind, "get", id} })
 		})
 	}
 }
@@ -45,7 +44,14 @@ func TestUpdateCommandsRefuseBlankID(t *testing.T) {
 	}
 	for kind, content := range files {
 		t.Run(kind, func(t *testing.T) {
-			assertBlankIDRefused(t, kind, "update", "--file", inputFile(t, content))
+			file := inputFile(t, content)
+			assertBlankIDRefused(t, kind, func(id string) []string { return []string{kind, "update", id, "--file", file} })
 		})
 	}
+}
+
+// HEV-361: an empty --routine, such as from an unset variable in a script, must not
+// start a blank workout as if the flag was not given.
+func TestWorkoutStartRefusesBlankRoutineID(t *testing.T) {
+	assertBlankIDRefused(t, "routine", func(id string) []string { return []string{"workout", "start", "--routine", id} })
 }
