@@ -439,31 +439,25 @@ hevycli workout list [flags]
 
 # Get single workout
 hevycli workout get <workout-id>
-  --exercises        Include detailed exercise data (default: true)
-  --sets             Include detailed set data (default: true)
 
 # Get workout count
 hevycli workout count
 
-# Create workout (from JSON file or interactive)
+# Create workout from a JSON file
 hevycli workout create [flags]
-  --file string      JSON file with workout data
-  --from-routine     Create from routine (interactive selection)
-  --interactive      Use interactive TUI mode
-  --title string     Workout title
-  --date string      Workout date (default: today)
+  --file string      JSON file with workout data (required)
+  --title string     Workout title (overrides the file)
+  --private          Make the workout private
 
 # Update workout
 hevycli workout update <workout-id> [flags]
-  --file string      JSON file with updated workout data
-  --interactive      Use interactive TUI mode
-  --title string     Update workout title
-  --add-exercise     Add exercise interactively
+  --file string      JSON file with updated workout data (required)
+  --title string     Update workout title (overrides the file)
 
 # Start interactive workout session (TUI)
 hevycli workout start [flags]
-  --from-routine     Start from a routine template
-  --routine-id       Specific routine ID to use
+  --routine string   Start from the routine with this ID
+  --no-save          Don't save the workout to Hevy when finished
 
 # Get workout events/changes
 hevycli workout events [flags]
@@ -481,18 +475,19 @@ hevycli routine list [flags]
 # Get single routine
 hevycli routine get <routine-id>
 
-# Create routine
+# Create routine from a JSON file
 hevycli routine create [flags]
-  --file string      JSON file with routine data
-  --interactive      Use interactive TUI mode
-  --title string     Routine title
+  --file string      JSON file with routine data (required)
+  --title string     Routine title (overrides the file)
   --folder int       Folder ID to place routine in
+
+# Create routine interactively (TUI)
+hevycli routine builder
 
 # Update routine
 hevycli routine update <routine-id> [flags]
-  --file string      JSON file with updated routine data
-  --interactive      Use interactive TUI mode
-  --title string     Update routine title
+  --file string      JSON file with updated routine data (required)
+  --title string     Update routine title (overrides the file)
 ```
 
 ### 6.5 Exercise Commands
