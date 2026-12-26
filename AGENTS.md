@@ -37,11 +37,11 @@ New commits from the maintainer and the maintainer's sessions carry no AI traile
 
 CI runs on every pull request to `main` (`.github/workflows/ci.yaml`):
 
-| Job        | What it runs                                                                                                         | Required to merge?                 |
-| ---------- | -------------------------------------------------------------------------------------------------------------------- | ---------------------------------- |
-| `test`     | `go build ./...`, `go test -race ./...`, and `go test ./internal/tui/...` with colour forced on (`CLICOLOR_FORCE=1`) | Yes                                |
-| `lint`     | `golangci-lint`, with `continue-on-error`                                                                            | Yes, but it never fails: see below |
-| `markdown` | `markdownlint-cli2` on every Markdown file except those ignored in `.markdownlint-cli2.yaml`                         | Yes                                |
+| Job        | What it runs                                                                                                                   | Required to merge?                 |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------- |
+| `test`     | `go build ./...`, `go test -race ./...`, and `go test ./cmd/... ./internal/tui/...` with colour forced on (`CLICOLOR_FORCE=1`) | Yes                                |
+| `lint`     | `golangci-lint`, with `continue-on-error`                                                                                      | Yes, but it never fails: see below |
+| `markdown` | `markdownlint-cli2` on every Markdown file except those ignored in `.markdownlint-cli2.yaml`                                   | Yes                                |
 
 **The `main: required checks` ruleset enforces this on GitHub, for administrators too.** A pull request merges only when `test`, `lint` and `markdown` have passed on its latest commit. A missing or unfinished check blocks it like a failed one, and so does a direct push to `main` of a commit without passing checks. `gh api repos/obay/hevycli/rules/branches/main` shows the rules in force.
 
