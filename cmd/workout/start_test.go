@@ -50,6 +50,22 @@ func TestStartFromRoutineKeepsNotesSeparate(t *testing.T) {
 	}
 }
 
+// HEV-347: a workout started from a routine must keep the routine's supersets.
+// An ID of 0 is a superset, not a missing value.
+func TestStartFromRoutineKeepsSupersets(t *testing.T) {
+	sent := saveWorkoutFromRoutine(t, `
+		{"index":0,"title":"Bench Press","exercise_template_id":"A","superset_id":0,"sets":[{"index":0,"type":"normal"}]},
+		{"index":1,"title":"Row","exercise_template_id":"B","superset_id":0,"sets":[{"index":0,"type":"normal"}]},
+		{"index":2,"title":"Curl","exercise_template_id":"C","superset_id":1,"sets":[{"index":0,"type":"normal"}]},
+		{"index":3,"title":"Dip","exercise_template_id":"D","superset_id":1,"sets":[{"index":0,"type":"normal"}]},
+		{"index":4,"title":"Plank","exercise_template_id":"E","superset_id":null,"sets":[{"index":0,"type":"normal"}]}`, 5)
+
+	require.Len(t, sent, 5)
+	for i, want := range []any{0.0, 0.0, 1.0, 1.0, nil} { // nil when superset_id must be left out
+		assert.Equal(t, want, sent[i]["superset_id"], "exercise %d", i)
+	}
+}
+
 // saveWorkoutFromRoutine starts a workout from a routine with the given exercises
 // JSON, completes its sets, saves it, and returns the exercises that were sent.
 func saveWorkoutFromRoutine(t *testing.T, exercises string, sets int) []map[string]any {
