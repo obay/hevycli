@@ -90,3 +90,91 @@ func TestSessionScreensPrintNoControlCharacters(t *testing.T) {
 	assert.Equal(t, exercise, session.GetExercises()[0].Template.Title)
 	assert.Equal(t, notes, session.GetExercises()[0].Notes)
 }
+
+// typeKeys sends keys to the session one at a time; "\r" is Enter and "\t" is Tab.
+func typeKeys(m tea.Model, keys string) tea.Model {
+	for _, r := range keys {
+		msg := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}}
+		switch r {
+		case '\r':
+			msg = tea.KeyMsg{Type: tea.KeyEnter}
+		case '\t':
+			msg = tea.KeyMsg{Type: tea.KeyTab}
+		}
+		m, _ = m.Update(msg)
+	}
+	return m
+}
+
+// newTestSession starts a session on one exercise of the given type with one set.
+func newTestSession(exerciseType string) tea.Model {
+	var m tea.Model = NewSessionModel("Workout", []ExerciseData{{
+		Template: api.ExerciseTemplate{Title: "Exercise", Type: exerciseType},
+		Sets:     []SetData{{SetType: api.SetTypeNormal}},
+	}})
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	return m
+}
+
+// HEV-348: the session asks for what the exercise's type measures, and shows a
+// saved set in the same terms.
+func TestSessionShowsTheFieldsOfTheExerciseType(t *testing.T) {
+	tests := []struct {
+		exerciseType string
+		keys         string
+		want         []string
+		wantNot      []string
+	}{
+		{"duration", "90\r", []string{"Time", "1:30"}, []string{"Weight", "Reps", "Distance"}},
+		{"distance_duration", "5000\t1:02:03\r", []string{"Distance", "Time", "5000 m", "1:02:03"}, []string{"Weight", "Reps"}},
+		{"weight_reps", "61.25\t8\r", []string{"Weight", "Reps", "61.25 kg"}, []string{"Time", "Distance"}},
+		{"", "60\t8\r", []string{"Weight", "Reps", "60 kg"}, []string{"Time", "Distance"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.exerciseType, func(t *testing.T) {
+			screen := typeKeys(newTestSession(tt.exerciseType), tt.keys).View()
+			for _, text := range tt.want {
+				assert.Contains(t, screen, text)
+			}
+			for _, text := range tt.wantNot {
+				assert.NotContains(t, screen, text)
+			}
+		})
+	}
+}
+
+// HEV-348: a value that cannot be read is reported and the set stays open, so it
+// is never saved without the value or with a wrong one.
+func TestSessionRefusesAValueItCannotRead(t *testing.T) {
+	tests := []struct{ name, exerciseType, keys string }{
+		{"seconds over 59", "duration", "1:75\r"},
+		{"minutes over 59 after hours", "duration", "1:60:00\r"},
+		{"unfinished time", "duration", "1:\r"},
+		{"decimal time", "duration", "1.5\r"},
+		{"negative time", "duration", "-5\r"},
+		{"decimal distance", "distance_duration", "5.2\r"},
+		{"weight with a comma", "weight_reps", "60,5\r"},
+		{"weight with an exponent", "weight_reps", "1e5\r"},
+		{"second field", "weight_reps", "60\tx\r"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := typeKeys(newTestSession(tt.exerciseType), strings.TrimSuffix(tt.keys, "\r"))
+			assert.NotContains(t, m.View(), "Cannot read")
+			m = typeKeys(m, "\r")
+			assert.Contains(t, m.View(), "Cannot read")
+			assert.False(t, m.(SessionModel).GetExercises()[0].Sets[0].Complete)
+		})
+	}
+}
+
+// HEV-348: the n that adds a set is a command, not the first letter of the new
+// set's value.
+func TestSessionNewSetStartsEmpty(t *testing.T) {
+	m := typeKeys(newTestSession("weight_reps"), "50\t8\r"+"n"+"60\t5\r")
+
+	sets := m.(SessionModel).GetExercises()[0].Sets
+	assert.Len(t, sets, 2)
+	assert.True(t, sets[1].Complete)
+	assert.Contains(t, m.View(), "60 kg")
+}
