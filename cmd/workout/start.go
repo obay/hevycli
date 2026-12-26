@@ -164,6 +164,7 @@ func saveWorkoutToHevy(client *api.Client, result *tuiWorkout.SessionResult) (*a
 
 			apiExercises = append(apiExercises, api.CreateWorkoutExercise{
 				ExerciseTemplateID: ex.Template.ID,
+				SupersetID:         ex.SupersetID,
 				Notes:              notes,
 				PinnedNotes:        pinnedNotes,
 				Sets:               completedSets,
