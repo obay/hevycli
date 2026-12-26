@@ -283,6 +283,26 @@ func TestSessionDoesNotCompleteAnUntouchedSet(t *testing.T) {
 	}
 }
 
+// HEV-460: spaces around a value do not change it, so typing one does not log the set.
+func TestSessionDoesNotCompleteASetForASpace(t *testing.T) {
+	for _, key := range leaveKeys {
+		t.Run("empty set/"+key.name, func(t *testing.T) {
+			m, _ := typeKeys(newMiddleSession(), " \t ").Update(key.msg)
+			assert.False(t, m.(SessionModel).GetExercises()[1].Sets[1].Complete)
+		})
+
+		t.Run("set with values/"+key.name, func(t *testing.T) {
+			weight, reps := 60.0, 8
+			session := newMiddleSession().(SessionModel)
+			session.exercises[1].Sets[1] = SetData{Weight: &weight, Reps: &reps}
+			session.loadCurrentSet()
+
+			m, _ := typeKeys(session, " \t ").Update(key.msg)
+			assert.False(t, m.(SessionModel).GetExercises()[1].Sets[1].Complete)
+		})
+	}
+}
+
 // HEV-373: an exercise is done when the values saved by f complete its last set,
 // and no longer done when n gives it another set to log.
 func TestSessionDoneFollowsTheSetsSavedWithoutEnter(t *testing.T) {
