@@ -101,3 +101,46 @@ func TestTextInputKeepsItsBoxWhereItFits(t *testing.T) {
 func onScreen(m tea.Model, width int) string {
 	return lipgloss.NewStyle().MaxWidth(width).Render(m.View())
 }
+
+// longSearch fills the search box: no other text on the screen contains its
+// last letters.
+const longSearch = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopqrst13579"
+
+// HEV-461: the search box kept its 50 columns in a narrower terminal, which
+// then cut off the end of a long search, where the next letter goes.
+func TestSearchSelectShowsTypedTextInNarrowTerminals(t *testing.T) {
+	for _, width := range []int{1, 2, 3, 4, 5, 6, 10, 20, 40, 50, 52, 53, 54, 80} {
+		// Two letters need two columns and one more for the cursor.
+		want := "79"
+		if width < 3 {
+			want = "9"
+		}
+		size := tea.WindowSizeMsg{Width: width, Height: 24}
+		wide := tea.WindowSizeMsg{Width: 80, Height: 24}
+
+		t.Run(fmt.Sprintf("typed at %d columns", width), func(t *testing.T) {
+			m := answer(t, newSearchSelectModel(SearchSelectConfig{Title: "Exercise"}), size, longSearch)
+			assert.Contains(t, onScreen(m, width), want)
+		})
+		t.Run(fmt.Sprintf("resized to %d columns", width), func(t *testing.T) {
+			m := answer(t, newSearchSelectModel(SearchSelectConfig{Title: "Exercise"}), wide, longSearch)
+			m, _ = m.Update(size)
+			assert.Contains(t, onScreen(m, width), want)
+		})
+		t.Run(fmt.Sprintf("resized to %d columns with the cursor inside the text", width), func(t *testing.T) {
+			m := answer(t, newSearchSelectModel(SearchSelectConfig{Title: "Exercise"}), wide, longSearch)
+			for range 3 {
+				m, _ = m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+			}
+			m, _ = m.Update(size)
+			assert.Contains(t, onScreen(m, width), "5", "the letter under the cursor")
+		})
+	}
+}
+
+// A terminal with no size reports 0 columns, and Bubble Tea does not cut its
+// lines, so the search box keeps its full width.
+func TestSearchSelectKeepsItsWidthWithoutATerminalSize(t *testing.T) {
+	m := answer(t, newSearchSelectModel(SearchSelectConfig{Title: "Exercise"}), tea.WindowSizeMsg{}, longSearch[:50])
+	assert.Contains(t, m.View(), "> "+longSearch[:50])
+}
