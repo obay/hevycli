@@ -455,4 +455,16 @@ func TestTableModelObeysEachLetterThatArrivesTogether(t *testing.T) {
 			assert.Equal(t, "T3", selectedID(t, m), name)
 		}
 	})
+
+	// HEV-472: neither do names with alt+ in front.
+	for _, name := range []string{"alt+d", "alt+u", "alt+j", "alt+q", "alt+/", "alt+up", "alt+backspace", "alt+ctrl+k"} {
+		t.Run("typed "+name+" does nothing", func(t *testing.T) {
+			m := openTable()
+			before := m.View()
+			m, cmd := m.Update(text(name))
+			assert.Nil(t, cmd, "the text starts nothing")
+			assert.Equal(t, before, m.View(), "the text changes nothing on screen")
+			assert.Equal(t, "T3", selectedID(t, m), "the third exercise is still selected")
+		})
+	}
 }
