@@ -109,6 +109,7 @@ func TestNewProgramKeepsKeyPressedSoonAfterEscape(t *testing.T) {
 		{"letter, after keys that came with escape", "j\x1b", "k\r", "j esc k"},
 		{"letter after alt+]", "\x1b]", "k\r", "alt+] k"},
 		{"alt+] and a digit", "\x1b]", "1", "alt+] 1"},
+		{"key after two escapes at once, which are alt+escape", "\x1b\x1b", "k\r", "alt+esc k"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
