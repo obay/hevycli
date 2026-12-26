@@ -442,11 +442,7 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 // acts as its own key press, on the screen that the letters before it opened.
 // Pasted text does nothing, and neither does text that spells a key's name.
 func (m BuilderModel) handleLetters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.Paste {
-		return m, nil
-	}
-	switch msg.String() {
-	case "ctrl+c", "esc", "enter", "up", "down", "tab":
+	if msg.Paste || common.IsKeyName(string(msg.Runes)) {
 		return m, nil
 	}
 
