@@ -99,6 +99,8 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"config set bogus x",
 		"config set units bogus",
 		"config set default-output bogus",
+		"workout count --config " + missing,
+		"config show --config " + missing,
 	} {
 		t.Run(strings.ReplaceAll(args, dir, ""), func(t *testing.T) {
 			res := newCLI(t, defaultURL).run(append(strings.Fields(args), "-o", "json")...)
