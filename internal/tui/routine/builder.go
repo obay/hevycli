@@ -630,7 +630,7 @@ func (m BuilderModel) View() string {
 
 	// Error display
 	if m.err != nil {
-		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.err)))
+		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.err.Error())))
 		b.WriteString("\n\n")
 	}
 

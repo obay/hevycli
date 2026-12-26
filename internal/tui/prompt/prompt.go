@@ -463,7 +463,7 @@ func (m searchSelectModel) View() string {
 		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading..."))
 		b.WriteString("\n")
 	} else if m.loadErr != nil {
-		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.loadErr)))
+		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.loadErr.Error())))
 		b.WriteString("\n")
 	} else {
 		// Results count
