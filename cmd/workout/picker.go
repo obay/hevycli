@@ -4,6 +4,7 @@ import (
 	"fmt"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
@@ -35,5 +36,5 @@ func workoutDescription(w api.Workout) string {
 	if len(id) > shortIDLen {
 		id = id[:shortIDLen]
 	}
-	return fmt.Sprintf("%s • %d exercises • %s", w.StartTime.Local().Format("Jan 2, 2006 15:04"), len(w.Exercises), id)
+	return fmt.Sprintf("%s • %d exercises • %s", output.LocalDate(w.StartTime, "Jan 2, 2006 15:04"), len(w.Exercises), id)
 }

@@ -85,7 +85,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Formatter) {
 	fmt.Printf("Workout: %s\n", w.Title)
 	fmt.Printf("ID: %s\n", w.ID)
-	fmt.Printf("Date: %s\n", w.StartTime.Local().Format(cfg.Display.DateFormat+" "+cfg.Display.TimeFormat))
+	fmt.Printf("Date: %s\n", output.LocalDate(w.StartTime, cfg.Display.DateFormat+" "+cfg.Display.TimeFormat))
 	fmt.Printf("Duration: %s\n", formatDuration(w.Duration()))
 
 	if w.Description != "" {
