@@ -2,7 +2,6 @@ package prompt
 
 import (
 	"fmt"
-	"io"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -162,11 +161,6 @@ func (i selectItem) Title() string       { return output.Sanitize(i.option.Title
 func (i selectItem) Description() string { return output.Sanitize(i.option.Description) }
 func (i selectItem) FilterValue() string { return i.option.Title }
 
-// listMargin is how many columns narrower than the terminal a list is. Its title
-// and key help are indented after they are cut to the list's width, so without a
-// margin the terminal would cut off the "…" at their end.
-const listMargin = 4
-
 // Sizes of the lists until the terminal reports its own, and in a terminal that
 // has none
 const (
@@ -178,24 +172,6 @@ const (
 // options, up to 20 lines.
 func selectHeight(options int) int {
 	return min(options*3+4, 20)
-}
-
-// optionDelegate draws the option rows across the whole terminal. They need no
-// margin, and in a very narrow terminal it would leave no room for the names.
-type optionDelegate struct {
-	list.DefaultDelegate
-}
-
-// Render draws one row. m is a copy, so the list itself keeps its width.
-func (d optionDelegate) Render(w io.Writer, m list.Model, index int, item list.Item) {
-	width := m.Width() + listMargin
-	if m.FilterState() == list.Filtering && m.FilterValue() == "" {
-		// The rows are dimmed until a filter is typed. The default delegate cuts
-		// them to fit the indent of a normal row, which can be smaller.
-		width -= d.Styles.DimmedTitle.GetPaddingLeft() - d.Styles.NormalTitle.GetPaddingLeft()
-	}
-	m.SetWidth(width)
-	d.DefaultDelegate.Render(w, m, index, item)
 }
 
 // Select prompts the user to select from a list of options
@@ -246,7 +222,7 @@ func newSelectModel(title string, options []SelectOption, help string) selectMod
 		items[i] = selectItem{option: opt}
 	}
 
-	delegate := optionDelegate{list.NewDefaultDelegate()}
+	delegate := common.WideDelegate{DefaultDelegate: list.NewDefaultDelegate()}
 	delegate.Styles.SelectedTitle = common.SelectedItemStyle
 	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
 	delegate.Styles.NormalTitle = common.NormalItemStyle
@@ -301,7 +277,7 @@ func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.list.SetSize(
-			common.ListRoom(msg.Width, listMargin, listWidth),
+			common.ListRoom(msg.Width, common.ListMargin, listWidth),
 			common.ListRoom(msg.Height, 6, selectHeight(len(m.options))))
 	}
 
@@ -430,8 +406,8 @@ func newSearchSelectModel(config SearchSelectConfig) searchSelectModel {
 }
 
 // searchDelegate draws the options of the search list.
-func searchDelegate(layout searchLayout) optionDelegate {
-	delegate := optionDelegate{list.NewDefaultDelegate()}
+func searchDelegate(layout searchLayout) common.WideDelegate {
+	delegate := common.WideDelegate{DefaultDelegate: list.NewDefaultDelegate()}
 	delegate.Styles.SelectedTitle = common.SelectedItemStyle
 	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
 	delegate.ShowDescription = layout.details
@@ -528,7 +504,7 @@ func (m *searchSelectModel) fitTerminal() {
 	m.list.SetShowPagination(m.layout.gaps)
 	m.list.SetDelegate(searchDelegate(m.layout))
 	m.list.SetSize(
-		common.ListRoom(m.width, listMargin, listWidth),
+		common.ListRoom(m.width, common.ListMargin, listWidth),
 		max(m.layout.minList(), common.ListRoom(m.height, m.layout.Around(searchHelpLines), searchListHeight)))
 }
 
