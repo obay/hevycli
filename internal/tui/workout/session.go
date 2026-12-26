@@ -352,11 +352,12 @@ func (m *SessionModel) addExercise(template api.ExerciseTemplate) {
 }
 
 // saveTypedValues saves the current set if its inputs were changed, before a key
-// leaves it. A set that was only looked at stays as it was. It returns false when a
-// value cannot be read, and the session must then stay on the set.
+// leaves it. A set that was only looked at stays as it was, and spaces around a value
+// are no change. It returns false when a value cannot be read, and the session must
+// then stay on the set.
 func (m *SessionModel) saveTypedValues() bool {
 	for i, input := range m.inputs {
-		if input.Value() != m.loaded[i] {
+		if strings.TrimSpace(input.Value()) != strings.TrimSpace(m.loaded[i]) {
 			return m.saveCurrentSet()
 		}
 	}
