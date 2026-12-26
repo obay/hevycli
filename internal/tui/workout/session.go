@@ -15,12 +15,16 @@ import (
 	"github.com/obay/hevycli/internal/tui/common"
 )
 
-// SetData represents a single set being logged
+// SetData represents a single set being logged. A measurement is nil when nothing
+// was entered for it.
 type SetData struct {
-	Weight   float64
-	Reps     int
-	SetType  api.SetType
-	Complete bool
+	Weight          *float64
+	Reps            *int
+	DistanceMeters  *int
+	DurationSeconds *int
+	CustomMetric    *float64 // floors or steps
+	SetType         api.SetType
+	Complete        bool
 }
 
 // ExerciseData represents an exercise in the workout
@@ -41,9 +45,10 @@ type SessionModel struct {
 	exercises       []ExerciseData
 	currentExercise int
 	currentSet      int
-	currentField    int // 0=weight, 1=reps
-	weightInput     textinput.Model
-	repsInput       textinput.Model
+	currentField    int               // index into fields and inputs
+	fields          []setField        // what the current exercise's sets measure
+	inputs          []textinput.Model // one for each field
+	inputError      string            // why the entered set was not saved
 	setsTable       table.Model
 	quitting        bool
 	finished        bool
@@ -53,29 +58,7 @@ type SessionModel struct {
 
 // NewSessionModel creates a new workout session
 func NewSessionModel(title string, exercises []ExerciseData) SessionModel {
-	wi := textinput.New()
-	wi.Placeholder = "0"
-	wi.Focus()
-	wi.CharLimit = 6
-	wi.Width = 8
-	wi.PromptStyle = common.FocusedStyle
-
-	ri := textinput.New()
-	ri.Placeholder = "0"
-	ri.CharLimit = 4
-	ri.Width = 6
-
-	// Create the sets table
-	columns := []table.Column{
-		{Title: "#", Width: 4},
-		{Title: "Type", Width: 8},
-		{Title: "Weight", Width: 10},
-		{Title: "Reps", Width: 6},
-		{Title: "", Width: 3},
-	}
-
 	t := table.New(
-		table.WithColumns(columns),
 		table.WithFocused(true),
 		table.WithHeight(8),
 	)
@@ -93,21 +76,21 @@ func NewSessionModel(title string, exercises []ExerciseData) SessionModel {
 	t.SetStyles(s)
 
 	m := SessionModel{
-		title:       title,
-		startTime:   time.Now(),
-		exercises:   exercises,
-		weightInput: wi,
-		repsInput:   ri,
-		setsTable:   t,
+		title:     title,
+		startTime: time.Now(),
+		exercises: exercises,
+		setsTable: t,
 	}
 
-	// Initialize table with first exercise's sets
-	m.updateSetsTable()
+	// Show the first exercise's fields and sets
+	m.loadCurrentSet()
 	return m
 }
 
-// NewSessionFromRoutine creates a session from a routine
-func NewSessionFromRoutine(routine *api.Routine) SessionModel {
+// NewSessionFromRoutine creates a session from a routine. types holds the exercise
+// type for each exercise template ID, because the routine does not carry it; an
+// exercise without one is logged as weight and reps.
+func NewSessionFromRoutine(routine *api.Routine, types map[string]string) SessionModel {
 	exercises := make([]ExerciseData, len(routine.Exercises))
 	for i, ex := range routine.Exercises {
 		sets := make([]SetData, len(ex.Sets))
@@ -120,6 +103,7 @@ func NewSessionFromRoutine(routine *api.Routine) SessionModel {
 			Template: api.ExerciseTemplate{
 				ID:    ex.ExerciseTemplateID,
 				Title: ex.Title,
+				Type:  types[ex.ExerciseTemplateID],
 			},
 			Sets:        sets,
 			Notes:       ex.Notes,
@@ -150,6 +134,7 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
+		m.inputError = ""
 		switch msg.String() {
 		case "ctrl+c":
 			m.quitting = true
@@ -161,20 +146,15 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, tea.Quit
 
 		case "tab":
-			// Switch between weight and reps input
-			if m.currentField == 0 {
-				m.currentField = 1
-				m.weightInput.Blur()
-				m.repsInput.Focus()
-			} else {
-				m.currentField = 0
-				m.repsInput.Blur()
-				m.weightInput.Focus()
-			}
+			// Switch to the next input
+			m.focusField((m.currentField + 1) % len(m.inputs))
 
 		case "enter":
 			// Save current set and move to next
-			m.saveCurrentSet()
+			if err := m.saveCurrentSet(); err != nil {
+				m.inputError = "Cannot read " + err.Error()
+				return m, nil
+			}
 			m.moveToNextSet()
 
 		case "up":
@@ -208,6 +188,7 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "n":
 			// Add new set
 			m.addSet()
+			return m, nil // the key is not part of the new set's value
 
 		case "f":
 			// Finish workout
@@ -223,97 +204,109 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, tickCmd()
 	}
 
-	// Update text inputs
-	if m.currentField == 0 {
-		var cmd tea.Cmd
-		m.weightInput, cmd = m.weightInput.Update(msg)
-		cmds = append(cmds, cmd)
-	} else {
-		var cmd tea.Cmd
-		m.repsInput, cmd = m.repsInput.Update(msg)
-		cmds = append(cmds, cmd)
-	}
+	// Update the focused text input
+	var cmd tea.Cmd
+	m.inputs[m.currentField], cmd = m.inputs[m.currentField].Update(msg)
+	cmds = append(cmds, cmd)
 
 	return m, tea.Batch(cmds...)
 }
 
-// saveCurrentSet saves the current input to the set data
-func (m *SessionModel) saveCurrentSet() {
+// saveCurrentSet saves the current input to the set data. When a value cannot be
+// read, it focuses that field and leaves the set as it was.
+func (m *SessionModel) saveCurrentSet() error {
 	if m.currentExercise >= len(m.exercises) {
-		return
+		return nil
 	}
 	ex := &m.exercises[m.currentExercise]
 	if m.currentSet >= len(ex.Sets) {
-		return
-	}
-
-	var weight float64
-	fmt.Sscanf(m.weightInput.Value(), "%f", &weight)
-	var reps int
-	fmt.Sscanf(m.repsInput.Value(), "%d", &reps)
-
-	ex.Sets[m.currentSet].Weight = weight
-	ex.Sets[m.currentSet].Reps = reps
-	ex.Sets[m.currentSet].Complete = true
-}
-
-// loadCurrentSet loads the set data into inputs
-func (m *SessionModel) loadCurrentSet() {
-	if m.currentExercise >= len(m.exercises) {
-		return
-	}
-	ex := m.exercises[m.currentExercise]
-	if m.currentSet >= len(ex.Sets) {
-		return
+		return nil
 	}
 
 	set := ex.Sets[m.currentSet]
-	if set.Complete {
-		m.weightInput.SetValue(fmt.Sprintf("%.1f", set.Weight))
-		m.repsInput.SetValue(fmt.Sprintf("%d", set.Reps))
-	} else {
-		m.weightInput.SetValue("")
-		m.repsInput.SetValue("")
+	for i, field := range m.fields {
+		if err := field.set(&set, m.inputs[i].Value()); err != nil {
+			m.focusField(i)
+			return fmt.Errorf("%s: %w", strings.ToLower(field.label), err)
+		}
+	}
+	set.Complete = true
+	ex.Sets[m.currentSet] = set
+	m.updateSetsTable()
+	return nil
+}
+
+// loadCurrentSet loads the set data into inputs for the exercise's fields
+func (m *SessionModel) loadCurrentSet() {
+	var set SetData
+	var exerciseType string
+	if m.currentExercise < len(m.exercises) {
+		ex := m.exercises[m.currentExercise]
+		exerciseType = ex.Template.Type
+		if m.currentSet < len(ex.Sets) {
+			set = ex.Sets[m.currentSet]
+		}
 	}
 
-	m.currentField = 0
-	m.repsInput.Blur()
-	m.weightInput.Focus()
+	m.fields = fieldsFor(exerciseType)
+	m.inputs = make([]textinput.Model, len(m.fields))
+	for i, field := range m.fields {
+		input := textinput.New()
+		input.Placeholder = "-" // an empty field is not saved, not even as 0
+		input.CharLimit = field.limit
+		input.Width = field.limit + 2
+		input.SetValue(field.get(set))
+		m.inputs[i] = input
+	}
+	m.focusField(0)
 
 	// Update table
 	m.updateSetsTable()
 }
 
-// updateSetsTable refreshes the table rows for the current exercise
+// focusField moves the cursor to the field with the given index
+func (m *SessionModel) focusField(index int) {
+	m.inputs[m.currentField%len(m.inputs)].Blur()
+	m.currentField = index
+	m.inputs[index].Focus()
+}
+
+// updateSetsTable refreshes the table for the current exercise
 func (m *SessionModel) updateSetsTable() {
 	if m.currentExercise >= len(m.exercises) {
 		return
 	}
 	ex := m.exercises[m.currentExercise]
 
+	columns := []table.Column{{Title: "#", Width: 4}, {Title: "Type", Width: 8}}
+	for _, field := range m.fields {
+		columns = append(columns, table.Column{Title: field.label, Width: 10})
+	}
+	columns = append(columns, table.Column{Title: "", Width: 3})
+
 	rows := make([]table.Row, len(ex.Sets))
 	for i, set := range ex.Sets {
-		var weight, reps, status string
-
+		row := table.Row{fmt.Sprintf("%d", i+1), output.Sanitize(string(set.SetType))}
+		for _, field := range m.fields {
+			value := field.get(set)
+			if value == "" {
+				value = "-"
+			} else {
+				value += field.unit
+			}
+			row = append(row, value)
+		}
+		status := ""
 		if set.Complete {
-			weight = fmt.Sprintf("%.1f kg", set.Weight)
-			reps = fmt.Sprintf("%d", set.Reps)
 			status = "✓"
-		} else {
-			weight = "-"
-			reps = "-"
-			status = ""
 		}
-
-		rows[i] = table.Row{
-			fmt.Sprintf("%d", i+1),
-			output.Sanitize(string(set.SetType)),
-			weight,
-			reps,
-			status,
-		}
+		rows[i] = append(row, status)
 	}
 
+	// The table panics on a row with more cells than columns, so the old rows go
+	// before the columns change.
+	m.setsTable.SetRows(nil)
+	m.setsTable.SetColumns(columns)
 	m.setsTable.SetRows(rows)
 	m.setsTable.SetCursor(m.currentSet)
 }
@@ -453,10 +446,18 @@ func (m SessionModel) renderExerciseDetail() string {
 	b.WriteString("\n\n")
 
 	// Input fields for the current set
-	b.WriteString("  Weight: ")
-	b.WriteString(m.weightInput.View())
-	b.WriteString("  Reps: ")
-	b.WriteString(m.repsInput.View())
+	for i, field := range m.fields {
+		label := field.label
+		if field.hint != "" {
+			label += " (" + field.hint + ")"
+		}
+		b.WriteString("  " + label + ": ")
+		b.WriteString(m.inputs[i].View())
+	}
+	if m.inputError != "" {
+		b.WriteString("\n\n  ")
+		b.WriteString(common.WarningStyle.Render(m.inputError))
+	}
 
 	return b.String()
 }
@@ -561,10 +562,10 @@ func RunSession(title string, exercises []ExerciseData) (*SessionResult, error) 
 	return runModel(NewSessionModel(title, exercises))
 }
 
-// RunSessionFromRoutine starts a session from a routine. opts are added to the
-// program's options.
-func RunSessionFromRoutine(routine *api.Routine, opts ...tea.ProgramOption) (*SessionResult, error) {
-	return runModel(NewSessionFromRoutine(routine), opts...)
+// RunSessionFromRoutine starts a session from a routine, with types as in
+// NewSessionFromRoutine. opts are added to the program's options.
+func RunSessionFromRoutine(routine *api.Routine, types map[string]string, opts ...tea.ProgramOption) (*SessionResult, error) {
+	return runModel(NewSessionFromRoutine(routine, types), opts...)
 }
 
 func runModel(model SessionModel, opts ...tea.ProgramOption) (*SessionResult, error) {
