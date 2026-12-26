@@ -3,6 +3,7 @@ package workout
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -685,10 +686,61 @@ func TestSessionHelpShowsEveryKeyInANarrowTerminal(t *testing.T) {
 					shown = append(shown, strings.Split(strings.TrimRight(line, " "), " • ")...)
 				}
 				assert.Equal(t, session.keys, shown)
-				if width >= 48 {
-					assert.LessOrEqual(t, lipgloss.Height(screen), 24, "the screen must not be higher than the terminal:\n%s", screen)
-				}
+				assert.LessOrEqual(t, lipgloss.Height(screen), 24, "the screen must not be higher than the terminal:\n%s", screen)
 			})
+		}
+	}
+}
+
+// HEV-518: below 48 columns the input error and the help bar take more lines, and the
+// title and duration scrolled off a 24-line terminal. The sets table gives up lines
+// for them: it keeps the current set from 30 columns, and in a terminal so narrow that
+// its rows leave no room, it is left out.
+func TestSessionWithAnInputErrorFitsANarrowTerminal(t *testing.T) {
+	profile := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256) // without colours no row is highlighted
+	t.Cleanup(func() { lipgloss.SetColorProfile(profile) })
+
+	types := []string{"weight_reps", "duration", "weight_duration", "distance_duration",
+		"short_distance_weight", "floors_duration", "steps_duration"}
+	for _, exerciseType := range types {
+		for wrong, field := range fieldsFor(exerciseType) {
+			for _, set := range []struct{ current, total int }{{1, 1}, {1, 20}, {10, 20}, {20, 20}} {
+				t.Run(fmt.Sprintf("%s, wrong %s, set %d of %d", exerciseType, field.label, set.current, set.total), func(t *testing.T) {
+					session := NewSessionModel("Workout", []ExerciseData{{
+						Template: api.ExerciseTemplate{Title: "Exercise", Type: exerciseType},
+						Sets:     slices.Repeat([]SetData{{SetType: api.SetTypeNormal}}, set.total),
+					}})
+					session.templates = []api.ExerciseTemplate{{Title: "Exercise", Type: exerciseType}} // for the longest help bar
+					m := tea.Model(session)
+					for i := 1; i < set.current; i++ {
+						m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+					}
+					m = typeKeys(m, strings.Repeat("\t", wrong)+"x\r")
+
+					for width := 20; width < 48; width++ {
+						m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+						screen := m.View()
+						require.LessOrEqual(t, lipgloss.Height(screen), 24, "at %d columns the screen must not be higher than the terminal:\n%s", width, screen)
+
+						text := strings.Join(strings.Fields(colourCode.ReplaceAllString(screen, "")), " ") // without line breaks
+						for _, want := range []string{"Workout Duration: 00:0", m.(SessionModel).inputError, "a add exercise", "esc quit"} {
+							require.Contains(t, text, want, "at %d columns", width)
+						}
+						for _, field := range fieldsFor(exerciseType) {
+							require.Contains(t, text, field.label, "at %d columns", width)
+						}
+						if width >= 30 {
+							_, highlighted := shownSets(screen)
+							require.Equal(t, []string{strconv.Itoa(set.current)}, highlighted, "the current set at %d columns:\n%s", width, screen)
+						}
+					}
+
+					m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+					shown, _ := shownSets(m.View())
+					assert.Len(t, shown, min(set.total, 7), "a wide terminal shows the whole table again")
+				})
+			}
 		}
 	}
 }
