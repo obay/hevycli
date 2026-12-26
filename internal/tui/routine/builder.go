@@ -662,16 +662,7 @@ func (m BuilderModel) View() string {
 	}
 
 	var b strings.Builder
-
-	// Header
-	b.WriteString(common.TitleStyle.Render("Create Routine"))
-	b.WriteString("\n\n")
-
-	// Error display
-	if m.err != nil {
-		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.err.Error())))
-		b.WriteString("\n\n")
-	}
+	b.WriteString(m.renderHeader())
 
 	// Saving state. Fetching the templates does not hide the screens: keys work
 	// meanwhile, and the user must see what they do.
@@ -697,6 +688,39 @@ func (m BuilderModel) View() string {
 	return b.String()
 }
 
+// renderHeader renders what every screen starts with: the name of the builder and
+// the last failure.
+func (m BuilderModel) renderHeader() string {
+	header := m.wrap(common.TitleStyle, "Create Routine") + "\n\n"
+	if m.err != nil {
+		header += m.wrap(common.ErrorStyle, "Error: "+output.SanitizeLines(m.err.Error())) + "\n\n"
+	}
+	return header
+}
+
+// wrap renders a text in the columns of the terminal: Bubble Tea cuts off the
+// rest of a longer line. A terminal with no size reports 0 columns, and Bubble
+// Tea does not cut its lines.
+func (m BuilderModel) wrap(style lipgloss.Style, text string) string {
+	if m.width > 0 && lipgloss.Width(text) > m.width {
+		style = style.Width(m.width)
+	}
+	return style.Render(text)
+}
+
+// renderList renders a list between the texts above and below it. It shortens
+// the list if the screen would be higher than the terminal: Bubble Tea drops the
+// top lines of such a screen.
+func (m BuilderModel) renderList(above string, l list.Model, below string) string {
+	if m.height > 0 {
+		used := strings.Count(m.renderHeader()+above+below, "\n")
+		if room := max(1, m.height-used); room < l.Height() {
+			l.SetHeight(room)
+		}
+	}
+	return above + l.View() + below
+}
+
 // renderInput renders a text input with its label beside it, or above it in a
 // narrow terminal.
 func (m BuilderModel) renderInput(label string, input textinput.Model) string {
@@ -710,57 +734,29 @@ func (m BuilderModel) renderTitleMode() string {
 	var b strings.Builder
 	b.WriteString(m.renderInput(titleLabel, m.titleInput))
 	b.WriteString("\n\n")
-	b.WriteString(common.HelpStyle.Render("enter continue • esc cancel"))
+	b.WriteString(m.wrap(common.HelpStyle, "enter continue • esc cancel"))
 	return b.String()
 }
 
 func (m BuilderModel) renderExerciseListMode() string {
-	var b strings.Builder
+	label := lipgloss.NewStyle().Foreground(common.SecondaryColor).Render(titleLabel)
+	title := m.wrap(lipgloss.NewStyle(), label+m.title) + "\n\n"
 
-	// Title display
-	b.WriteString(lipgloss.NewStyle().Foreground(common.SecondaryColor).Render("Title: "))
-	b.WriteString(m.title)
-	b.WriteString("\n\n")
-
-	// Exercise list
 	if len(m.exercises) == 0 {
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("No exercises added yet. Press 'a' to add exercises."))
-		b.WriteString("\n")
-	} else {
-		b.WriteString(m.exerciseList.View())
+		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+		return title + m.wrap(muted, "No exercises added yet. Press 'a' to add exercises.") + "\n\n" +
+			m.wrap(common.HelpStyle, "[a] add exercise • [esc] back")
 	}
 
-	b.WriteString("\n")
-
-	// Help. Bubble Tea cuts lines at the terminal width: keep these within 80
-	// columns, or their last keys are not shown.
-	help := "[a] add exercise • [esc] back"
-	if len(m.exercises) > 0 {
-		help = "↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back\n" +
-			"[K/J] move up/down"
-	}
-	b.WriteString(common.HelpStyle.Render(help))
-
-	return b.String()
+	// Two lines, so that an 80-column terminal does not break one of them.
+	help := m.wrap(common.HelpStyle,
+		"↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back\n"+
+			"[K/J] move up/down")
+	return m.renderList(title, m.exerciseList, "\n"+help)
 }
 
 func (m BuilderModel) renderAddExerciseMode() string {
-	var b strings.Builder
-
-	b.WriteString(m.renderInput(searchLabel, m.templateSearch))
-	b.WriteString("\n\n")
-
-	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
-	if m.loading {
-		b.WriteString(muted.Render("Loading exercises..."))
-		b.WriteString("\n\n")
-	} else {
-		b.WriteString(muted.Render(fmt.Sprintf("%d exercises found", len(m.filteredTempls))))
-		b.WriteString("\n\n")
-
-		b.WriteString(m.templateList.View())
-		b.WriteString("\n")
-	}
+	search := m.renderInput(searchLabel, m.templateSearch) + "\n\n"
 
 	help := "esc cancel"
 	if len(m.filteredTempls) > 0 {
@@ -768,9 +764,14 @@ func (m BuilderModel) renderAddExerciseMode() string {
 		// to move to or select.
 		help = "↑/↓ navigate • enter select • " + help
 	}
-	b.WriteString(common.HelpStyle.Render(help))
+	help = m.wrap(common.HelpStyle, help)
 
-	return b.String()
+	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+	if m.loading {
+		return search + m.wrap(muted, "Loading exercises...") + "\n\n" + help
+	}
+	found := m.wrap(muted, fmt.Sprintf("%d exercises found", len(m.filteredTempls))) + "\n\n"
+	return m.renderList(search+found, m.templateList, "\n"+help)
 }
 
 func (m BuilderModel) renderEditSetsMode() string {
@@ -778,7 +779,7 @@ func (m BuilderModel) renderEditSetsMode() string {
 
 	if m.editingIndex >= 0 && m.editingIndex < len(m.exercises) {
 		ex := m.exercises[m.editingIndex]
-		b.WriteString(common.SubtitleStyle.Render(output.Sanitize(ex.Template.Title)))
+		b.WriteString(m.wrap(common.SubtitleStyle, output.Sanitize(ex.Template.Title)))
 		b.WriteString("\n\n")
 	}
 
@@ -792,11 +793,11 @@ func (m BuilderModel) renderEditSetsMode() string {
 	b.WriteString("\n\n")
 
 	if m.editErr != nil {
-		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.editErr)))
+		b.WriteString(m.wrap(common.ErrorStyle, fmt.Sprintf("Error: %v", m.editErr)))
 		b.WriteString("\n\n")
 	}
 
-	b.WriteString(common.HelpStyle.Render("tab next field • enter save • esc cancel"))
+	b.WriteString(m.wrap(common.HelpStyle, "tab next field • enter save • esc cancel"))
 
 	return b.String()
 }
@@ -804,18 +805,22 @@ func (m BuilderModel) renderEditSetsMode() string {
 func (m BuilderModel) renderConfirmMode() string {
 	var b strings.Builder
 
-	b.WriteString(common.SubtitleStyle.Render("Save Routine?"))
+	b.WriteString(m.wrap(common.SubtitleStyle, "Save Routine?"))
 	b.WriteString("\n\n")
 
-	b.WriteString(fmt.Sprintf("Title: %s\n", m.title))
-	b.WriteString(fmt.Sprintf("Exercises: %d\n\n", len(m.exercises)))
+	plain := lipgloss.NewStyle()
+	b.WriteString(m.wrap(plain, titleLabel+m.title))
+	b.WriteString("\n")
+	b.WriteString(m.wrap(plain, fmt.Sprintf("Exercises: %d", len(m.exercises))))
+	b.WriteString("\n\n")
 
 	for i, ex := range m.exercises {
-		b.WriteString(fmt.Sprintf("  %d. %s (%d sets)\n", i+1, output.Sanitize(ex.Template.Title), ex.Sets))
+		b.WriteString(m.wrap(plain, fmt.Sprintf("  %d. %s (%d sets)", i+1, output.Sanitize(ex.Template.Title), ex.Sets)))
+		b.WriteString("\n")
 	}
 
 	b.WriteString("\n")
-	b.WriteString(common.HelpStyle.Render("enter confirm • esc cancel"))
+	b.WriteString(m.wrap(common.HelpStyle, "enter confirm • esc cancel"))
 
 	return b.String()
 }
