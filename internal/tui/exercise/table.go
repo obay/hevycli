@@ -111,9 +111,9 @@ var tableLayouts = []tableLayout{
 // below them.
 const headingLines = 2
 
-// around is how many lines the screen has besides the exercises, with a help bar
+// Around is how many lines the screen has besides the exercises, with a help bar
 // of helpLines lines.
-func (l tableLayout) around(helpLines int) int {
+func (l tableLayout) Around(helpLines int) int {
 	lines := 1 // the search box
 	if l.title {
 		lines++
@@ -146,7 +146,7 @@ func (m *TableModel) fitTerminal() {
 	if m.height > 0 {
 		for _, layout := range tableLayouts {
 			m.layout = layout
-			if layout.around(helpLines) < m.height {
+			if layout.Around(helpLines) < m.height {
 				break
 			}
 		}
@@ -155,7 +155,7 @@ func (m *TableModel) fitTerminal() {
 	m.table.SetWidth(m.width - 4)
 	// At least one exercise: the table panics on a negative number of rows. Its
 	// height includes the headings, also where View leaves them out.
-	m.table.SetHeight(headingLines + max(1, m.height-m.layout.around(helpLines)))
+	m.table.SetHeight(headingLines + max(1, m.height-m.layout.Around(helpLines)))
 
 	// The table does not scroll to the chosen exercise when its height changes,
 	// only when the cursor moves.
@@ -181,7 +181,7 @@ func (m TableModel) fitError() (tableLayout, string) {
 		lipgloss.Height(common.JoinHelp(tableKeys, m.width)),
 		lipgloss.Height(common.JoinHelp(tableSearchKeys, m.width)),
 	)
-	return fitLoadError(m.err, tableErrorLayouts, helpLines, m.width, m.height)
+	return common.FitLoadError(m.err, tableErrorLayouts, helpLines, m.width, m.height)
 }
 
 // tableExercisesLoadedMsg is sent when exercises are loaded
