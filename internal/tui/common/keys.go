@@ -9,7 +9,7 @@ import tea "github.com/charmbracelet/bubbletea"
 // alt+letter included: that is an editing key of the text box.
 //
 // Call it only while a text box has focus: shortcuts such as "q" are text too.
-// Without a focused text box, call WordAsText.
+// On a screen where single letters are shortcuts, call WordAsText.
 func AsText(msg tea.Msg) tea.Msg {
 	if key, ok := msg.(tea.KeyMsg); ok && key.Type == tea.KeyRunes && !key.Alt {
 		key.Paste = true
@@ -18,9 +18,9 @@ func AsText(msg tea.Msg) tea.Msg {
 	return msg
 }
 
-// WordAsText is AsText for a screen without a focused text box. It marks only text
-// of several letters, so that the text "esc" is not taken for the esc key, and
-// leaves a single letter as it is: there, one letter is a shortcut such as "q".
+// WordAsText is AsText for a screen where single letters are shortcuts such as "q",
+// with or without a focused text box. It marks only text of several letters, so that
+// the text "esc" is not taken for the esc key, and leaves a single letter as it is.
 func WordAsText(msg tea.Msg) tea.Msg {
 	if key, ok := msg.(tea.KeyMsg); ok && len(key.Runes) > 1 {
 		return AsText(key)

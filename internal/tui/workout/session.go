@@ -150,6 +150,10 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updatePicker(msg)
 	}
 
+	// A text box has focus, but single letters such as "n" and "f" are shortcuts
+	// here. Only text of several letters is certain to be text.
+	msg = common.WordAsText(msg)
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		m.inputError = ""
