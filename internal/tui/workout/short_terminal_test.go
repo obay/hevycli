@@ -143,3 +143,26 @@ func TestSessionShowsNoFewerSetsInATallerTerminal(t *testing.T) {
 		}
 	}
 }
+
+// HEV-574: a set takes no more lines than the count that stands for it, so the screen
+// shows the set where only one of them fits.
+func TestSessionShowsASetInTheLineOfItsCount(t *testing.T) {
+	tests := []struct {
+		sets   int
+		height int
+		keys   string
+	}{
+		{2, 9, ""},
+		{3, 10, ""}, // the middle one is current: a count above and one below
+		{2, 11, "x\r"},
+	}
+	for _, tt := range tests {
+		t.Run(fmt.Sprintf("%d sets, %d rows, keys %q", tt.sets, tt.height, tt.keys), func(t *testing.T) {
+			m, _ := shortTerminalSession("Bench Press", "weight_reps", tt.sets).Update(tea.WindowSizeMsg{Width: 80, Height: tt.height})
+			screen := typeKeys(m, tt.keys).View()
+			assert.Equal(t, tt.sets, strings.Count(screen, "normal"), "sets:\n%s", screen)
+			assert.NotContains(t, screen, " more")
+			assert.LessOrEqual(t, lipgloss.Height(screen), tt.height, "rows of the screen")
+		})
+	}
+}
