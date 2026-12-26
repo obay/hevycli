@@ -1,6 +1,11 @@
 package common
 
-import tea "github.com/charmbracelet/bubbletea"
+import (
+	"strings"
+	"unicode/utf8"
+
+	tea "github.com/charmbracelet/bubbletea"
+)
 
 // AsText marks typed text as pasted, so that a text box inserts it as it is and
 // nothing takes it for a key. Several letters can arrive as one message, and
@@ -26,4 +31,21 @@ func WordAsText(msg tea.Msg) tea.Msg {
 		return AsText(key)
 	}
 	return msg
+}
+
+// IsKeyName reports whether text spells the name of a key, such as "esc",
+// "backspace" or "ctrl+c", with or without "alt+" in front.
+func IsKeyName(text string) bool {
+	name, alt := strings.CutPrefix(text, "alt+")
+	if alt && utf8.RuneCountInString(name) == 1 {
+		return true
+	}
+	// Bubble Tea numbers its keys from KeyF20, the lowest, to KeyBackspace.
+	// KeyRunes stands for typed text and is no key.
+	for t := tea.KeyF20; t <= tea.KeyBackspace; t++ {
+		if t != tea.KeyRunes && t.String() != "" && name == t.String() {
+			return true
+		}
+	}
+	return false
 }
