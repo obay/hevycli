@@ -43,6 +43,8 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 	blankWorkout := file("blank-workout.json", `{"workout":{"title":" ","is_private":true}}`)
 	blankRoutine := file("blank-routine.json", `{"routine":{"title":" "}}`)
 	blankExercise := file("blank-exercise.json", `{"exercise":{"title":" "}}`)
+	badYAML := file("bad.yaml", "api: [")
+	badValue := file("bad-value.yaml", "display:\n  color: maybe\n")
 
 	for _, args := range []string{
 		// Found by cobra or an Args check, before the command runs.
@@ -101,6 +103,12 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"config set default-output bogus",
 		"workout count --config " + missing,
 		"config show --config " + missing,
+		"workout count --config " + badYAML,
+		"config show --config " + badYAML,
+		"config show --config " + badValue,
+		"config show --config " + dir,
+		"config show --config " + filepath.Join(badYAML, "x"),
+		"config set units metric --config " + badYAML,
 	} {
 		t.Run(strings.ReplaceAll(args, dir, ""), func(t *testing.T) {
 			res := newCLI(t, defaultURL).run(append(strings.Fields(args), "-o", "json")...)
@@ -132,5 +140,19 @@ func TestOtherFailuresHaveGeneralErrorCode(t *testing.T) {
 		c := newCLI(t, defaultURL)
 		require.NoError(t, os.WriteFile(c.defaultConfig(), []byte("api: ["), 0o600))
 		assertErrorCode(t, c.run("workout", "count", "-o", "json"), "GENERAL_ERROR")
+	})
+
+	// The user did not name this file on the command line.
+	t.Run("config set with an unreadable default config", func(t *testing.T) {
+		c := newCLI(t, defaultURL)
+		require.NoError(t, os.WriteFile(c.defaultConfig(), []byte("api: ["), 0o600))
+		assertErrorCode(t, c.run("config", "set", "units", "metric", "-o", "json"), "GENERAL_ERROR")
+	})
+
+	// The --config file is valid; the environment is not.
+	t.Run("invalid environment variable with --config", func(t *testing.T) {
+		c := newCLI(t, defaultURL)
+		c.env = []string{"HEVYCLI_COLOR=maybe"}
+		assertErrorCode(t, c.run("config", "show", "--config", c.defaultConfig(), "-o", "json"), "GENERAL_ERROR")
 	})
 }
