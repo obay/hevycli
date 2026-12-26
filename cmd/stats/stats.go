@@ -7,6 +7,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 )
 
 // Cmd is the stats command
@@ -28,18 +29,28 @@ func init() {
 	Cmd.AddCommand(recordsCmd)
 }
 
-// fetchAllWorkouts returns every workout. That can take a while, so it first
-// says so on stderr, except with --quiet, or with JSON output, where stderr
-// must hold nothing but the JSON error if the request fails.
+// workoutsPageSize is the largest pageSize GET /workouts accepts.
+const workoutsPageSize = 10
+
+// fetchAllWorkouts returns every workout, each one once. That can take a while,
+// so it first says so on stderr, except with --quiet, or with JSON output, where
+// stderr must hold nothing but the JSON error if the request fails.
 func fetchAllWorkouts(cmd *cobra.Command, client *api.Client, outputFmt string) ([]api.Workout, error) {
 	quiet, _ := cmd.Flags().GetBool("quiet")
 	if !quiet && outputFmt != "json" {
 		fmt.Fprintln(os.Stderr, "Fetching workout data...")
 	}
 
-	workouts, err := client.GetAllWorkouts()
+	workouts, err := cmdutil.FetchAllPages(func(page int) ([]api.Workout, int, int, error) {
+		resp, err := client.GetWorkouts(page, workoutsPageSize)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		return resp.Workouts, resp.Page, resp.PageCount, nil
+	}, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to fetch workouts: %w", err)
 	}
-	return workouts, nil
+	// A workout saved between requests can shift one onto the next page.
+	return cmdutil.DedupByID(workouts, func(w api.Workout) string { return w.ID }), nil
 }
