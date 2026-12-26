@@ -1,6 +1,7 @@
 package common
 
 import (
+	"bytes"
 	"os"
 	"regexp"
 	"sync"
@@ -48,7 +49,8 @@ func (p *Program) Run() (tea.Model, error) {
 var (
 	// colourReply also matches a reply whose end never came, up to the key after it.
 	colourReply = regexp.MustCompile(`\x1b\]1[01];(?:rgba?:[0-9A-Fa-f/]{0,24}(?:\x07|\x1b\\)?|r?g?b?a?)`)
-	// partOfReply matches input that ends inside a reply. No key sends this.
+	// partOfReply matches input that ends inside a reply. No key sends this. An Escape
+	// at its end is taken for the first half of the reply's end, however late it comes.
 	partOfReply = regexp.MustCompile(`\x1b\]1[01];(?:rgba?:[0-9A-Fa-f/]{0,24}\x1b?|r?g?b?a?)$`)
 	// maybeReply matches input that ends in what is either the start of a reply or
 	// a key: Escape, or Alt+] and digits.
@@ -73,6 +75,7 @@ type keyboard struct {
 	held  []byte      // the part of a reply that has arrived so far
 	keys  [][]byte    // held as it was read, while it can still be keys
 	timer *time.Timer // sends keys when no more of the reply arrives
+	paste pasteTracker
 }
 
 // Read can return 0 bytes without an error, when all it read was a reply or a part of
@@ -80,10 +83,14 @@ type keyboard struct {
 //
 // Held keys go to the program through send, not through a later Read: Bubble Tea
 // calls Read only when the terminal has new input, and reads Escape and a key that
-// follows it in one Read as one key with Alt.
+// follows it in one Read as one key with Alt. During a paste no key is held: an Escape
+// can start the end marker, and without it Bubble Tea takes every later key as pasted.
 func (k *keyboard) Read(p []byte) (int, error) {
 	k.mu.Lock()
-	room := p[len(k.held):]
+	room := p
+	if len(k.keys) == 0 {
+		room = p[len(k.held):]
+	} // else the held bytes need no room: they go to send, or a reply is left out
 	k.mu.Unlock()
 
 	n, err := k.File.Read(room)
@@ -105,23 +112,55 @@ func (k *keyboard) Read(p []byte) (int, error) {
 	}
 	k.held = nil
 
-	end := len(input)
+	end, maybe := len(input), false
 	if part := partOfReply.FindIndex(input); part != nil {
 		end = part[0]
-		k.keys = nil
-	} else if part := maybeReply.FindIndex(input); part != nil && !full {
-		end = part[0]
-		if end > 0 {
-			k.keys = nil // they were the start of a reply that is complete now
-		}
+	} else if part := maybeReply.FindIndex(input); part != nil && !full && !bytes.HasSuffix(input[:part[0]], []byte("\x1b")) {
+		// After another Escape it is not held: Bubble Tea reads the two as Alt+Escape.
+		end, maybe = part[0], true
+	}
+	if end > 0 || !maybe {
+		k.keys = nil // they were the start of a reply that is complete now
+	}
+
+	size := copy(p, colourReply.ReplaceAll(input[:end], nil))
+	k.paste.read(p[:size])
+	if maybe && k.paste.open {
+		rest := input[end:]
+		k.paste.read(rest)
+		return size + copy(p[size:], rest), err
+	}
+	if maybe {
 		// The part that this Read added; the rest is in keys already.
 		k.keys = append(k.keys, input[max(end, len(input)-n):])
 		k.waitForReply()
-	} else {
-		k.keys = nil
 	}
 	k.held = append(k.held, input[end:]...)
-	return copy(p, colourReply.ReplaceAll(input[:end], nil)), err
+	return size, err
+}
+
+// pasteTracker follows what Bubble Tea reads, to know whether it is inside a paste.
+type pasteTracker struct {
+	open bool
+	tail []byte // the end of what was read, which can be the start of a marker
+}
+
+func (t *pasteTracker) read(input []byte) {
+	const start, end = "\x1b[200~", "\x1b[201~"
+	t.tail = append(t.tail, input...)
+	for {
+		marker := start
+		if t.open {
+			marker = end
+		}
+		_, after, found := bytes.Cut(t.tail, []byte(marker))
+		if !found {
+			break
+		}
+		t.open = !t.open
+		t.tail = after
+	}
+	t.tail = append([]byte(nil), t.tail[max(0, len(t.tail)-len(end)+1):]...)
 }
 
 // startsReply reports whether input starts with a reply, or can still become one.
