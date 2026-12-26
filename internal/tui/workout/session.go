@@ -539,7 +539,7 @@ func (m SessionModel) View() string {
 	if m.templates != nil {
 		keys = append([]string{"a add exercise"}, keys...)
 	}
-	bottom := "\n\n" + common.HelpStyle.Render(joinHelp(keys, m.width))
+	bottom := "\n\n" + common.HelpStyle.Render(common.JoinHelp(keys, m.width))
 
 	// Bubble Tea drops the top lines of a screen higher than the terminal, so the
 	// exercises and the notes get only the lines that the rest leaves. A terminal
@@ -557,30 +557,6 @@ func (m SessionModel) View() string {
 	}
 
 	return top + panel + bottom
-}
-
-// joinHelp joins the keys of a help bar into lines of at most width columns, because
-// Bubble Tea cuts longer ones. It breaks only between keys, so that each stays beside
-// what it does. A width of 0 means that the terminal has no known size: one line.
-func joinHelp(keys []string, width int) string {
-	const separator = " • "
-	var b strings.Builder
-	lineWidth := 0
-	for i, key := range keys {
-		keyWidth := lipgloss.Width(key)
-		switch {
-		case i == 0:
-		case width > 0 && lineWidth+lipgloss.Width(separator)+keyWidth > width:
-			b.WriteString("\n")
-			lineWidth = 0
-		default:
-			b.WriteString(separator)
-			lineWidth += lipgloss.Width(separator)
-		}
-		b.WriteString(key)
-		lineWidth += keyWidth
-	}
-	return b.String()
 }
 
 // renderExerciseList renders the exercise sidebar in at most room lines. Of a list
