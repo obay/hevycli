@@ -1188,6 +1188,11 @@ func TestBuilderConfirmScreenDoesNotScrollWhenAllFits(t *testing.T) {
 	}
 }
 
+// exerciseLines counts the lines of the screen that show an exercise.
+func exerciseLines(m tea.Model) int {
+	return strings.Count(m.View(), ". Exercise ")
+}
+
 // The error of a failed save takes room too, and a resize changes the room.
 func TestBuilderConfirmScreenFitsAfterFailedSaveAndResize(t *testing.T) {
 	m := confirmingBuilder(t, 20, 80, 24)
@@ -1196,10 +1201,14 @@ func TestBuilderConfirmScreenFitsAfterFailedSaveAndResize(t *testing.T) {
 	m, _ = m.Update(errMsg{err: fmt.Errorf("no network")})
 	assert.Contains(t, m.View(), "Error: no network")
 	assertConfirmScreenFits(t, m, 20, 24)
+	before := exerciseLines(m)
+	require.Positive(t, before)
 
+	// HEV-509: the last exercise alone also shows with a gap below it.
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
 	assertConfirmScreenFits(t, m, 20, 30)
-	assert.Contains(t, m.View(), "20. Exercise 20 ", "a higher terminal leaves no gap below the last exercise")
+	assert.Contains(t, m.View(), "20. Exercise 20 ")
+	assert.Equal(t, before+6, exerciseLines(m), "6 more rows show 6 more exercises, with no gap below the last one:\n%s", m.View())
 
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 60})
 	assert.Contains(t, m.View(), " 1. Exercise 1 ")
