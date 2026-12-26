@@ -60,7 +60,7 @@ type SessionModel struct {
 	finished        bool
 	width           int
 	height          int
-	omit            omission // what the screen leaves out to fit; set by View
+	omit            omission // what the screen leaves out to fit; set by leaveOut
 }
 
 // omission says what the screen leaves out in a short terminal. Each step also
@@ -542,21 +542,75 @@ func (m SessionModel) View() string {
 		return m.picker.View()
 	}
 
-	// Bubble Tea drops the top lines of a screen higher than the terminal. A terminal
-	// with no size reports 0 lines, and gets everything.
-	m.omit = omitNothing
-	screen := m.renderScreen()
-	for m.height > 0 && m.omit < omitAllButOne && lipgloss.Height(screen) > m.height {
-		m.omit++
-		screen = m.renderScreen()
-	}
-	return screen
+	return m.renderFitted()
 }
 
-// renderScreen renders the workout without the parts that m.omit names.
-func (m SessionModel) renderScreen() string {
+// shownParts is how much a screen shows of the parts that share the lines left by the
+// rest.
+type shownParts struct {
+	sets  int
+	notes int // lines
+}
+
+// moreThan says whether p shows more than other. Sets count before notes, which get
+// only the lines that the sets leave.
+func (p shownParts) moreThan(other shownParts) bool {
+	if p.sets != other.sets {
+		return p.sets > other.sets
+	}
+	return p.notes > other.notes
+}
+
+// renderFitted renders the workout with as little left out as it needs to fit in the
+// terminal: Bubble Tea drops the top lines of a higher screen. A terminal with no size
+// reports 0 lines, and gets everything.
+//
+// What comes back in a higher terminal takes no lines from the sets and the notes:
+// until the screen with it shows as much of those as a lower terminal does, it stays
+// the screen of that terminal, and the lines below it stay empty.
+func (m SessionModel) renderFitted() string {
+	m.omit = omitNothing
+	unlimited := m
+	unlimited.height = 0
+	_, all := unlimited.renderScreen()
+
+	m, best, most := m.leaveOut()
+	for m.height > 0 && m.omit < omitAllButOne && all.moreThan(most) {
+		// The highest terminal that has to leave out more than this one.
+		lowest := m
+		lowest.height = 1
+		screen, _ := lowest.renderScreen()
+		m.height = lipgloss.Height(screen) - 1
+		if m.height <= 0 {
+			break
+		}
+		m.omit++
+
+		var shown shownParts
+		m, screen, shown = m.leaveOut()
+		if shown.moreThan(most) {
+			best, most = screen, shown
+		}
+	}
+	return best
+}
+
+// leaveOut leaves out more than m.omit until the screen fits in the lines of m.height.
+// It returns the model that does, its screen and how much that shows.
+func (m SessionModel) leaveOut() (SessionModel, string, shownParts) {
+	screen, shown := m.renderScreen()
+	for m.height > 0 && m.omit < omitAllButOne && lipgloss.Height(screen) > m.height {
+		m.omit++
+		screen, shown = m.renderScreen()
+	}
+	return m, screen, shown
+}
+
+// renderScreen renders the workout without the parts that m.omit names, and says how
+// much it shows of the parts that shrink.
+func (m SessionModel) renderScreen() (string, shownParts) {
 	if m.omit >= omitAllButOne {
-		return m.renderFocusedField()
+		return m.renderFocusedField(), shownParts{}
 	}
 
 	top := m.renderHeader()
@@ -578,13 +632,13 @@ func (m SessionModel) renderScreen() string {
 	}
 
 	// Current exercise detail, right of the exercise list if there is room for both
-	panel := m.renderExerciseDetail(room)
+	panel, shown := m.renderExerciseDetail(room)
 	if m.showsExerciseList() {
 		exerciseList := lipgloss.NewStyle().Width(exerciseListWidth).Render(m.renderExerciseList(room))
 		panel = lipgloss.JoinHorizontal(lipgloss.Top, exerciseList, panel)
 	}
 
-	return top + panel + bottom
+	return top + panel + bottom, shown
 }
 
 // gap ends a part of the screen and leaves a blank line below it, if there is room.
@@ -734,10 +788,11 @@ func (m SessionModel) detailWidth() int {
 
 // renderExerciseDetail renders the current exercise detail in at most room lines, if
 // what m.omit leaves of it fits in them. The sets table gives up lines when the rest
-// needs them, and the notes get only the lines that are left.
-func (m SessionModel) renderExerciseDetail(room int) string {
+// needs them, and the notes get only the lines that are left. It also says how much it
+// shows of both.
+func (m SessionModel) renderExerciseDetail(room int) (string, shownParts) {
 	if m.currentExercise >= len(m.exercises) {
-		return ""
+		return "", shownParts{}
 	}
 
 	ex := m.exercises[m.currentExercise]
@@ -757,17 +812,27 @@ func (m SessionModel) renderExerciseDetail(room int) string {
 	if m.omit >= omitSets {
 		sets = 0
 	}
-	rest := panel.Render(m.renderSets(sets) + fields)
-	for sets > 1 && lipgloss.Height(title+rest) > room {
-		sets--
-		rest = panel.Render(m.renderSets(sets) + fields)
+	render := func(sets int) string { return panel.Render(m.renderSets(sets) + fields) }
+	rest := render(sets)
+	if sets > 1 && lipgloss.Height(title+rest) > room {
+		// Often not even one set fits: then the numbers between need no try.
+		if one := render(1); lipgloss.Height(title+one) >= room {
+			sets, rest = 1, one
+		}
+		for sets > 1 && lipgloss.Height(title+rest) > room {
+			sets--
+			rest = render(sets)
+		}
 	}
 
 	notes := ""
 	if ex.Notes != "" {
 		notes = m.renderNotes(ex.Notes, room-lipgloss.Height(title+rest))
 	}
-	return title + notes + rest
+	return title + notes + rest, shownParts{
+		sets:  min(sets, len(m.setsTable.Rows())),
+		notes: strings.Count(notes, "\n"),
+	}
 }
 
 // renderSets renders the sets table with room for the given number of sets, the current
