@@ -271,3 +271,37 @@ func TestBuilderConfirmScreenShowsAllExercisesThatFitWithoutAMarker(t *testing.T
 		})
 	}
 }
+
+// HEV-561: the exercise list was 10 rows high in every terminal, which is room for
+// 2 exercises.
+func TestBuilderExerciseListUsesTheRowsOfATallTerminal(t *testing.T) {
+	for _, height := range []int{24, 40, 60} {
+		t.Run(fmt.Sprintf("%d rows", height), func(t *testing.T) {
+			m := press(builderWithExercises(t, manyTitles...), tea.KeyUp, len(manyTitles))
+			m = resized(m, tea.WindowSizeMsg{Width: 80, Height: height})
+			// The other texts take at most 12 rows, and an exercise takes 3.
+			assert.GreaterOrEqual(t, exerciseLines(m), (height-12)/3, "exercises:\n%s", m.View())
+
+			for i, title := range manyTitles {
+				assert.LessOrEqual(t, lipgloss.Height(m.View()), height, "rows of the screen")
+				assert.Contains(t, m.View(), fmt.Sprintf("%d. %s", i+1, title), "the selected exercise")
+				m = press(m, tea.KeyDown, 1)
+			}
+		})
+	}
+}
+
+// The list is only as high as its exercises need, so that the help line stays near
+// them and not at the bottom of a tall terminal.
+func TestBuilderExerciseListIsNoHigherThanItsExercisesNeed(t *testing.T) {
+	for _, total := range []int{1, 2, 3, 5, 8, 30} {
+		t.Run(fmt.Sprintf("%d exercises", total), func(t *testing.T) {
+			m := builderWithExercises(t, manyTitles[:total]...)
+			view := resized(m, tea.WindowSizeMsg{Width: 80, Height: 120}).View()
+			assert.Equal(t, total, strings.Count(view, ". Exercise "), "exercises:\n%s", view)
+			assert.NotContains(t, view, "••", "page dots")
+			assert.LessOrEqual(t, lipgloss.Height(view), 3*max(total, 2)+12, "rows of the screen:\n%s", view)
+			assert.Equal(t, view, resized(m, tea.WindowSizeMsg{Width: 80, Height: 200}).View())
+		})
+	}
+}
