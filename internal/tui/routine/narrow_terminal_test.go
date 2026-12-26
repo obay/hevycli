@@ -2,6 +2,7 @@ package routine
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -170,6 +171,64 @@ func TestBuilderShowsExercisesWithoutATerminalSize(t *testing.T) {
 			assert.Equal(t, before, open(tea.WindowSizeMsg{}).View())
 			assert.Equal(t, before, open(tea.WindowSizeMsg{Width: 80, Height: 24}, tea.WindowSizeMsg{}).View(),
 				"after a size was known")
+		})
+	}
+}
+
+// addingExercise opens the add-exercise screen of a builder on its title screen.
+func addingExercise(m tea.Model) tea.Model {
+	return typeText(press(typeText(m, "Legs"), tea.KeyEnter, 1), "a")
+}
+
+// HEV-547: with as many pages as the terminal has columns, or one fewer, the row
+// of page dots was wider than the terminal, which cut off the dot of the last page.
+func TestBuilderShowsThePageOfTheLastExercise(t *testing.T) {
+	const width = 20
+	screens := map[string]func(t *testing.T, titles []string) tea.Model{
+		"add exercise": func(_ *testing.T, titles []string) tea.Model {
+			return addingExercise(newBuilder(titles...))
+		},
+		"exercise list": func(t *testing.T, titles []string) tea.Model {
+			return builderWithExercises(t, titles...)
+		},
+	}
+	for name, open := range screens {
+		for pages := width - 5; pages <= width+2; pages++ {
+			t.Run(fmt.Sprintf("%s with %d pages", name, pages), func(t *testing.T) {
+				titles := make([]string, pages)
+				for i := range titles {
+					titles[i] = fmt.Sprintf("Squat %d", i+1)
+				}
+				m := press(open(t, titles), tea.KeyDown, pages)
+				// 12 rows leave room for one exercise on each page.
+				shown := onScreen(resized(m, tea.WindowSizeMsg{Width: width, Height: 12}), width)
+
+				number := fmt.Sprintf("%d/%d", pages, pages)
+				assert.Contains(t, []string{strings.Repeat("•", pages), number}, pageMark(shown), shown)
+			})
+		}
+	}
+}
+
+// pageMark returns what a screen shows below a list to tell the page: a dot for
+// each page, or the numbers of the page and of all pages.
+func pageMark(shown string) string {
+	mark := ""
+	for _, line := range strings.Split(shown, "\n") {
+		if line = strings.TrimSpace(line); line != "" && strings.Trim(line, "•/0123456789") == "" {
+			mark = line // the last one: an exercise without details shows a lone dot
+		}
+	}
+	return mark
+}
+
+// HEV-547, HEV-549: a list title wider than the terminal lost the "…" that says it
+// is cut.
+func TestBuilderMarksACutListTitle(t *testing.T) {
+	for width := 10; width <= 16; width++ {
+		t.Run(fmt.Sprintf("%d columns", width), func(t *testing.T) {
+			m := resized(addingExercise(newBuilder("Squat")), tea.WindowSizeMsg{Width: width, Height: 60})
+			assert.Regexp(t, `(?m)^  Se[A-Za-z ]*… *$`, onScreen(m, width))
 		})
 	}
 }
