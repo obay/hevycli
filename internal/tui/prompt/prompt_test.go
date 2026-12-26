@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/bubbles/list"
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -289,6 +290,69 @@ func TestSelectTypedKeyNamesAreNotKeys(t *testing.T) {
 			sel, err := m.(selectModel).result()
 			require.NoError(t, err)
 			assert.Equal(t, "2", sel.ID, "the second option is still selected")
+		})
+	}
+}
+
+// openSelect shows five options with the third selected.
+func openSelect() tea.Model {
+	var m tea.Model = newSelectModel("Pick", []SelectOption{
+		{ID: "1", Title: "Push"}, {ID: "2", Title: "Pull"}, {ID: "3", Title: "Legs"},
+		{ID: "4", Title: "Core"}, {ID: "5", Title: "Jog"},
+	}, "")
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	return m
+}
+
+// HEV-468: keys pressed quickly can arrive as one message. Outside the filter box
+// each letter of it acts as its own key press.
+func TestSelectObeysEachLetterThatArrivesTogether(t *testing.T) {
+	for _, tt := range []struct{ keys, want string }{
+		{"jj", "5"}, {"kk", "1"}, {"jk", "3"}, {"gj", "2"}, {"Gk", "4"},
+	} {
+		t.Run(tt.keys+" moves the cursor", func(t *testing.T) {
+			m, _ := openSelect().Update(typed(tt.keys))
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			sel, err := m.(selectModel).result()
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, sel.ID)
+		})
+	}
+
+	t.Run("letters after / are typed into the filter box", func(t *testing.T) {
+		m, _ := openSelect().Update(typed("j/jq"))
+		assert.Equal(t, list.Filtering, m.(selectModel).list.FilterState())
+		assert.Equal(t, "jq", m.(selectModel).list.FilterValue())
+	})
+
+	t.Run("a key's name after / is typed into the filter box", func(t *testing.T) {
+		m, _ := openSelect().Update(typed("/esc"))
+		assert.Equal(t, list.Filtering, m.(selectModel).list.FilterState())
+		assert.Equal(t, "esc", m.(selectModel).list.FilterValue())
+	})
+
+	t.Run("q after another key quits", func(t *testing.T) {
+		m, cmd := openSelect().Update(typed("jq"))
+		require.NotNil(t, cmd)
+		assert.Equal(t, tea.Quit(), cmd())
+		_, err := m.(selectModel).result()
+		assert.EqualError(t, err, "cancelled")
+	})
+}
+
+// HEV-468: pasted text is no key press, whatever letters it has.
+func TestSelectPastedTextIsNoKey(t *testing.T) {
+	for _, text := range []string{"j", "jj", "q", "/a"} {
+		t.Run(text, func(t *testing.T) {
+			m := openSelect()
+			before := m.View()
+
+			m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text), Paste: true})
+
+			assert.Nil(t, cmd, "the text starts nothing")
+			assert.Equal(t, before, m.View(), "the text changes nothing on screen")
 		})
 	}
 }
