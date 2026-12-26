@@ -46,8 +46,7 @@ func runStart(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var exercises []tuiWorkout.ExerciseData
-	var title string
+	var result *tuiWorkout.SessionResult
 
 	if startFromRoutine != "" {
 		// Load routine
@@ -55,29 +54,13 @@ func runStart(cmd *cobra.Command, args []string) error {
 		if err != nil {
 			return fmt.Errorf("failed to load routine: %w", err)
 		}
-
-		title = routine.Title
-		exercises = make([]tuiWorkout.ExerciseData, len(routine.Exercises))
-		for i, ex := range routine.Exercises {
-			sets := make([]tuiWorkout.SetData, len(ex.Sets))
-			for j, s := range ex.Sets {
-				sets[j] = tuiWorkout.SetData{
-					SetType: s.SetType,
-				}
-			}
-			exercises[i] = tuiWorkout.ExerciseData{
-				Template: api.ExerciseTemplate{
-					ID:    ex.ExerciseTemplateID,
-					Title: ex.Title,
-				},
-				Sets:  sets,
-				Notes: ex.Notes,
-			}
+		result, err = tuiWorkout.RunSessionFromRoutine(routine)
+		if err != nil {
+			return fmt.Errorf("error running workout session: %w", err)
 		}
 	} else {
 		// Blank workout with example structure
-		title = "New Workout"
-		exercises = []tuiWorkout.ExerciseData{
+		result, err = tuiWorkout.RunSession("New Workout", []tuiWorkout.ExerciseData{
 			{
 				Template: api.ExerciseTemplate{Title: "Exercise 1"},
 				Sets: []tuiWorkout.SetData{
@@ -86,12 +69,10 @@ func runStart(cmd *cobra.Command, args []string) error {
 					{SetType: api.SetTypeNormal},
 				},
 			},
+		})
+		if err != nil {
+			return fmt.Errorf("error running workout session: %w", err)
 		}
-	}
-
-	result, err := tuiWorkout.RunSession(title, exercises)
-	if err != nil {
-		return fmt.Errorf("error running workout session: %w", err)
 	}
 
 	if result == nil {
