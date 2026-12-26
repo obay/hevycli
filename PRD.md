@@ -732,17 +732,9 @@ display:
   units: metric # metric, imperial
   date_format: "2006-01-02" # Go date format
   time_format: "15:04" # Go time format
-
-# TUI Preferences
-tui:
-  theme: default # default, minimal, colorful
-  confirm_destructive: true # Confirm before delete operations
-
-# Aliases (future feature)
-aliases:
-  bp: "exercise get bench-press-barbell"
-  today: "workout list --since today"
 ```
+
+These are all the settings hevycli has. TUI preferences and command aliases are not implemented, so a config file must not have a `tui` or `aliases` section.
 
 ### 9.3 Environment Variables
 
