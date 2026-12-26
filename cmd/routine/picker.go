@@ -12,7 +12,7 @@ import (
 func loadRoutineOptions(client *api.Client) ([]prompt.SelectOption, error) {
 	routines, err := fetchAllRoutines(client)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to fetch routines: %w", err)
 	}
 	options := make([]prompt.SelectOption, len(routines))
 	for i, r := range routines {

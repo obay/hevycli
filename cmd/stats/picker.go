@@ -1,6 +1,8 @@
 package stats
 
 import (
+	"fmt"
+
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/tui/prompt"
@@ -11,7 +13,7 @@ import (
 func loadExerciseOptions(client *api.Client) ([]prompt.SelectOption, error) {
 	exercises, err := cmdutil.FetchAllExercises(client)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to fetch exercises: %w", err)
 	}
 	options := make([]prompt.SelectOption, len(exercises))
 	for i, ex := range exercises {

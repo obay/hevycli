@@ -183,7 +183,7 @@ func loadTemplates(client *api.Client) tea.Cmd {
 	return func() tea.Msg {
 		templates, err := cmdutil.FetchAllExercises(client)
 		if err != nil {
-			return errMsg{err: err}
+			return errMsg{err: fmt.Errorf("failed to fetch exercises: %w", err)}
 		}
 		return templatesLoadedMsg{templates: templates}
 	}
@@ -224,7 +224,7 @@ func createRoutine(client *api.Client, title string, exercises []RoutineExercise
 
 		routine, err := client.CreateRoutine(req)
 		if err != nil {
-			return errMsg{err: err}
+			return errMsg{err: fmt.Errorf("failed to create routine: %w", err)}
 		}
 
 		return routineCreatedMsg{routine: routine}

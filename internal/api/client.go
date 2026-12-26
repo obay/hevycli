@@ -85,7 +85,7 @@ func (c *Client) ValidateAuth() error {
 		Get("/workouts")
 
 	if err != nil {
-		return requestError("connect to API", err)
+		return requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -95,7 +95,7 @@ func (c *Client) ValidateAuth() error {
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	// Such a reply did not come from the Hevy API and proves nothing about the key.
 	if result.Workouts == nil {
-		return requestError("connect to API", &decodeError{errors.New("response is not a JSON workouts page")})
+		return requestError(&decodeError{errors.New("response is not a JSON workouts page")})
 	}
 
 	return nil
@@ -113,7 +113,7 @@ func (c *Client) GetWorkouts(page, pageSize int) (*WorkoutsResponse, error) {
 		Get("/workouts")
 
 	if err != nil {
-		return nil, requestError("fetch workouts", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -123,7 +123,7 @@ func (c *Client) GetWorkouts(page, pageSize int) (*WorkoutsResponse, error) {
 	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
 	// never ran. An empty account has an empty list, not a missing one.
 	if result.Workouts == nil {
-		return nil, requestError("fetch workouts", &decodeError{errors.New("response is not a JSON workouts page")})
+		return nil, requestError(&decodeError{errors.New("response is not a JSON workouts page")})
 	}
 
 	return &result, nil
@@ -137,7 +137,7 @@ func (c *Client) GetWorkout(id string) (*Workout, error) {
 		Get("/workouts/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, requestError("fetch workout", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -146,7 +146,7 @@ func (c *Client) GetWorkout(id string) (*Workout, error) {
 
 	// The API returns the bare workout. Without an ID, the body was something else.
 	if result.ID == "" {
-		return nil, requestError("fetch workout", &decodeError{errors.New(`response has no workout "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no workout "id"`)})
 	}
 
 	return &result, nil
@@ -160,7 +160,7 @@ func (c *Client) GetWorkoutCount() (int, error) {
 		Get("/workouts/count")
 
 	if err != nil {
-		return 0, requestError("fetch workout count", err)
+		return 0, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -169,7 +169,7 @@ func (c *Client) GetWorkoutCount() (int, error) {
 
 	// Without a count, the body was something else. A count of 0 is valid.
 	if result.WorkoutCount == nil {
-		return 0, requestError("fetch workout count", &decodeError{errors.New(`response has no "workout_count"`)})
+		return 0, requestError(&decodeError{errors.New(`response has no "workout_count"`)})
 	}
 
 	return *result.WorkoutCount, nil
@@ -187,7 +187,7 @@ func (c *Client) GetRoutines(page, pageSize int) (*RoutinesResponse, error) {
 		Get("/routines")
 
 	if err != nil {
-		return nil, requestError("fetch routines", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -197,7 +197,7 @@ func (c *Client) GetRoutines(page, pageSize int) (*RoutinesResponse, error) {
 	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
 	// never ran. An empty account has an empty list, not a missing one.
 	if result.Routines == nil {
-		return nil, requestError("fetch routines", &decodeError{errors.New("response is not a JSON routines page")})
+		return nil, requestError(&decodeError{errors.New("response is not a JSON routines page")})
 	}
 
 	return &result, nil
@@ -213,7 +213,7 @@ func (c *Client) GetRoutine(id string) (*Routine, error) {
 		Get("/routines/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, requestError("fetch routine", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -222,7 +222,7 @@ func (c *Client) GetRoutine(id string) (*Routine, error) {
 
 	// The API returns {"routine": {...}}. Without an ID, the body was something else.
 	if result.Routine.ID == "" {
-		return nil, requestError("fetch routine", &decodeError{errors.New(`response has no routine "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no routine "id"`)})
 	}
 
 	return &result.Routine, nil
@@ -240,7 +240,7 @@ func (c *Client) GetExerciseTemplates(page, pageSize int) (*ExerciseTemplatesRes
 		Get("/exercise_templates")
 
 	if err != nil {
-		return nil, requestError("fetch exercise templates", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -250,7 +250,7 @@ func (c *Client) GetExerciseTemplates(page, pageSize int) (*ExerciseTemplatesRes
 	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
 	// never ran. An empty account has an empty list, not a missing one.
 	if result.ExerciseTemplates == nil {
-		return nil, requestError("fetch exercise templates", &decodeError{errors.New("response is not a JSON exercise templates page")})
+		return nil, requestError(&decodeError{errors.New("response is not a JSON exercise templates page")})
 	}
 
 	return &result, nil
@@ -268,7 +268,7 @@ func (c *Client) GetRoutineFolders(page, pageSize int) (*RoutineFoldersResponse,
 		Get("/routine_folders")
 
 	if err != nil {
-		return nil, requestError("fetch routine folders", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -278,7 +278,7 @@ func (c *Client) GetRoutineFolders(page, pageSize int) (*RoutineFoldersResponse,
 	// A body that is not marked as JSON is not decoded at all, so UnmarshalJSON
 	// never ran. An empty account has an empty list, not a missing one.
 	if result.RoutineFolders == nil {
-		return nil, requestError("fetch routine folders", &decodeError{errors.New("response is not a JSON routine folders page")})
+		return nil, requestError(&decodeError{errors.New("response is not a JSON routine folders page")})
 	}
 
 	return &result, nil
@@ -331,7 +331,7 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 		Post("/workouts")
 
 	if err != nil {
-		return nil, requestError("create workout", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -340,7 +340,7 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Workout.ID == "" {
-		return nil, requestError("create workout", &decodeError{errors.New(`response has no workout "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no workout "id"`)})
 	}
 
 	return &result.Workout, nil
@@ -355,7 +355,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 		Put("/workouts/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, requestError("update workout", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -364,7 +364,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Workout.ID == "" {
-		return nil, requestError("update workout", &decodeError{errors.New(`response has no workout "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no workout "id"`)})
 	}
 
 	return &result.Workout, nil
@@ -379,7 +379,7 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 		Post("/routines")
 
 	if err != nil {
-		return nil, requestError("create routine", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -388,7 +388,7 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Routine.ID == "" {
-		return nil, requestError("create routine", &decodeError{errors.New(`response has no routine "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no routine "id"`)})
 	}
 
 	return &result.Routine, nil
@@ -403,7 +403,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 		Put("/routines/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, requestError("update routine", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -412,7 +412,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Routine.ID == "" {
-		return nil, requestError("update routine", &decodeError{errors.New(`response has no routine "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no routine "id"`)})
 	}
 
 	return &result.Routine, nil
@@ -427,7 +427,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 		Post("/routine_folders")
 
 	if err != nil {
-		return nil, requestError("create routine folder", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -436,7 +436,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.RoutineFolder.ID == 0 {
-		return nil, requestError("create routine folder", &decodeError{errors.New(`response has no folder "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no folder "id"`)})
 	}
 
 	return &result.RoutineFolder, nil
@@ -450,7 +450,7 @@ func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
 		Get("/routine_folders/" + strconv.Itoa(id))
 
 	if err != nil {
-		return nil, requestError("fetch routine folder", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -459,7 +459,7 @@ func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
 
 	// The API returns the bare folder. Without an ID, the body was something else.
 	if result.ID == 0 {
-		return nil, requestError("fetch routine folder", &decodeError{errors.New(`response has no folder "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no folder "id"`)})
 	}
 
 	return &result, nil
@@ -474,7 +474,7 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 		Post("/exercise_templates")
 
 	if err != nil {
-		return nil, requestError("create custom exercise", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -483,7 +483,7 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.ExerciseTemplate.ID == "" {
-		return nil, requestError("create custom exercise", &decodeError{errors.New(`response has no exercise template "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no exercise template "id"`)})
 	}
 
 	return &result.ExerciseTemplate, nil
@@ -497,7 +497,7 @@ func (c *Client) GetExerciseTemplate(id string) (*ExerciseTemplate, error) {
 		Get("/exercise_templates/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, requestError("fetch exercise template", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -506,7 +506,7 @@ func (c *Client) GetExerciseTemplate(id string) (*ExerciseTemplate, error) {
 
 	// The API returns the bare template. Without an ID, the body was something else.
 	if result.ID == "" {
-		return nil, requestError("fetch exercise template", &decodeError{errors.New(`response has no exercise template "id"`)})
+		return nil, requestError(&decodeError{errors.New(`response has no exercise template "id"`)})
 	}
 
 	return &result, nil
@@ -557,7 +557,7 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 		Get("/workouts/events")
 
 	if err != nil {
-		return nil, requestError("fetch workout events", err)
+		return nil, requestError(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -567,7 +567,7 @@ func (c *Client) GetWorkoutEvents(since time.Time, page, pageSize int) (*Workout
 	// A non-JSON body (for example an HTML error page with status 200) is not
 	// decoded at all, so the "events" check in UnmarshalJSON never runs.
 	if result.WorkoutEvents == nil {
-		return nil, requestError("fetch workout events", &decodeError{errors.New("response is not a JSON workout events page")})
+		return nil, requestError(&decodeError{errors.New("response is not a JSON workout events page")})
 	}
 
 	return &result, nil
@@ -595,16 +595,19 @@ func unmarshalJSON(data []byte, v any) error {
 // than resty's RawResponse, because RawResponse is set before the body is read
 // or un-gzipped and so cannot distinguish a decode failure from a body-read or
 // gzip failure.
-func requestError(action string, err error) *APIError {
+//
+// Like every other APIError, it gives only the reason. The caller says what
+// failed.
+func requestError(err error) *APIError {
 	var decErr *decodeError
 	if errors.As(err, &decErr) {
 		return &APIError{
 			ErrorCode:    "DECODE_ERROR",
-			ErrorMessage: fmt.Sprintf("failed to %s: decoding response: %v", action, err),
+			ErrorMessage: fmt.Sprintf("decoding response: %v", err),
 		}
 	}
 	return &APIError{
 		ErrorCode:    "NETWORK_ERROR",
-		ErrorMessage: fmt.Sprintf("failed to %s: %v", action, err),
+		ErrorMessage: err.Error(),
 	}
 }
