@@ -189,7 +189,8 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, tea.Batch(cmds...)
 }
 
-// filterExercises filters exercises based on search input
+// filterExercises filters exercises based on search input and puts the cursor on
+// the first match
 func (m *TableModel) filterExercises() {
 	query := strings.ToLower(m.textInput.Value())
 	if query == "" {
@@ -205,6 +206,9 @@ func (m *TableModel) filterExercises() {
 		}
 	}
 	m.updateTableRows()
+	// GotoTop, not SetCursor(0): SetCursor leaves the table scrolled down, with the
+	// first match off screen.
+	m.table.GotoTop()
 }
 
 // updateTableRows updates the table with filtered exercises
