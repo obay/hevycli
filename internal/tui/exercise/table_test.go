@@ -383,3 +383,76 @@ func TestTableModelAppliesKeysPressedWhileLoading(t *testing.T) {
 		})
 	}
 }
+
+// HEV-443: keys pressed quickly, or one held down, can arrive as one message. With
+// the search box closed, each letter of it acts as its own key press.
+func TestTableModelObeysEachLetterThatArrivesTogether(t *testing.T) {
+	text := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	// openTable shows five exercises that all match "squat", the third selected.
+	openTable := func() tea.Model {
+		var m tea.Model = NewTableModel(nil)
+		m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+		exercises := make([]api.ExerciseTemplate, 5)
+		for i := range exercises {
+			exercises[i] = api.ExerciseTemplate{ID: fmt.Sprintf("T%d", i+1), Title: fmt.Sprintf("Squat %d", i+1)}
+		}
+		m, _ = m.Update(tableExercisesLoadedMsg{exercises: exercises})
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		return m
+	}
+	selectedID := func(t *testing.T, m tea.Model) string {
+		t.Helper()
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		selected := m.(TableModel).GetResult().Selected
+		require.NotNil(t, selected, "enter selects an exercise")
+		return selected.ID
+	}
+
+	for _, tt := range []struct{ keys, want string }{
+		{"jj", "T5"}, {"kk", "T1"}, {"jk", "T3"}, {"gj", "T2"}, {"Gk", "T4"},
+	} {
+		t.Run(tt.keys+" moves the cursor", func(t *testing.T) {
+			m, _ := openTable().Update(text(tt.keys))
+			assert.Equal(t, tt.want, selectedID(t, m))
+		})
+	}
+
+	t.Run("letters after / are typed into the search box", func(t *testing.T) {
+		// Moving first, then searching for text that has shortcuts in it.
+		m, _ := openTable().Update(text("j/jq"))
+		assert.True(t, m.(TableModel).searchFocus)
+		assert.Equal(t, "jq", m.(TableModel).textInput.Value())
+		assert.False(t, m.(TableModel).quitting)
+	})
+
+	t.Run("q after another key quits", func(t *testing.T) {
+		m, cmd := openTable().Update(text("jq"))
+		require.NotNil(t, cmd)
+		assert.Equal(t, tea.Quit(), cmd())
+		assert.True(t, m.(TableModel).GetResult().Cancelled)
+	})
+
+	t.Run("pasted letters do nothing", func(t *testing.T) {
+		for _, s := range []string{"j", "jj", "jq", "/j"} {
+			m := openTable()
+			before := m.View()
+			m, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s), Paste: true})
+			assert.Nil(t, cmd, s)
+			assert.Equal(t, before, m.View(), s)
+			assert.Equal(t, "T3", selectedID(t, m), s)
+		}
+	})
+
+	// Each of these has a letter that is a shortcut of the table.
+	t.Run("names of keys the table does not use do nothing", func(t *testing.T) {
+		for _, name := range []string{"tab", "shift+tab", "left", "delete", "backspace", "ctrl+u", "ctrl+d", "ctrl+k", "f1"} {
+			m := openTable()
+			before := m.View()
+			m, cmd := m.Update(text(name))
+			assert.Nil(t, cmd, name)
+			assert.Equal(t, before, m.View(), name)
+			assert.Equal(t, "T3", selectedID(t, m), name)
+		}
+	})
+}
