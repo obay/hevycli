@@ -132,7 +132,7 @@ const (
 // has none
 const (
 	listWidth          = 60
-	exerciseListHeight = 10 // in every terminal; renderList shortens it to fit
+	exerciseListHeight = 10 // the least in every terminal; exerciseListParts adds to it
 	templateListHeight = 12
 )
 
@@ -300,7 +300,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		width := common.ListRoom(msg.Width, 0, listWidth)
-		m.exerciseList.SetSize(width, exerciseListHeight)
+		m.exerciseList.SetWidth(width)                                                    // exerciseListParts sets its height
 		m.templateList.SetSize(width, common.ListRoom(msg.Height, 0, templateListHeight)) // renderList cuts it to its room
 		m.fitInputs()
 
@@ -1001,7 +1001,14 @@ func (m BuilderModel) exerciseListParts() (above string, l list.Model, help stri
 	help = m.renderHelp(
 		"↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back\n" +
 			"[K/J] move up/down")
-	return m.renderRoutineTitle(), m.exerciseList, help
+	l = m.exerciseList
+	if hidden := len(l.Items()) - l.Paginator.PerPage; m.height > 0 && hidden > 0 {
+		// High enough for every exercise and no higher, so that the help line stays
+		// near them in a tall terminal. fitList cuts it to its room.
+		delegate := exerciseDelegate()
+		l.SetHeight(l.Height() + hidden*(delegate.Height()+delegate.Spacing()))
+	}
+	return m.renderRoutineTitle(), l, help
 }
 
 func (m BuilderModel) renderNoExercises() string {
