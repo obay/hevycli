@@ -150,9 +150,13 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m.updatePicker(msg)
 	}
 
-	// A text box has focus, but single letters such as "n" and "f" are shortcuts
-	// here. Only text of several letters is certain to be text.
-	msg = common.WordAsText(msg)
+	if key, ok := msg.(tea.KeyMsg); ok && key.Type == tea.KeyRunes && len(key.Runes) > 1 && !key.Alt {
+		if !key.Paste && !common.IsKeyName(string(key.Runes)) {
+			return m.handleLetters(key.Runes)
+		}
+		// The text "esc" is not the esc key: it goes into the focused field.
+		msg = common.AsText(key)
+	}
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
@@ -258,6 +262,24 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	m.inputs[m.currentField], cmd = m.inputs[m.currentField].Update(msg)
 	cmds = append(cmds, cmd)
 
+	return m, tea.Batch(cmds...)
+}
+
+// handleLetters processes several letters that arrived as one message: typed
+// quickly, or one held down. Each acts as its own key press, so a shortcut acts and
+// a digit goes into the field that has focus by then, or into the exercise search
+// that a letter before it opened. Letters after the one that ends the session do
+// nothing.
+func (m SessionModel) handleLetters(letters []rune) (tea.Model, tea.Cmd) {
+	var cmds []tea.Cmd
+	for _, r := range letters {
+		model, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		m = model.(SessionModel)
+		if m.finished || m.quitting {
+			return m, cmd
+		}
+		cmds = append(cmds, cmd)
+	}
 	return m, tea.Batch(cmds...)
 }
 
