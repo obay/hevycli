@@ -65,6 +65,7 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 		base: c.httpClient.GetClient().Transport.(*http.Transport), // what resty.New sets
 		wait: c.timeout / 3,
 	})
+	c.httpClient.GetClient().CheckRedirect = checkRedirect
 
 	return c
 }
@@ -294,8 +295,41 @@ func (c *Client) GetRoutineFolders(page, pageSize int) (*RoutineFoldersResponse,
 	return &result, nil
 }
 
+// checkRedirect stops at a redirect that would turn a create or update into a
+// read: http.Client follows a 301, 302 or 303 with a GET and no body, so the
+// change would be lost. handleResponse then reports the redirect itself.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if req.Method != via[0].Method {
+		return http.ErrUseLastResponse
+	}
+	if len(via) >= 10 { // the limit http.Client has without a CheckRedirect
+		return errors.New("stopped after 10 redirects")
+	}
+	return nil
+}
+
+// redirectedError explains a redirect that ended a create or update.
+func (c *Client) redirectedError(resp *resty.Response) *APIError {
+	target := "another address without saying where"
+	if location, err := resp.RawResponse.Location(); err == nil {
+		target = location.Redacted()
+	}
+	from := c.baseURL
+	if base, err := url.Parse(from); err == nil {
+		from = base.Redacted()
+	}
+	return NewAPIErrorWithDetails(
+		"REDIRECTED",
+		fmt.Sprintf("%s redirects to %s", from, target),
+		"The change was not sent on to that address. Correct the API address (api.base_url or HEVYCLI_API_BASE_URL) and try again",
+	)
+}
+
 // handleResponse checks for API errors based on HTTP status code
 func (c *Client) handleResponse(resp *resty.Response) error {
+	if resp.StatusCode() >= 300 && resp.StatusCode() < 400 && resp.Request.Method != http.MethodGet {
+		return c.redirectedError(resp)
+	}
 	switch resp.StatusCode() {
 	case http.StatusOK, http.StatusCreated, http.StatusNoContent:
 		return nil
