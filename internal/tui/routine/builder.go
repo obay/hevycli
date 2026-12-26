@@ -13,6 +13,7 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
+	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/common"
 )
 
@@ -42,7 +43,7 @@ type exerciseListItem struct {
 }
 
 func (i exerciseListItem) Title() string {
-	return fmt.Sprintf("%d. %s", i.index+1, i.exercise.Template.Title)
+	return fmt.Sprintf("%d. %s", i.index+1, output.Sanitize(i.exercise.Template.Title))
 }
 
 func (i exerciseListItem) Description() string {
@@ -58,9 +59,9 @@ type templateListItem struct {
 	template api.ExerciseTemplate
 }
 
-func (i templateListItem) Title() string { return i.template.Title }
+func (i templateListItem) Title() string { return output.Sanitize(i.template.Title) }
 func (i templateListItem) Description() string {
-	return i.template.PrimaryMuscleGroup + " • " + i.template.Equipment
+	return output.Sanitize(i.template.PrimaryMuscleGroup + " • " + i.template.Equipment)
 }
 func (i templateListItem) FilterValue() string { return i.template.Title }
 
@@ -589,7 +590,7 @@ func (m BuilderModel) View() string {
 	if m.quitting {
 		if m.saved && m.createdRoutine != nil {
 			return common.SuccessStyle.Render(fmt.Sprintf("✓ Routine '%s' created successfully!\n  ID: %s\n",
-				m.createdRoutine.Title, m.createdRoutine.ID))
+				output.Sanitize(m.createdRoutine.Title), output.Sanitize(m.createdRoutine.ID)))
 		}
 		return ""
 	}
@@ -698,7 +699,7 @@ func (m BuilderModel) renderEditSetsMode() string {
 
 	if m.editingIndex >= 0 && m.editingIndex < len(m.exercises) {
 		ex := m.exercises[m.editingIndex]
-		b.WriteString(common.SubtitleStyle.Render(ex.Template.Title))
+		b.WriteString(common.SubtitleStyle.Render(output.Sanitize(ex.Template.Title)))
 		b.WriteString("\n\n")
 	}
 
@@ -734,7 +735,7 @@ func (m BuilderModel) renderConfirmMode() string {
 	b.WriteString(fmt.Sprintf("Exercises: %d\n\n", len(m.exercises)))
 
 	for i, ex := range m.exercises {
-		b.WriteString(fmt.Sprintf("  %d. %s (%d sets)\n", i+1, ex.Template.Title, ex.Sets))
+		b.WriteString(fmt.Sprintf("  %d. %s (%d sets)\n", i+1, output.Sanitize(ex.Template.Title), ex.Sets))
 	}
 
 	b.WriteString("\n")
