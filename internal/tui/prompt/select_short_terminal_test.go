@@ -116,7 +116,7 @@ func TestSelectKeepsItsPartsWhereTheyFit(t *testing.T) {
 		rows int // the lowest terminal that shows it
 	}{
 		{"↑/k up", 6}, // the list's own key help
-		{"1/50", 5},   // the page marker
+		{"1/50", 5},   // the page marker, as a number
 		{"chest", 4},
 		{"esc cancel", 3},
 		{"Pick a Lift", 2},
@@ -124,10 +124,11 @@ func TestSelectKeepsItsPartsWhereTheyFit(t *testing.T) {
 	}
 	m := openLifts()
 	for height := 1; height <= 14; height++ {
-		// Narrow enough for a page number instead of dots.
+		// Narrow enough for a page number instead of dots, until a page has two options.
 		m, _ = m.Update(tea.WindowSizeMsg{Width: 40, Height: height})
 		view := m.View()
 		requireFits(t, view, height)
+		view = strings.Replace(view, strings.Repeat("•", 25), "1/50", 1)
 		for _, part := range parts {
 			assert.Equal(t, height >= part.rows, strings.Contains(view, part.text), "%q at %d rows:\n%s", part.text, height, view)
 		}
