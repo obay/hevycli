@@ -551,33 +551,19 @@ type SessionResult struct {
 	Finished  bool
 }
 
-// Run starts the interactive workout session
+// RunSession starts the interactive workout session
 func RunSession(title string, exercises []ExerciseData) (*SessionResult, error) {
-	model := NewSessionModel(title, exercises)
-	p := tea.NewProgram(model, tea.WithAltScreen())
-
-	finalModel, err := p.Run()
-	if err != nil {
-		return nil, err
-	}
-
-	if m, ok := finalModel.(SessionModel); ok {
-		return &SessionResult{
-			Title:     m.GetTitle(),
-			StartTime: m.GetStartTime(),
-			EndTime:   time.Now(),
-			Exercises: m.GetExercises(),
-			Finished:  m.IsFinished(),
-		}, nil
-	}
-
-	return nil, nil
+	return runModel(NewSessionModel(title, exercises))
 }
 
-// RunSessionFromRoutine starts a session from a routine
-func RunSessionFromRoutine(routine *api.Routine) (*SessionResult, error) {
-	model := NewSessionFromRoutine(routine)
-	p := tea.NewProgram(model, tea.WithAltScreen())
+// RunSessionFromRoutine starts a session from a routine. opts are added to the
+// program's options.
+func RunSessionFromRoutine(routine *api.Routine, opts ...tea.ProgramOption) (*SessionResult, error) {
+	return runModel(NewSessionFromRoutine(routine), opts...)
+}
+
+func runModel(model SessionModel, opts ...tea.ProgramOption) (*SessionResult, error) {
+	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	if err != nil {
