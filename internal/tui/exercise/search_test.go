@@ -205,3 +205,21 @@ func TestSearchModelShowsNoHelpForDeadKeys(t *testing.T) {
 		assert.NotContains(t, view, dead)
 	}
 }
+
+// HEV-368: several typed letters can arrive as one message, whose name then
+// equals a key's. Such text is typed into the search box, never obeyed.
+func TestSearchModelTypesKeyNames(t *testing.T) {
+	for _, text := range []string{"esc", "enter", "ctrl+c", "up", "down", "left", "backspace"} {
+		t.Run(text, func(t *testing.T) {
+			var m tea.Model = NewSearchModel(nil)
+			m, _ = m.Update(exercisesLoadedMsg{exercises: []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}}})
+
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text)})
+
+			assert.Nil(t, m.(SearchModel).Selected())
+			assert.False(t, m.(SearchModel).quitting)
+			assert.Equal(t, text, m.(SearchModel).textInput.Value())
+			assert.Contains(t, m.View(), "0 exercises found", "the list is filtered by the typed text")
+		})
+	}
+}

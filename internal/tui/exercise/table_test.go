@@ -194,3 +194,22 @@ func TestTableModelCtrlCQuitsWhileSearching(t *testing.T) {
 		})
 	}
 }
+
+// HEV-368: several typed letters can arrive as one message, whose name then
+// equals a key's. In the search box such text is typed, never obeyed.
+func TestTableModelSearchTypesKeyNames(t *testing.T) {
+	for _, text := range []string{"esc", "enter", "ctrl+c", "left", "backspace"} {
+		t.Run(text, func(t *testing.T) {
+			var m tea.Model = NewTableModel(nil)
+			m, _ = m.Update(tableExercisesLoadedMsg{exercises: []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}}})
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text)})
+			// Lands in the box only while the box still has focus.
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("x")})
+
+			assert.Equal(t, text+"x", m.(TableModel).textInput.Value())
+			assert.Contains(t, m.View(), "0 exercise(s)", "the list is filtered by the typed text")
+		})
+	}
+}
