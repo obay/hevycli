@@ -169,6 +169,35 @@ func TestSearchMarksCutLinesInNarrowTerminals(t *testing.T) {
 	}
 }
 
+// HEV-593: the list's own number of items and its "No items" lines were cut at the
+// edge of a very narrow terminal, with nothing to say so: "2 it" at 6 columns. The
+// number of items is indented by 2 columns, like the rows.
+func TestSearchMarksCutListLinesInNarrowTerminals(t *testing.T) {
+	exercises := []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}, {ID: "T2", Title: "Lunge"}}
+	screens := []struct {
+		name  string
+		typed string
+		lines []string
+	}{
+		{"all", "", []string{"  2 items"}},
+		{"one match", "sq", []string{"  1 item"}},
+		{"no match", "zzz", []string{"  No items", "No items."}},
+	}
+	for _, screen := range screens {
+		for width := range 15 { // 0 columns: a terminal with no size, which cuts nothing
+			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
+				wide := tea.WindowSizeMsg{Width: 80, Height: 40}
+				m := typeSearch(NewPickerModel(exercises, "back to workout"), wide, screen.typed)
+				assertMarksCutLines(t, m, width, screen.lines)
+
+				m, _ = m.Update(tea.WindowSizeMsg{Width: 1, Height: 40})
+				m, _ = m.Update(wide)
+				assertMarksCutLines(t, m, 80, screen.lines)
+			})
+		}
+	}
+}
+
 // assertMarksCutLines checks that a terminal of this width shows each of the lines:
 // whole where it fits, else cut with a "…" at the end.
 func assertMarksCutLines(t *testing.T, m tea.Model, width int, lines []string) {
