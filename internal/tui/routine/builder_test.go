@@ -968,6 +968,26 @@ func TestBuilderTypedKeyNamesAreNotKeysOutsideInputs(t *testing.T) {
 	}
 }
 
+// HEV-469: the names of keys the builder does not use do nothing either. Each of
+// these has a letter that is a shortcut of the exercise list.
+func TestBuilderTypedNamesOfUnusedKeysDoNothing(t *testing.T) {
+	for _, name := range []string{
+		"backspace", "delete", "insert", "end", "pgdown", "shift+tab", "shift+up",
+		"ctrl+a", "ctrl+d", "ctrl+s", "ctrl+shift+end", "alt+d", "alt+enter",
+	} {
+		t.Run(name, func(t *testing.T) {
+			titles := []string{"Bench Press", "Dead Bug", "Plank"}
+			m := builderWithExercises(t, titles...)
+
+			after, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(name)})
+
+			assert.Nil(t, cmd, "the text starts nothing")
+			assert.Equal(t, titles, exerciseTitles(after))
+			assert.Equal(t, m.View(), after.View(), "the text changes nothing on screen")
+		})
+	}
+}
+
 // HEV-424: letters pressed quickly, or a key held down, can arrive as one message.
 // Each letter must act as if it had arrived on its own.
 func TestBuilderShortcutsArrivingTogetherAllAct(t *testing.T) {
