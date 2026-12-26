@@ -28,6 +28,7 @@ func TestLoadErrorWiderThanTheTerminalShowsWholeOrAsCut(t *testing.T) {
 	loadError := loadExercises(client)()
 	whole := withoutSpaces("Error: " + loadError.(errMsg).err.Error())
 
+	headings := map[string]string{"search": "Exercise Search", "table": "Exercise Templates"}
 	screens := map[string]func(size tea.WindowSizeMsg) tea.Model{
 		"search": func(size tea.WindowSizeMsg) tea.Model {
 			m, _ := NewSearchModel(client).Update(size)
@@ -55,7 +56,7 @@ func TestLoadErrorWiderThanTheTerminalShowsWholeOrAsCut(t *testing.T) {
 						t.Errorf("screen has room for the whole error:\n%s", visible)
 					}
 					// A cut heading has a "…" of its own, which says nothing about the error.
-					belowHeading := strings.TrimPrefix(visible, common.CutLine("Exercise Search", width))
+					belowHeading := strings.TrimPrefix(visible, common.CutLine(headings[name], width))
 					if showsWhole == strings.Contains(belowHeading, "…") {
 						t.Errorf("screen must show either the whole error or that it is cut:\n%s", visible)
 					}

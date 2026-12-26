@@ -163,21 +163,28 @@ func TestSearchMarksCutLinesInNarrowTerminals(t *testing.T) {
 	for _, screen := range screens {
 		for width := range 25 { // 0 columns: a terminal with no size, which cuts nothing
 			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
-				m, _ := screen.open().Update(tea.WindowSizeMsg{Width: width, Height: 40})
-
-				var shown []string
-				for _, line := range strings.Split(onScreen(m, width), "\n") {
-					shown = append(shown, strings.TrimRight(line, " "))
-				}
-				for _, line := range screen.lines {
-					want := line
-					if width > 0 && len(line) > width {
-						want = line[:width-1] + "…"
-					}
-					assert.Contains(t, shown, want)
-				}
+				assertMarksCutLines(t, screen.open(), width, screen.lines)
 			})
 		}
+	}
+}
+
+// assertMarksCutLines checks that a terminal of this width shows each of the lines:
+// whole where it fits, else cut with a "…" at the end.
+func assertMarksCutLines(t *testing.T, m tea.Model, width int, lines []string) {
+	t.Helper()
+	m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: 40})
+
+	var shown []string
+	for _, line := range strings.Split(onScreen(m, width), "\n") {
+		shown = append(shown, strings.TrimRight(line, " "))
+	}
+	for _, line := range lines {
+		want := line
+		if width > 0 && len(line) > width {
+			want = line[:width-1] + "…"
+		}
+		assert.Contains(t, shown, want)
 	}
 }
 
