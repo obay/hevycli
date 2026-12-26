@@ -82,8 +82,8 @@ func runGet(cmd *cobra.Command, args []string) error {
 }
 
 func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Formatter) {
-	fmt.Printf("Routine: %s\n", r.Title)
-	fmt.Printf("ID: %s\n", r.ID)
+	fmt.Printf("Routine: %s\n", output.Sanitize(r.Title))
+	fmt.Printf("ID: %s\n", output.Sanitize(r.ID))
 
 	if r.FolderID != nil {
 		fmt.Printf("Folder: %d\n", *r.FolderID)
@@ -96,10 +96,10 @@ func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Fo
 	fmt.Println(strings.Repeat("-", 60))
 
 	for i, ex := range r.Exercises {
-		fmt.Printf("\n%d. %s\n", i+1, ex.Title)
+		fmt.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
 
 		if ex.Notes != "" {
-			fmt.Printf("   Notes: %s\n", ex.Notes)
+			fmt.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
 		}
 
 		fmt.Printf("   Sets: %d\n", len(ex.Sets))

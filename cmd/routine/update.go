@@ -123,8 +123,8 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 		fmt.Println(out)
 	} else {
 		fmt.Println("Routine updated successfully!")
-		fmt.Printf("ID: %s\n", routine.ID)
-		fmt.Printf("Title: %s\n", routine.Title)
+		fmt.Printf("ID: %s\n", output.Sanitize(routine.ID))
+		fmt.Printf("Title: %s\n", output.Sanitize(routine.Title))
 		fmt.Printf("Exercises: %d\n", len(routine.Exercises))
 	}
 

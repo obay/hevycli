@@ -4,9 +4,7 @@ import (
 	"fmt"
 	"os"
 	"sort"
-	"strings"
 	"time"
-	"unicode"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/lipgloss/table"
@@ -144,8 +142,8 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	} else if outputFmt == "plain" {
 		for _, event := range filteredEvents {
 			fmt.Printf("%s|%s|%s\n",
-				event.Type,
-				event.WorkoutID(),
+				output.Sanitize(string(event.Type)),
+				output.Sanitize(event.WorkoutID()),
 				formatEventTime(event, time.RFC3339))
 		}
 	} else {
@@ -161,7 +159,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 
 		rows := make([][]string, len(filteredEvents))
 		for i, event := range filteredEvents {
-			typeStr := string(event.Type)
+			typeStr := output.Sanitize(string(event.Type))
 			if event.Type == api.EventTypeUpdated {
 				typeStr = lipgloss.NewStyle().Foreground(lipgloss.Color("12")).Render("updated")
 			} else if event.Type == api.EventTypeDeleted {
@@ -170,7 +168,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 
 			title := "-"
 			if event.Workout != nil {
-				title = sanitizeCell(event.Workout.Title)
+				title = output.Sanitize(event.Workout.Title)
 			}
 
 			when := ""
@@ -180,7 +178,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 
 			rows[i] = []string{
 				typeStr,
-				event.WorkoutID(),
+				output.Sanitize(event.WorkoutID()),
 				title,
 				when,
 			}
@@ -337,15 +335,4 @@ func formatEventTime(e api.WorkoutEvent, layout string) string {
 		return ""
 	}
 	return t.Format(layout)
-}
-
-// sanitizeCell replaces control characters with spaces, so a stored title
-// cannot inject terminal escape sequences into the table.
-func sanitizeCell(s string) string {
-	return strings.Map(func(r rune) rune {
-		if unicode.IsControl(r) {
-			return ' '
-		}
-		return r
-	}, s)
 }

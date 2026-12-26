@@ -335,7 +335,7 @@ func computeEstimated1RM(sets []api.Set) float64 {
 }
 
 func printProgressTable(data ProgressData) {
-	fmt.Printf("\n📈 Progress: %s\n", data.Exercise)
+	fmt.Printf("\n📈 Progress: %s\n", output.Sanitize(data.Exercise))
 	fmt.Printf("   Metric: %s (%s)\n\n", data.Metric, data.Unit)
 
 	// Show data points

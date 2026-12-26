@@ -19,7 +19,8 @@ func NewPlainFormatter(opts Options) *PlainFormatter {
 	}
 }
 
-// Format converts data to plain text format
+// Format converts data to plain text format, one line per row: control
+// characters in a cell, line breaks included, are replaced.
 func (f *PlainFormatter) Format(data interface{}) (string, error) {
 	// Check if data implements TableData interface
 	td, ok := data.(TableData)
@@ -29,7 +30,7 @@ func (f *PlainFormatter) Format(data interface{}) (string, error) {
 	}
 
 	var lines []string
-	for _, row := range td.Rows() {
+	for _, row := range sanitizeRows(td.Rows()) {
 		lines = append(lines, strings.Join(row, f.separator))
 	}
 	return strings.Join(lines, "\n"), nil
@@ -37,5 +38,5 @@ func (f *PlainFormatter) Format(data interface{}) (string, error) {
 
 // FormatError formats an error as plain text
 func (f *PlainFormatter) FormatError(err error) string {
-	return fmt.Sprintf("error: %s", err.Error())
+	return fmt.Sprintf("error: %s", SanitizeLines(err.Error()))
 }

@@ -11,6 +11,7 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
+	"github.com/obay/hevycli/internal/output"
 	tuiWorkout "github.com/obay/hevycli/internal/tui/workout"
 )
 
@@ -131,7 +132,7 @@ func runStart(cmd *cobra.Command, args []string) error {
 					return fmt.Errorf("failed to save workout: %w", err)
 				}
 				fmt.Printf("\nWorkout saved successfully!\n")
-				fmt.Printf("ID: %s\n", workout.ID)
+				fmt.Printf("ID: %s\n", output.Sanitize(workout.ID))
 			} else {
 				fmt.Println("\nWorkout not saved.")
 			}

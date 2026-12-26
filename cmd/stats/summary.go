@@ -326,7 +326,7 @@ func printSummaryTable(stats SummaryStats, formatter output.Formatter) {
 	if len(stats.Exercises.MostFrequent) > 0 {
 		fmt.Println("   Most frequent:")
 		for i, ex := range stats.Exercises.MostFrequent {
-			fmt.Printf("     %d. %s (%d)\n", i+1, ex.Name, ex.Count)
+			fmt.Printf("     %d. %s (%d)\n", i+1, output.Sanitize(ex.Name), ex.Count)
 		}
 	}
 

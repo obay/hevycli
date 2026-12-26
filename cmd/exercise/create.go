@@ -149,11 +149,11 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		fmt.Println(out)
 	} else {
 		fmt.Println("Custom exercise created successfully!")
-		fmt.Printf("ID: %s\n", exercise.ID)
-		fmt.Printf("Title: %s\n", exercise.Title)
-		fmt.Printf("Type: %s\n", exercise.Type)
-		fmt.Printf("Primary Muscle: %s\n", exercise.PrimaryMuscleGroup)
-		fmt.Printf("Equipment: %s\n", exercise.Equipment)
+		fmt.Printf("ID: %s\n", output.Sanitize(exercise.ID))
+		fmt.Printf("Title: %s\n", output.Sanitize(exercise.Title))
+		fmt.Printf("Type: %s\n", output.Sanitize(exercise.Type))
+		fmt.Printf("Primary Muscle: %s\n", output.Sanitize(exercise.PrimaryMuscleGroup))
+		fmt.Printf("Equipment: %s\n", output.Sanitize(exercise.Equipment))
 	}
 
 	return nil

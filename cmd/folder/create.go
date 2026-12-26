@@ -88,7 +88,7 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 	} else {
 		fmt.Println("Folder created successfully!")
 		fmt.Printf("ID: %d\n", folder.ID)
-		fmt.Printf("Title: %s\n", folder.Title)
+		fmt.Printf("Title: %s\n", output.Sanitize(folder.Title))
 	}
 
 	return nil

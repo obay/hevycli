@@ -213,7 +213,7 @@ func routineTable(routines []api.Routine, cfg *config.Config) *output.SimpleTabl
 
 		table.AddRow(
 			r.ID,
-			output.Truncate(r.Title, 30),
+			output.Truncate(output.Sanitize(r.Title), 30),
 			fmt.Sprintf("%d", len(r.Exercises)),
 			output.Truncate(folder, 15),
 			updated,

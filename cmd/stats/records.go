@@ -266,7 +266,7 @@ func printRecordsTable(data RecordsData) {
 	fmt.Println("   ─────────────────────────────────────────────────────────────────────")
 
 	for _, pr := range data.PersonalRecords {
-		exercise := output.PadRight(output.Truncate(pr.Exercise, 32), 32)
+		exercise := output.PadRight(output.Truncate(output.Sanitize(pr.Exercise), 32), 32)
 
 		recordType := pr.RecordType
 		if recordType == "estimated_1rm" {

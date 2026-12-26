@@ -45,3 +45,25 @@ func Sanitize(s string) string {
 		return r
 	}, s)
 }
+
+// SanitizeLines is Sanitize for text of several lines, such as notes: it keeps
+// the line breaks.
+func SanitizeLines(s string) string {
+	lines := strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n")
+	for i, line := range lines {
+		lines[i] = Sanitize(line)
+	}
+	return strings.Join(lines, "\n")
+}
+
+// sanitizeRows returns a copy of rows with every cell sanitized.
+func sanitizeRows(rows [][]string) [][]string {
+	clean := make([][]string, len(rows))
+	for i, row := range rows {
+		clean[i] = make([]string, len(row))
+		for j, cell := range row {
+			clean[i][j] = Sanitize(cell)
+		}
+	}
+	return clean
+}

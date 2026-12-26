@@ -152,7 +152,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		for _, ex := range results {
 			table.AddRow(
 				ex.ID,
-				output.Truncate(ex.Title, 35),
+				output.Truncate(output.Sanitize(ex.Title), 35),
 				ex.PrimaryMuscleGroup,
 				ex.Equipment,
 			)

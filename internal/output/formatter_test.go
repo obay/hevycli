@@ -190,3 +190,13 @@ func TestSimpleTable(t *testing.T) {
 	assert.Equal(t, []string{"a", "b"}, table.Rows()[0])
 	assert.Equal(t, []string{"c", "d"}, table.Rows()[1])
 }
+
+func TestSanitize(t *testing.T) {
+	assert.Equal(t, "Push  [2J day", Sanitize("Push \x1b[2J day"))
+	assert.Equal(t, "Legs + Walk — #23", Sanitize("Legs + Walk — #23"))
+	assert.Equal(t, "a b", Sanitize("a\nb"))
+}
+
+func TestSanitizeLines(t *testing.T) {
+	assert.Equal(t, "a [2J\nb\n\nc d", SanitizeLines("a\x1b[2J\r\nb\n\nc\rd"))
+}
