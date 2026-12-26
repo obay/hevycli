@@ -156,9 +156,10 @@ func Select(title string, options []SelectOption, help string) (*SelectOption, e
 	return nil, fmt.Errorf("unexpected model type")
 }
 
-// result returns the selection, or an error when the picker was cancelled.
+// result returns the selection, or an error when the picker ended without one:
+// cancelled, or quit by a key the list handles itself, such as q.
 func (m selectModel) result() (*SelectOption, error) {
-	if m.cancelled {
+	if m.cancelled || m.selected == nil {
 		return nil, fmt.Errorf("cancelled")
 	}
 	return m.selected, nil
