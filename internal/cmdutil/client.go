@@ -21,7 +21,7 @@ func LoadConfig(cmd *cobra.Command) (*config.Config, error) {
 	path := ConfigPath(cmd)
 	if path != "" {
 		if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-			return nil, fmt.Errorf("the --config file does not exist: %s", path)
+			return nil, InvalidInputf("the --config file does not exist: %s", path)
 		}
 	}
 	cfg, err := config.Load(path)
