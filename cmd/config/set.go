@@ -192,6 +192,7 @@ func askKey() (string, error) {
 		{ID: "color", Title: "Color", Description: "Enable/disable colored output"},
 		{ID: "date-format", Title: "Date Format", Description: "Date format (Go format string)"},
 		{ID: "time-format", Title: "Time Format", Description: "Time format (Go format string)"},
+		{ID: "base-url", Title: "Base URL", Description: "Hevy API base URL (empty for the default)"},
 	}, "Choose a setting to configure...")
 	if err != nil {
 		return "", err
