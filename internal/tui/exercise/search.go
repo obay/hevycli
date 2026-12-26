@@ -46,6 +46,13 @@ type SearchModel struct {
 // searchWidth is the width of the search box in a terminal with room for it.
 const searchWidth = 40
 
+// The size of the list before the terminal's size is known, and in a terminal
+// that has none.
+const (
+	listWidth  = 60
+	listHeight = 15
+)
+
 // NewSearchModel creates a new exercise search model
 func NewSearchModel(client *api.Client) SearchModel {
 	ti := textinput.New()
@@ -56,7 +63,7 @@ func NewSearchModel(client *api.Client) SearchModel {
 	ti.PromptStyle = common.FocusedStyle
 	ti.TextStyle = common.NormalItemStyle
 
-	l := list.New([]list.Item{}, exerciseDelegate(searchLayouts[0]), 60, 15)
+	l := list.New([]list.Item{}, exerciseDelegate(searchLayouts[0]), listWidth, listHeight)
 	l.Title = "Exercise Templates"
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(false)
@@ -145,7 +152,8 @@ func (l searchLayout) minList() int {
 
 // fitTerminal picks the highest layout that fits in the terminal and gives the
 // list the lines that it leaves: Bubble Tea drops the top lines of a screen that
-// is higher. A terminal with no size reports 0 rows, and gets every part.
+// is higher. A terminal with no size reports 0 columns and rows, and gets every
+// part and the list in its initial size.
 func (m *SearchModel) fitTerminal() {
 	helpLines := lipgloss.Height(common.JoinHelp(m.helpKeys(true), m.width))
 
@@ -163,7 +171,9 @@ func (m *SearchModel) fitTerminal() {
 	m.list.SetShowStatusBar(m.layout.listHeader)
 	m.list.SetShowPagination(m.layout.gaps)
 	m.list.SetDelegate(exerciseDelegate(m.layout))
-	m.list.SetSize(m.width-common.ListMargin, max(m.layout.minList(), m.height-m.layout.Around(helpLines)))
+	m.list.SetSize(
+		common.ListRoom(m.width, common.ListMargin, listWidth),
+		max(m.layout.minList(), common.ListRoom(m.height, m.layout.Around(helpLines), listHeight)))
 }
 
 // errorLayouts are the layouts of the screen with a load error, from the highest
