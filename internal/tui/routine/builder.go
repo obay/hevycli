@@ -327,12 +327,16 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// arrive as one message, and String() of the text "tab" equals the tab key's.
 	// The input compares strings too; marking the text as pasted, which puts its
 	// String() in brackets, makes it insert the text as it is. Alt+letter is an
-	// editing key of the input, not text. On a screen without an input, several
-	// letters do nothing and a single letter is a shortcut.
-	if msg.Type == tea.KeyRunes && !msg.Alt && (m.acceptsText() || len(msg.Runes) > 1) {
-		msg.Paste = true
-		cmd := m.updateInputs(msg)
-		return m, cmd
+	// editing key of the input, not text.
+	if msg.Type == tea.KeyRunes && !msg.Alt {
+		if m.acceptsText() {
+			msg.Paste = true
+			cmd := m.updateInputs(msg)
+			return m, cmd
+		}
+		if len(msg.Runes) > 1 {
+			return m.handleLetters(msg)
+		}
 	}
 
 	switch msg.String() {
@@ -431,6 +435,29 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// Any other key, such as space or backspace, edits the focused input.
 	cmd := m.updateInputs(msg)
 	return m, cmd
+}
+
+// handleLetters processes several letters that arrived as one message on a screen
+// without a text input: shortcuts pressed quickly, or one held down. Each letter
+// acts as its own key press, on the screen that the letters before it opened.
+// Pasted text does nothing, and neither does text that spells a key's name.
+func (m BuilderModel) handleLetters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if msg.Paste {
+		return m, nil
+	}
+	switch msg.String() {
+	case "ctrl+c", "esc", "enter", "up", "down", "tab":
+		return m, nil
+	}
+
+	var model tea.Model = m
+	var cmds []tea.Cmd
+	for _, r := range msg.Runes {
+		var cmd tea.Cmd
+		model, cmd = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		cmds = append(cmds, cmd)
+	}
+	return model, tea.Batch(cmds...)
 }
 
 // handleEnter processes enter key based on current mode
