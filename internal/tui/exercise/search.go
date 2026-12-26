@@ -227,7 +227,7 @@ func (m SearchModel) View() string {
 		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading exercises..."))
 		b.WriteString("\n")
 	} else if m.err != nil {
-		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.err)))
+		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.err.Error())))
 		b.WriteString("\n")
 	} else {
 		// Results count
