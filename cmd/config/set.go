@@ -60,7 +60,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 	// Load the file without the environment, whose values must not be saved. A
 	// missing file gives the defaults. A file that does not load is left alone,
 	// not replaced.
-	cfg, err := config.LoadFile(cmdutil.ConfigPath(cmd))
+	cfg, err := cmdutil.LoadConfigFile(cmd)
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
