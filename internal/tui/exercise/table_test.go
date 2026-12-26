@@ -304,7 +304,11 @@ func TestTableModelTypedKeyNamesAreNotKeys(t *testing.T) {
 	}
 
 	for _, query := range []string{"", "squat"} {
-		for _, word := range []string{"esc", "enter", "ctrl+c", "up", "down", "home", "end", "pgup", "pgdown"} {
+		for _, word := range []string{
+			"esc", "enter", "ctrl+c", "up", "down", "home", "end", "pgup", "pgdown",
+			// Spellings that Bubble Tea does not print.
+			"space", "escape", "del", "pagedown", "Esc", "ctrl+space", "ctrl+alt+d", "cmd+g",
+		} {
 			t.Run(word+" with search "+strconv.Quote(query), func(t *testing.T) {
 				m := openTable(query)
 				before := m.View()
