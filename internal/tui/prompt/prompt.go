@@ -396,6 +396,7 @@ type searchSelectModel struct {
 	loadErr    error
 	selected   *SelectOption
 	cancelled  bool
+	layout     searchLayout
 	width      int
 	height     int
 }
@@ -412,11 +413,7 @@ func newSearchSelectModel(config SearchSelectConfig) searchSelectModel {
 	ti.PromptStyle = common.FocusedStyle
 	ti.TextStyle = common.NormalItemStyle
 
-	delegate := optionDelegate{list.NewDefaultDelegate()}
-	delegate.Styles.SelectedTitle = common.SelectedItemStyle
-	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
-
-	l := list.New([]list.Item{}, delegate, listWidth, searchListHeight)
+	l := list.New([]list.Item{}, searchDelegate(searchLayouts[0]), listWidth, searchListHeight)
 	l.Title = ""
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(false)
@@ -428,7 +425,111 @@ func newSearchSelectModel(config SearchSelectConfig) searchSelectModel {
 		textInput: ti,
 		list:      l,
 		loading:   true,
+		layout:    searchLayouts[0],
 	}
+}
+
+// searchDelegate draws the options of the search list.
+func searchDelegate(layout searchLayout) optionDelegate {
+	delegate := optionDelegate{list.NewDefaultDelegate()}
+	delegate.Styles.SelectedTitle = common.SelectedItemStyle
+	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
+	delegate.ShowDescription = layout.details
+	if !layout.gaps {
+		delegate.SetSpacing(0)
+	}
+	return delegate
+}
+
+// searchLayout says which parts of the search-and-select screen show. The search
+// box and one option always do.
+type searchLayout struct {
+	listHeader bool // the list's own title bar and number of items
+	gaps       bool // the empty lines, and the list's page marker
+	count      bool // the number of options found
+	title      bool
+	details    bool // the description below each option
+	help       bool
+}
+
+// searchLayouts are the layouts from the highest to the lowest. Each leaves out
+// one more part, those that matter least first.
+var searchLayouts = []searchLayout{
+	{listHeader: true, gaps: true, count: true, title: true, details: true, help: true},
+	{gaps: true, count: true, title: true, details: true, help: true},
+	{count: true, title: true, details: true, help: true},
+	{title: true, details: true, help: true},
+	{details: true, help: true},
+	{help: true},
+	{},
+}
+
+// searchErrorLayouts are the layouts of the screen with a load error, from the
+// highest to the lowest. It has no list and no number of options.
+var searchErrorLayouts = []searchLayout{
+	{gaps: true, title: true, help: true},
+	{title: true, help: true},
+	{help: true},
+}
+
+// searchHelpLines is how many lines the help has: it does not wrap.
+const searchHelpLines = 1
+
+// Around is how many lines the screen has besides the list or the load error,
+// with a help of helpLines lines.
+func (l searchLayout) Around(helpLines int) int {
+	lines := 1 // the search box
+	if l.title {
+		lines++
+	}
+	if l.count {
+		lines++
+	}
+	if l.help {
+		lines += helpLines
+	}
+	if l.gaps {
+		lines += 5 // two below the title, one each below the box and the count and above the help
+	}
+	return lines
+}
+
+// minList is how many lines the list has with one option.
+func (l searchLayout) minList() int {
+	lines := 1
+	if l.details {
+		lines++
+	}
+	if l.gaps {
+		lines++ // the page marker
+	}
+	if l.listHeader {
+		lines += 4 // the title bar and the number of items, with an empty line below each
+	}
+	return lines
+}
+
+// fitTerminal picks the highest layout that fits in the terminal and gives the
+// list the lines that it leaves: Bubble Tea drops the top lines of a screen that
+// is higher. A terminal with no size reports 0 rows, and gets every part.
+func (m *searchSelectModel) fitTerminal() {
+	m.layout = searchLayouts[0]
+	if m.height > 0 {
+		for _, layout := range searchLayouts {
+			m.layout = layout
+			if layout.Around(searchHelpLines)+layout.minList() <= m.height {
+				break
+			}
+		}
+	}
+
+	m.list.SetShowTitle(m.layout.listHeader)
+	m.list.SetShowStatusBar(m.layout.listHeader)
+	m.list.SetShowPagination(m.layout.gaps)
+	m.list.SetDelegate(searchDelegate(m.layout))
+	m.list.SetSize(
+		common.ListRoom(m.width, listMargin, listWidth),
+		max(m.layout.minList(), common.ListRoom(m.height, m.layout.Around(searchHelpLines), searchListHeight)))
 }
 
 type optionsLoadedMsg struct {
@@ -484,9 +585,7 @@ func (m searchSelectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.list.SetSize(
-			common.ListRoom(msg.Width, listMargin, listWidth),
-			common.ListRoom(msg.Height, 12, searchListHeight))
+		m.fitTerminal()
 		common.FitTextInput(&m.textInput, msg.Width, searchWidth)
 
 	case optionsLoadedMsg:
@@ -544,42 +643,58 @@ func (m *searchSelectModel) updateList() {
 }
 
 func (m searchSelectModel) View() string {
+	var loadError string
+	if m.loadErr != nil {
+		m.layout, loadError = common.FitLoadError(m.loadErr, searchErrorLayouts, searchHelpLines, m.width, m.height)
+	}
+
+	gap := ""
+	if m.layout.gaps {
+		gap = "\n"
+	}
+	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+
 	var b strings.Builder
 
 	// Title
-	b.WriteString(common.TitleStyle.Render(m.config.Title))
-	b.WriteString("\n\n")
+	if m.layout.title {
+		b.WriteString(common.TitleStyle.UnsetMarginBottom().Render(m.config.Title))
+		b.WriteString("\n" + gap + gap)
+	}
 
 	// Search input
 	b.WriteString(m.textInput.View())
-	b.WriteString("\n\n")
+	b.WriteString("\n" + gap)
 
 	// Loading or error state
 	if m.loading {
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading..."))
-		b.WriteString("\n")
+		b.WriteString(muted.Render("Loading..."))
+		b.WriteString(gap)
 	} else if m.loadErr != nil {
-		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.loadErr.Error())))
-		b.WriteString("\n")
+		b.WriteString(common.ErrorStyle.Render(loadError))
+		b.WriteString(gap)
 	} else {
 		// Results count
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render(
-			fmt.Sprintf("%d item(s) found", len(m.filtered))))
-		b.WriteString("\n\n")
+		if m.layout.count {
+			b.WriteString(muted.Render(fmt.Sprintf("%d item(s) found", len(m.filtered))))
+			b.WriteString("\n" + gap)
+		}
 
 		// List
 		b.WriteString(m.list.View())
 	}
 
 	// Help
-	b.WriteString("\n")
-	helpText := "esc cancel"
-	if len(m.filtered) > 0 {
-		// While loading, after a load error and without a match there is no row
-		// to move to or select.
-		helpText = "↑/↓ navigate • enter select • " + helpText
+	if m.layout.help {
+		helpText := "esc cancel"
+		if len(m.filtered) > 0 {
+			// While loading, after a load error and without a match there is no row
+			// to move to or select.
+			helpText = "↑/↓ navigate • enter select • " + helpText
+		}
+		b.WriteString("\n" + gap)
+		b.WriteString(muted.Render(m.config.Help + " • " + helpText))
 	}
-	b.WriteString(common.HelpStyle.Render(m.config.Help + " • " + helpText))
 
 	return b.String()
 }
