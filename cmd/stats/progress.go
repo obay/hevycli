@@ -29,7 +29,7 @@ var progressCmd = &cobra.Command{
 Metrics:
   weight   - Max weight used (default)
   volume   - Total volume (weight × reps)
-  reps     - Max reps at heaviest weight
+  reps     - Most reps at the heaviest weight of the day
   1rm      - Estimated one-rep max (Brzycki formula)
 
 Periods, in whole local days:
@@ -174,6 +174,7 @@ func computeProgress(workouts []api.Workout, exerciseName, metric string, start,
 
 	// Collect data points by date
 	dateValues := make(map[string]float64)
+	heaviest := make(map[string]float64) // for reps: the weight behind each date's value
 	var matchedExercise string
 
 	for _, w := range workouts {
@@ -200,7 +201,16 @@ func computeProgress(workouts []api.Workout, exerciseName, metric string, start,
 			case "volume":
 				value = computeVolume(ex.Sets)
 			case "reps":
-				value = computeMaxReps(ex.Sets)
+				var weight float64
+				value, weight = computeRepsAtHeaviest(ex.Sets)
+				if value == 0 || weight < heaviest[dateStr] {
+					continue
+				}
+				if weight > heaviest[dateStr] {
+					// A heavier set replaces the date's value, even with fewer reps
+					heaviest[dateStr] = weight
+					dateValues[dateStr] = value
+				}
 			case "1rm":
 				value = computeEstimated1RM(ex.Sets)
 			}
@@ -280,14 +290,26 @@ func computeVolume(sets []api.Set) float64 {
 	return volume
 }
 
-func computeMaxReps(sets []api.Set) float64 {
-	var maxReps int
+// computeRepsAtHeaviest returns the most reps done at the heaviest weight, and
+// that weight. A set without a weight, as in a bodyweight exercise, counts as
+// 0 kg. A set without reps does not count.
+func computeRepsAtHeaviest(sets []api.Set) (reps, weight float64) {
 	for _, set := range sets {
-		if set.Reps != nil && *set.Reps > maxReps {
-			maxReps = *set.Reps
+		if set.Reps == nil || *set.Reps == 0 {
+			continue
+		}
+		var w float64
+		if set.WeightKg != nil {
+			w = *set.WeightKg
+		}
+		r := float64(*set.Reps)
+		if w > weight {
+			reps, weight = r, w
+		} else if w == weight {
+			reps = max(reps, r)
 		}
 	}
-	return float64(maxReps)
+	return reps, weight
 }
 
 // computeEstimated1RM uses the Brzycki formula: 1RM = weight × (36 / (37 - reps))
