@@ -720,7 +720,7 @@ func TestBuilderExerciseListHelpFitsIn80Columns(t *testing.T) {
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
 
 	shown := lipgloss.NewStyle().MaxWidth(80).Render(m.View())
-	for _, key := range []string{"↑/↓", "[a]", "[enter]", "[d]", "[s]", "[esc] back"} {
+	for _, key := range []string{"↑/↓", "[a]", "[enter]", "[d]", "[s]", "[esc] back", "[K/J] move up/down"} {
 		assert.Contains(t, shown, key)
 	}
 }
@@ -792,6 +792,83 @@ func TestBuilderDeletesExerciseSelectedWithArrowKeys(t *testing.T) {
 	m = press(m, tea.KeyDown, 1)
 	m = typeText(m, "d")
 	assert.Equal(t, []string{"Bench Press", "Plank"}, exerciseTitles(m))
+}
+
+// HEV-97: K and J must move the selected exercise up and down, across the list's
+// pages too. The exercise stays selected, so that Enter still edits it.
+func TestBuilderReordersSelectedExercise(t *testing.T) {
+	titles := []string{"Bench Press", "Dead Bug", "Plank", "Squat", "Leg Curl"}
+	for _, tt := range []struct {
+		name  string
+		down  int
+		keys  string
+		want  []string
+		moved string
+	}{
+		{"down", 0, "J", []string{"Dead Bug", "Bench Press", "Plank", "Squat", "Leg Curl"}, "Bench Press"},
+		{"up", 2, "K", []string{"Bench Press", "Plank", "Dead Bug", "Squat", "Leg Curl"}, "Plank"},
+		{"first to last", 0, "JJJJ", []string{"Dead Bug", "Plank", "Squat", "Leg Curl", "Bench Press"}, "Bench Press"},
+		{"last to first", 4, "KKKK", []string{"Leg Curl", "Bench Press", "Dead Bug", "Plank", "Squat"}, "Leg Curl"},
+		{"down and back up", 1, "JK", titles, "Dead Bug"},
+		{"up stops at the first", 1, "KKK", []string{"Dead Bug", "Bench Press", "Plank", "Squat", "Leg Curl"}, "Dead Bug"},
+		{"down stops at the last", 3, "JJJ", []string{"Bench Press", "Dead Bug", "Plank", "Leg Curl", "Squat"}, "Squat"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := builderWithExercises(t, titles...)
+			m = press(m, tea.KeyDown, tt.down)
+			m = typeText(m, tt.keys)
+
+			assert.Equal(t, tt.want, exerciseTitles(m))
+			for i, title := range tt.want {
+				if title == tt.moved {
+					assert.Contains(t, m.View(), fmt.Sprintf("%d. %s", i+1, title), "the list shows the new position")
+				}
+			}
+			edit := press(m, tea.KeyEnter, 1)
+			require.Contains(t, edit.View(), "Rest (seconds): ")
+			assert.Contains(t, edit.View(), tt.moved, "the moved exercise stays selected")
+		})
+	}
+}
+
+// HEV-97: K and J have nothing to move in an empty routine.
+func TestBuilderReorderKeysDoNothingWithoutExercises(t *testing.T) {
+	m := newBuilder("Bench Press")
+	m = typeText(m, "Push")
+	m = press(m, tea.KeyEnter, 1)
+	before := m.View()
+	m = typeText(m, "JK")
+	assert.Equal(t, before, m.View())
+}
+
+// HEV-97: the routine must be saved in the new order, each exercise with its
+// own settings.
+func TestBuilderSavesReorderedExercises(t *testing.T) {
+	var body string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, _ := io.ReadAll(r.Body)
+		body = string(raw)
+		w.Header().Set("Content-Type", "application/json")
+		fmt.Fprint(w, `{"routine": {"id": "R1", "title": "Push"}}`)
+	}))
+	t.Cleanup(srv.Close)
+
+	m := builderWithExercises(t, "Bench Press", "Dead Bug")
+	m = press(m, tea.KeyEnter, 1) // edit Bench Press
+	m = retype(m, "1")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "J")
+
+	b := m.(BuilderModel)
+	require.IsType(t, routineCreatedMsg{}, createRoutine(api.NewClient("k", api.WithBaseURL(srv.URL)), b.title, b.exercises)())
+	assert.JSONEq(t, `{"routine": {
+		"title": "Push",
+		"folder_id": null,
+		"exercises": [
+			{"exercise_template_id": "T2", "rest_seconds": 90, "sets": [{"type": "normal"}, {"type": "normal"}, {"type": "normal"}]},
+			{"exercise_template_id": "T1", "rest_seconds": 90, "sets": [{"type": "normal"}]}
+		]
+	}}`, body)
 }
 
 // Deleting the last exercise must select the one before it. A selection left
