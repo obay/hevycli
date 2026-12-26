@@ -166,3 +166,44 @@ func TestSessionShowsASetInTheLineOfItsCount(t *testing.T) {
 		})
 	}
 }
+
+// HEV-576: the blank lines and the help bar came back in rows that had shown exercises
+// in the list beside the sets: of 30 exercises, 8 were there at 12 rows and 5 at 13.
+func TestSessionShowsNoFewerExercisesInATallerTerminal(t *testing.T) {
+	const total = 30
+	for _, current := range []int{1, total / 2, total} {
+		for _, notes := range []int{0, 1, 6} {
+			for _, keys := range []string{"", "x\r"} {
+				t.Run(fmt.Sprintf("exercise %d, %d lines of notes, keys %q", current, notes, keys), func(t *testing.T) {
+					t.Parallel()
+					session := longListSession(total, nil).(SessionModel)
+					session.exercises[current-1].Notes = strings.TrimSpace(strings.Repeat("Cue\n", notes))
+					m := tea.Model(session)
+					for i := 1; i < current; i++ {
+						m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+					}
+					m = typeKeys(m, keys)
+
+					before := 0
+					for height := 1; height <= 40; height++ {
+						m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
+						screen := m.View()
+						shown := 0
+						for _, line := range strings.Split(screen, "\n") {
+							if listedExercise.MatchString(line) {
+								shown++
+							}
+						}
+						assert.GreaterOrEqual(t, shown, before, "exercises at %d rows:\n%s", height, screen)
+						assert.LessOrEqual(t, lipgloss.Height(screen), height, "rows of the screen")
+						before = shown
+					}
+					// The blank lines are back, and take no exercise from the list.
+					screen := m.View()
+					assert.Empty(t, strings.TrimSpace(strings.Split(screen, "\n")[1]), "the line below the header:\n%s", screen)
+					assert.Equal(t, total, before, "exercises at 40 rows")
+				})
+			}
+		}
+	}
+}
