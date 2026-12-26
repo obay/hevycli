@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"strings"
 	"time"
@@ -57,36 +58,38 @@ func runStart(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	result, err := startSession(cmd, client)
+	return runWorkout(cmd, client, os.Stdin, os.Stdout)
+}
+
+// runWorkout runs a session, shows how it ended on stdout and offers to save it, with
+// the answer read from stdin. opts are added to the program's options.
+func runWorkout(cmd *cobra.Command, client *api.Client, stdin io.Reader, stdout io.Writer, opts ...tea.ProgramOption) error {
+	result, err := startSession(cmd, client, opts...)
 	if err != nil {
 		return err
 	}
 
 	if result == nil {
-		fmt.Println("\nWorkout cancelled.")
+		fmt.Fprintln(stdout, "\nWorkout cancelled.")
 		return nil
 	}
 
 	if result.Finished {
-		fmt.Println("\nWorkout completed!")
-		fmt.Printf("Exercises: %d\n", len(result.Exercises))
+		fmt.Fprint(stdout, "\n"+result.Summary)
 
-		totalSets := 0
 		completedSets := 0
 		for _, ex := range result.Exercises {
-			totalSets += len(ex.Sets)
 			for _, s := range ex.Sets {
 				if s.Complete {
 					completedSets++
 				}
 			}
 		}
-		fmt.Printf("Sets completed: %d/%d\n", completedSets, totalSets)
 
 		// Save workout to Hevy unless --no-save is used
 		if !startNoSave && completedSets > 0 {
-			fmt.Print("\nSave workout to Hevy? (yes/no): ")
-			reader := bufio.NewReader(os.Stdin)
+			fmt.Fprint(stdout, "\nSave workout to Hevy? (yes/no): ")
+			reader := bufio.NewReader(stdin)
 			response, err := reader.ReadString('\n')
 			if err != nil {
 				return fmt.Errorf("failed to read input: %w", err)
@@ -98,18 +101,18 @@ func runStart(cmd *cobra.Command, args []string) error {
 				if err != nil {
 					return fmt.Errorf("failed to save workout: %w", err)
 				}
-				fmt.Printf("\nWorkout saved successfully!\n")
-				fmt.Printf("ID: %s\n", output.Sanitize(workout.ID))
+				fmt.Fprintf(stdout, "\nWorkout saved successfully!\n")
+				fmt.Fprintf(stdout, "ID: %s\n", output.Sanitize(workout.ID))
 			} else {
-				fmt.Println("\nWorkout not saved.")
+				fmt.Fprintln(stdout, "\nWorkout not saved.")
 			}
 		} else if startNoSave {
-			fmt.Println("\nWorkout not saved (--no-save flag used).")
+			fmt.Fprintln(stdout, "\nWorkout not saved (--no-save flag used).")
 		} else {
-			fmt.Println("\nNo completed sets to save.")
+			fmt.Fprintln(stdout, "\nNo completed sets to save.")
 		}
 	} else {
-		fmt.Println("\nWorkout cancelled.")
+		fmt.Fprintln(stdout, "\nWorkout cancelled.")
 	}
 
 	return nil

@@ -576,7 +576,7 @@ func (m SessionModel) View() string {
 		return common.WarningStyle.Render("Workout cancelled.\n")
 	}
 	if m.finished {
-		return m.renderSummary()
+		return "" // runModel returns the summary; drawn here, it would vanish with the screen
 	}
 	if m.picker != nil {
 		return m.picker.View()
@@ -1002,7 +1002,8 @@ func (m SessionModel) renderSummary() string {
 	writeLine(fmt.Sprintf("Title: %s", output.Sanitize(m.title)))
 	writeLine(fmt.Sprintf("Duration: %s", formatDuration(duration)))
 	writeLine(fmt.Sprintf("Exercises: %d", len(m.exercises)))
-	writeLine(fmt.Sprintf("Total Sets: %d", m.countTotalSets()))
+	completed, total := m.countSets()
+	writeLine(fmt.Sprintf("Sets completed: %d/%d", completed, total))
 	b.WriteString("\n")
 
 	// Exercise summary
@@ -1040,13 +1041,17 @@ func (m SessionModel) countCompleteExercises() int {
 	return count
 }
 
-// countTotalSets counts all sets
-func (m SessionModel) countTotalSets() int {
-	count := 0
+// countSets counts the completed sets and all sets
+func (m SessionModel) countSets() (completed, total int) {
 	for _, ex := range m.exercises {
-		count += len(ex.Sets)
+		total += len(ex.Sets)
+		for _, s := range ex.Sets {
+			if s.Complete {
+				completed++
+			}
+		}
 	}
-	return count
+	return completed, total
 }
 
 // formatDuration formats a duration as HH:MM:SS
@@ -1088,6 +1093,9 @@ type SessionResult struct {
 	EndTime   time.Time
 	Exercises []ExerciseData
 	Finished  bool
+	// Summary says what was done in a finished workout, in lines that fit the terminal.
+	// The caller prints it: the session's own screen is gone when the session returns.
+	Summary string
 }
 
 // RunBlankSession starts a session without exercises, with templates as in
@@ -1111,13 +1119,17 @@ func runModel(model SessionModel, opts ...tea.ProgramOption) (*SessionResult, er
 	}
 
 	if m, ok := finalModel.(SessionModel); ok {
-		return &SessionResult{
+		result := &SessionResult{
 			Title:     m.GetTitle(),
 			StartTime: m.GetStartTime(),
 			EndTime:   time.Now(),
 			Exercises: m.GetExercises(),
 			Finished:  m.IsFinished(),
-		}, nil
+		}
+		if result.Finished {
+			result.Summary = m.renderSummary()
+		}
+		return result, nil
 	}
 
 	return nil, nil
