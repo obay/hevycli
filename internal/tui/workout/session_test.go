@@ -52,7 +52,7 @@ func TestSessionScreensPrintNoControlCharacters(t *testing.T) {
 		Sets:  []api.Set{{SetType: setType}},
 	}}}
 
-	var m tea.Model = NewSessionFromRoutine(routine)
+	var m tea.Model = NewSessionFromRoutine(routine, nil)
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	live := m.View()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
