@@ -28,11 +28,14 @@ var startCmd = &cobra.Command{
 	Long: `Start an interactive workout session in the terminal.
 
 You can start a blank workout or use an existing routine as a template.
-When you finish the workout, it will be saved to Hevy automatically.
+When you finish the workout, you are asked whether to save it to Hevy.
 
-With --routine, each exercise asks for what it measures: weight and reps, time,
-distance in meters, floors or steps. Enter a time as m:ss, h:mm:ss or a number of
-seconds. A field you leave empty is not saved.
+A blank workout starts with a search for its first exercise. Press a to add another
+one during the workout. Press esc in the first search to cancel the workout.
+
+Each exercise asks for what it measures: weight and reps, time, distance in meters,
+floors or steps. Enter a time as m:ss, h:mm:ss or a number of seconds. A field you
+leave empty is not saved.
 
 Examples:
   hevycli workout start                           # Start blank workout
@@ -123,17 +126,12 @@ func startSession(cmd *cobra.Command, client *api.Client, opts ...tea.ProgramOpt
 		return runRoutineSession(client, startFromRoutine, opts...)
 	}
 
-	// Blank workout with example structure
-	result, err := tuiWorkout.RunSession("New Workout", []tuiWorkout.ExerciseData{
-		{
-			Template: api.ExerciseTemplate{Title: "Exercise 1"},
-			Sets: []tuiWorkout.SetData{
-				{SetType: api.SetTypeNormal},
-				{SetType: api.SetTypeNormal},
-				{SetType: api.SetTypeNormal},
-			},
-		},
-	}, opts...)
+	// Loaded before the session opens, so a failure ends the command with its error.
+	templates, err := cmdutil.FetchAllExercises(client)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch exercises: %w", err)
+	}
+	result, err := tuiWorkout.RunBlankSession("New Workout", templates, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("error running workout session: %w", err)
 	}
@@ -147,7 +145,7 @@ func runRoutineSession(client *api.Client, routineID string, opts ...tea.Program
 	if err != nil {
 		return nil, fmt.Errorf("failed to load routine: %w", err)
 	}
-	// The session cannot add an exercise, so it would have nothing to log.
+	// A session from a routine cannot add an exercise, so it would have nothing to log.
 	if len(routine.Exercises) == 0 {
 		return nil, cmdutil.InvalidInputf("routine %q has no exercises to log; add one to it in Hevy, or start a blank workout without --routine", routine.Title)
 	}

@@ -178,3 +178,28 @@ func TestSessionNewSetStartsEmpty(t *testing.T) {
 	assert.True(t, sets[1].Complete)
 	assert.Contains(t, m.View(), "60 kg")
 }
+
+// HEV-366: a blank session says how to add an exercise and what leaving the choice
+// does. A session from a routine does not offer it, and there a is not a shortcut.
+func TestSessionScreensSayHowToAddAnExercise(t *testing.T) {
+	key := func(m tea.Model, r rune) tea.Model {
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		return m
+	}
+	templates := []api.ExerciseTemplate{{ID: "SQUAT", Title: "Squat", Type: "weight_reps"}}
+	var m tea.Model = NewBlankSession("New Workout", templates)
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	assert.Contains(t, m.View(), "Squat")
+	assert.Contains(t, m.View(), "esc cancel workout")
+
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+	assert.Contains(t, m.View(), "0/1 exercises")
+	assert.Contains(t, m.View(), "a add exercise")
+
+	m = key(m, 'a')
+	assert.Contains(t, m.View(), "esc back to workout")
+
+	m = key(newTestSession("weight_reps"), 'a')
+	assert.NotContains(t, m.View(), "add exercise")
+	assert.NotContains(t, m.View(), "back to workout")
+}

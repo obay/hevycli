@@ -37,6 +37,7 @@ type SearchModel struct {
 	err       error
 	selected  *api.ExerciseTemplate
 	quitting  bool
+	help      string // what the keys do, shown at the bottom
 	width     int
 	height    int
 }
@@ -68,7 +69,21 @@ func NewSearchModel(client *api.Client) SearchModel {
 		textInput: ti,
 		list:      l,
 		loading:   true,
+		help:      "↑/↓ navigate • enter select • esc quit",
 	}
+}
+
+// NewPickerModel creates a search over exercises that are already loaded, to run
+// inside another model. escHelp says what esc does there. The outer model passes
+// messages on until Done, and must not run the command that comes with it: that
+// command quits the program.
+func NewPickerModel(exercises []api.ExerciseTemplate, escHelp string) SearchModel {
+	m := NewSearchModel(nil)
+	m.exercises = exercises
+	m.loading = false
+	m.help = "↑/↓ navigate • enter select • esc " + escHelp
+	m.filterExercises()
+	return m
 }
 
 // Messages
@@ -226,7 +241,7 @@ func (m SearchModel) View() string {
 
 	// Help
 	b.WriteString("\n")
-	b.WriteString(common.HelpStyle.Render("↑/↓ navigate • enter select • esc quit"))
+	b.WriteString(common.HelpStyle.Render(m.help))
 
 	return b.String()
 }
@@ -234,6 +249,11 @@ func (m SearchModel) View() string {
 // Selected returns the selected exercise, if any
 func (m SearchModel) Selected() *api.ExerciseTemplate {
 	return m.selected
+}
+
+// Done returns true once the user selected an exercise or left the search.
+func (m SearchModel) Done() bool {
+	return m.quitting
 }
 
 // Run starts the interactive exercise search. opts are added to the program's
