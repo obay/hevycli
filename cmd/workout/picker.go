@@ -15,7 +15,7 @@ const shortIDLen = 8
 func loadWorkoutOptions(client *api.Client) ([]prompt.SelectOption, error) {
 	workouts, err := fetchAllWorkouts(client, nil)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to fetch workouts: %w", err)
 	}
 	options := make([]prompt.SelectOption, len(workouts))
 	for i, w := range workouts {

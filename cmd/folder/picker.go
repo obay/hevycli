@@ -13,7 +13,7 @@ import (
 func loadFolderOptions(client *api.Client) ([]prompt.SelectOption, error) {
 	folders, err := fetchAllFolders(client)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("failed to fetch folders: %w", err)
 	}
 	options := make([]prompt.SelectOption, len(folders))
 	for i, f := range folders {

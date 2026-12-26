@@ -99,7 +99,7 @@ func tableLoadExercises(client *api.Client) tea.Cmd {
 	return func() tea.Msg {
 		exercises, err := cmdutil.FetchAllExercises(client)
 		if err != nil {
-			return tableLoadErrorMsg{err: err}
+			return tableLoadErrorMsg{err: fmt.Errorf("failed to fetch exercises: %w", err)}
 		}
 		return tableExercisesLoadedMsg{exercises: exercises}
 	}
