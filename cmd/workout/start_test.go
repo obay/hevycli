@@ -1,0 +1,77 @@
+package workout
+
+import (
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/obay/hevycli/internal/api"
+	tuiWorkout "github.com/obay/hevycli/internal/tui/workout"
+)
+
+// HEV-291: the API's notes field joins an exercise's notes into one string and
+// saves a sent string as one note, so a workout started from a routine must send
+// the routine's pinned_notes to keep the notes separate.
+func TestStartFromRoutineKeepsNotesSeparate(t *testing.T) {
+	tests := []struct {
+		name       string
+		notes      string // the routine exercise's note fields
+		wantPinned any    // nil when pinned_notes must be left out
+		wantNotes  any    // nil when notes must be left out
+	}{
+		{
+			"several notes, in order",
+			`"notes":"Elbows tucked\nPause on the chest","pinned_notes":[
+				{"id":"n1","content":"Elbows tucked","created_at":"2026-12-01T09:00:00Z"},
+				{"id":"n2","content":"Pause on the chest","created_at":"2026-12-02T09:00:00Z"}],`,
+			[]any{map[string]any{"content": "Elbows tucked"}, map[string]any{"content": "Pause on the chest"}},
+			nil,
+		},
+		{"only the joined notes", `"notes":"Elbows tucked",`, nil, "Elbows tucked"},
+		{"no notes", `"notes":"","pinned_notes":[],`, nil, nil},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent struct {
+				Workout struct {
+					Exercises []map[string]any `json:"exercises"`
+				} `json:"workout"`
+			}
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.Method == http.MethodPost {
+					assert.NoError(t, json.NewDecoder(r.Body).Decode(&sent))
+					w.WriteHeader(http.StatusCreated)
+					_, _ = io.WriteString(w, `{"id":"w1","title":"Push Day"}`)
+					return
+				}
+				_, _ = io.WriteString(w, `{"routine":{"id":"r1","title":"Push Day","exercises":[
+					{"index":0,"title":"Bench Press","exercise_template_id":"79D0BB3A",`+tt.notes+`
+					"sets":[{"index":0,"type":"normal"}]}]}}`)
+			}))
+			defer srv.Close()
+			client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+			routine, err := client.GetRoutine("r1")
+			require.NoError(t, err)
+			// Enter completes the only set, f finishes the workout.
+			result, err := tuiWorkout.RunSessionFromRoutine(routine,
+				tea.WithInput(strings.NewReader("\rf")), tea.WithOutput(io.Discard))
+			require.NoError(t, err)
+			require.True(t, result.Finished)
+			_, err = saveWorkoutToHevy(client, result)
+			require.NoError(t, err)
+
+			require.Len(t, sent.Workout.Exercises, 1)
+			assert.Equal(t, tt.wantPinned, sent.Workout.Exercises[0]["pinned_notes"])
+			assert.Equal(t, tt.wantNotes, sent.Workout.Exercises[0]["notes"])
+		})
+	}
+}
