@@ -2,8 +2,10 @@ package common
 
 import (
 	"os"
+	"strings"
 	"testing"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -36,4 +38,27 @@ func TestKeyboardLeavesOutOnlyColourReplies(t *testing.T) {
 			assert.Equal(t, tt.want, string(buf[:n]))
 		})
 	}
+}
+
+// HEV-494: Bubble Tea takes a Read that does not fill its buffer for the end of the
+// input, and then breaks a letter that is cut there. A held Escape must not shorten it.
+func TestKeyboardFillsBufferAfterHeldEscape(t *testing.T) {
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = r.Close(); _ = w.Close() })
+	k := &keyboard{File: r, send: func(tea.Msg) {}}
+	buf := make([]byte, 256)
+
+	_, err = w.WriteString("\x1b")
+	require.NoError(t, err)
+	n, err := k.Read(buf)
+	require.NoError(t, err)
+	require.Zero(t, n)
+
+	letters := strings.Repeat("é", 200)
+	_, err = w.WriteString(letters)
+	require.NoError(t, err)
+	n, err = k.Read(buf)
+	require.NoError(t, err)
+	assert.Equal(t, letters[:len(buf)], string(buf[:n]))
 }
