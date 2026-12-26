@@ -79,3 +79,76 @@ func TestInteractiveConfigSetSavesTheAnswers(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, string(saved), "units: imperial")
 }
+
+// HEV-120: config set with only a key ignored the key and asked for it again.
+func TestInteractiveConfigSetWithOnlyAKeyAsksForItsValue(t *testing.T) {
+	tests := []struct {
+		key    string
+		choice string // picked in a list; empty when the value is typed
+		typed  string
+		prompt string
+		saved  string
+	}{
+		{"units", "imperial", "", "Select measurement units", "units: imperial"},
+		{"UNITS", "imperial", "", "Select measurement units", "units: imperial"},
+		{"color", "false", "", "Enable colored output?", "color: false"},
+		{"default-output", "json", "", "Select output format", "output_format: json"},
+		{"output-format", "json", "", "Select output format", "output_format: json"},
+		{"output", "json", "", "Select output format", "output_format: json"},
+		{"date-format", "", "02/01/2006", "Enter date-format", "date_format: 02/01/2006"},
+		{"time-format", "", "3PM", "Enter time-format", "time_format: 3PM"},
+		{"base-url", "", "http://localhost:8080", "Enter base-url", "base_url: http://localhost:8080"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.key, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			var choices []string
+			if tt.choice != "" {
+				choices = []string{tt.choice}
+			}
+			shown := answerPrompts(t, tt.typed, choices...)
+
+			require.NoError(t, setCmd.RunE(setCmd, []string{tt.key}))
+
+			assert.Equal(t, []string{tt.prompt}, *shown)
+			saved, err := os.ReadFile(filepath.Join(home, ".hevycli", "config.yaml"))
+			require.NoError(t, err)
+			assert.Contains(t, string(saved), tt.saved+"\n")
+		})
+	}
+}
+
+func TestInteractiveConfigSetWithOnlyAnAPIKeyNameAsksForTheAPIKey(t *testing.T) {
+	for _, key := range []string{"api-key", "apikey", "key"} {
+		t.Run(key, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			validate := validateKey
+			t.Cleanup(func() { validateKey = validate })
+			validateKey = false // no request to the Hevy API
+			shown := answerPrompts(t, "typed-key")
+
+			require.NoError(t, setCmd.RunE(setCmd, []string{key}))
+
+			assert.Equal(t, []string{"Enter api-key"}, *shown)
+			saved, err := os.ReadFile(filepath.Join(home, ".hevycli", "config.yaml"))
+			require.NoError(t, err)
+			assert.Contains(t, string(saved), "key: typed-key\n")
+		})
+	}
+}
+
+func TestInteractiveConfigSetWithOnlyAnUnknownKeyFailsBeforePrompting(t *testing.T) {
+	for _, key := range []string{"bogus", ""} {
+		t.Run(key, func(t *testing.T) {
+			t.Setenv("HOME", t.TempDir())
+			shown := answerPrompts(t, "x", "units", "imperial")
+
+			err := setCmd.RunE(setCmd, []string{key})
+
+			assert.ErrorContains(t, err, "unknown configuration key")
+			assert.Empty(t, *shown, "config set should not prompt for an unknown key")
+		})
+	}
+}
