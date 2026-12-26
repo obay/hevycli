@@ -103,13 +103,13 @@ type BuilderModel struct {
 type omission int
 
 const (
-	omitNothing    omission = iota
-	omitBlankLines          // also the status bar of the lists
-	omitDetails             // the line below each exercise of the lists, and their page dots
-	omitCounts              // the number of exercises, and the titles of the lists
-	omitName                // the name of the builder
-	omitTitle               // the title of the routine, or of the exercise in edit
-	omitMarker              // what says on the confirm screen that there are more exercises
+	omitNothing omission = iota
+	omitBlankLines
+	omitDetails // the line below each exercise of the lists, and their page dots
+	omitCounts  // the number of exercises, and the titles of the lists
+	omitName    // the name of the builder
+	omitTitle   // the title of the routine, or of the exercise in edit
+	omitMarker  // what says on the confirm screen that there are more exercises
 	omitHelp
 	omitAllButOne // all but an error and the field or exercise that keys act on
 )
@@ -193,7 +193,8 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	// Template list for adding exercises
 	tl := list.New([]list.Item{}, delegate, listWidth, templateListHeight)
 	tl.Title = "Select Exercise"
-	tl.SetShowStatusBar(true)
+	// The screen shows the number of exercises above the list.
+	tl.SetShowStatusBar(false)
 	tl.SetFilteringEnabled(false)
 	tl.SetShowHelp(false)
 	tl.Styles.Title = common.TitleStyle
@@ -976,8 +977,7 @@ func (m BuilderModel) renderList(above string, l list.Model, help string) string
 // right. Its indexes are not those of the list that keys act on.
 func fillLastPage(l list.Model) list.Model {
 	items := l.Items()
-	total := len(items)
-	missing := l.Paginator.PerPage - l.Paginator.ItemsOnPage(total)
+	missing := l.Paginator.PerPage - l.Paginator.ItemsOnPage(len(items))
 	if missing <= 0 || l.Paginator.Page == 0 {
 		return l
 	}
@@ -985,10 +985,6 @@ func fillLastPage(l list.Model) list.Model {
 	selected := l.Index()
 	l.SetItems(slices.Concat(items[:first], items[first-missing:]))
 	l.Select(selected + missing)
-	// The status bar counts the items, and must not count any twice.
-	l.Styles.StatusBar = l.Styles.StatusBar.Transform(func(status string) string {
-		return strings.Replace(status, strconv.Itoa(total+missing), strconv.Itoa(total), 1)
-	})
 	return l
 }
 
@@ -1030,7 +1026,6 @@ func (m BuilderModel) shortened(l list.Model) list.Model {
 	if m.omit >= omitBlankLines {
 		l.Styles.TitleBar = l.Styles.TitleBar.PaddingBottom(0)
 		l.Styles.Title = l.Styles.Title.UnsetMargins()
-		l.SetShowStatusBar(false)
 	}
 	if m.omit >= omitDetails {
 		delegate := exerciseDelegate()
