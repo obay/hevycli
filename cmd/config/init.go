@@ -34,7 +34,7 @@ func runInit(cmd *cobra.Command, args []string) error {
 	cfg := config.DefaultConfig()
 
 	// Locate the file before greeting, so a failure is the only thing printed.
-	cfgPath, err := configFile(cmd)
+	cfgPath, err := writableConfigFile(cmd)
 	if err != nil {
 		return err
 	}
