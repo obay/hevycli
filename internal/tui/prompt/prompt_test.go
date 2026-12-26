@@ -84,6 +84,51 @@ func TestSearchSelectResult(t *testing.T) {
 	})
 }
 
+// HEV-350: the list handles some quit keys itself, so the picker can end with
+// neither a selection nor its own cancel. Callers read the selection whenever
+// there is no error, so every such exit must be an error.
+func TestSelectLeftWithoutSelectionIsCancelled(t *testing.T) {
+	slash := tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")}
+	tests := []struct {
+		name string
+		keys []tea.KeyMsg
+	}{
+		{"q", []tea.KeyMsg{{Type: tea.KeyRunes, Runes: []rune("q")}}},
+		{"ctrl+c while filtering", []tea.KeyMsg{slash, {Type: tea.KeyCtrlC}}},
+		{"ctrl+c", []tea.KeyMsg{{Type: tea.KeyCtrlC}}},
+		{"esc", []tea.KeyMsg{{Type: tea.KeyEsc}}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = newSelectModel("Pick", []SelectOption{{ID: "1", Title: "Bash"}}, "")
+			var cmd tea.Cmd
+			for _, key := range tt.keys {
+				m, cmd = m.Update(key)
+			}
+			require.NotNil(t, cmd)
+			require.IsType(t, tea.QuitMsg{}, cmd(), "the key leaves the picker")
+
+			sel, err := m.(selectModel).result()
+			assert.Nil(t, sel)
+			assert.EqualError(t, err, "cancelled")
+		})
+	}
+}
+
+func TestSelectReturnsTheChosenOption(t *testing.T) {
+	var m tea.Model = newSelectModel("Pick", []SelectOption{
+		{ID: "1", Title: "Bash"},
+		{ID: "2", Title: "Zsh"},
+	}, "")
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+
+	sel, err := m.(selectModel).result()
+	require.NoError(t, err)
+	require.NotNil(t, sel)
+	assert.Equal(t, "2", sel.ID)
+}
+
 func TestSearchSelectLoadErrorQuitsWithError(t *testing.T) {
 	boom := errors.New("api down")
 	var m tea.Model = newSearchSelectModel(SearchSelectConfig{})
