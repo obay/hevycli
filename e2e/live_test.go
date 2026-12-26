@@ -95,21 +95,24 @@ func (s *suite) workoutList(t *testing.T) {
 	// The README's own example: a date range covers the whole history, not just
 	// the first page.
 	t.Run("since", func(t *testing.T) {
-		oldest := s.workouts[0]
-		for _, w := range s.workouts {
+		// The filter leaves out a workout without a start time: its day is unknown.
+		workouts := dated(s.workouts)
+		need(t, workouts, "workouts with a start time")
+		oldest := workouts[0]
+		for _, w := range workouts {
 			if instant(w, "start_time").Before(instant(oldest, "start_time")) {
 				oldest = w
 			}
 		}
 		// A day early, so the time zone of the filter does not matter here.
 		since := instant(oldest, "start_time").AddDate(0, 0, -1).Format(time.DateOnly)
-		s.checkList(t, s.json(t, "workout", "list", "--since", since), "workouts", s.workouts)
+		s.checkList(t, s.json(t, "workout", "list", "--since", since), "workouts", workouts)
 	})
 
 	// Dates on the command line are the user's days, as in the Date column.
 	t.Run("one local day", func(t *testing.T) {
 		var day string
-		for _, w := range s.workouts {
+		for _, w := range dated(s.workouts) {
 			if d := s.day(w, "start_time"); d != instant(w, "start_time").UTC().Format(time.DateOnly) {
 				day = d
 				break
@@ -138,7 +141,7 @@ func (s *suite) workoutGet(t *testing.T) {
 	for _, format := range []string{"table", "plain"} {
 		mustContain(t, format, s.ok(t, "workout", "get", str(w, "id"), "-o", format),
 			"Workout: "+str(w, "title")+"\n",
-			"Date: "+instant(w, "start_time").In(s.loc).Format("2006-01-02 15:04")+"\n",
+			"Date: "+s.local(w, "start_time", "2006-01-02 15:04")+"\n",
 			fmt.Sprintf("Exercises (%d):", len(list(w, "exercises"))),
 		)
 	}
@@ -339,9 +342,9 @@ func (s *suite) statsSummary(t *testing.T) {
 		if err1 != nil || err2 != nil || start.After(end) {
 			t.Errorf("--period %s: period start and end are not two ordered dates", period)
 		}
-		if period == "all" && len(s.workouts) > 0 {
-			first := s.day(s.workouts[0], "start_time")
-			for _, w := range s.workouts {
+		if workouts := dated(s.workouts); period == "all" && len(workouts) > 0 {
+			first := s.day(workouts[0], "start_time")
+			for _, w := range workouts {
 				first = min(first, s.day(w, "start_time"))
 			}
 			if str(p, "start") != first {
@@ -355,19 +358,21 @@ func (s *suite) statsSummary(t *testing.T) {
 }
 
 func (s *suite) statsProgress(t *testing.T) {
+	// The command leaves out a workout without a start time: its day is unknown.
+	workouts := dated(s.workouts)
 	// The heaviest set decides the exercise, so there is something to plot.
 	name, heaviest := "", 0.0
-	s.eachWeight(func(_ object, exercise string, kg float64) {
+	eachWeight(workouts, func(_ object, exercise string, kg float64) {
 		if kg > heaviest {
 			name, heaviest = exercise, kg
 		}
 	})
 	if name == "" {
-		t.Skip("the account has no set with a weight")
+		t.Skip("the account has no set with a weight and a known day")
 	}
 	// The command matches part of a name, ignoring case.
 	best := map[string]float64{}
-	s.eachWeight(func(w object, exercise string, kg float64) {
+	eachWeight(workouts, func(w object, exercise string, kg float64) {
 		if strings.Contains(strings.ToLower(exercise), strings.ToLower(name)) {
 			best[s.day(w, "start_time")] = max(best[s.day(w, "start_time")], kg)
 		}
@@ -403,7 +408,7 @@ func (s *suite) statsProgress(t *testing.T) {
 func (s *suite) progressReps(t *testing.T, name string) {
 	type top struct{ kg, reps float64 }
 	want := map[string]top{}
-	for _, w := range s.workouts {
+	for _, w := range dated(s.workouts) {
 		day := s.day(w, "start_time")
 		for _, ex := range list(w, "exercises") {
 			if !strings.Contains(strings.ToLower(str(ex.(object), "title")), strings.ToLower(name)) {
@@ -439,12 +444,15 @@ func (s *suite) progressReps(t *testing.T, name string) {
 }
 
 func (s *suite) statsRecords(t *testing.T) {
-	days := map[string]string{}
+	days := map[string]any{} // workout ID -> date in JSON, null when the day is unknown
 	for _, w := range s.workouts {
+		days[str(w, "id")] = nil
+	}
+	for _, w := range dated(s.workouts) {
 		days[str(w, "id")] = s.day(w, "start_time")
 	}
 	best := map[string]float64{}
-	s.eachWeight(func(_ object, exercise string, kg float64) { best[exercise] = max(best[exercise], kg) })
+	eachWeight(s.workouts, func(_ object, exercise string, kg float64) { best[exercise] = max(best[exercise], kg) })
 	if len(best) == 0 {
 		t.Skip("the account has no set with a weight")
 	}
@@ -452,7 +460,7 @@ func (s *suite) statsRecords(t *testing.T) {
 	t.Run("json", func(t *testing.T) {
 		weights := 0
 		for i, r := range objects(t, s.json(t, "stats", "records", "--limit", "1000"), "personal_records") {
-			if day, ok := days[str(r, "workout_id")]; !ok || day != str(r, "date") {
+			if day, ok := days[str(r, "workout_id")]; !ok || day != r["date"] {
 				t.Errorf("record %d: date is not the local day of its workout", i)
 			}
 			if str(r, "record_type") != "weight" {
@@ -468,8 +476,12 @@ func (s *suite) statsRecords(t *testing.T) {
 		}
 	})
 	t.Run("table", func(t *testing.T) {
-		if out := s.ok(t, "stats", "records", "--limit", "1"); !regexp.MustCompile(`\d{4}-\d{2}-\d{2}\n`).MatchString(out) {
-			t.Error("no dated record in the output")
+		date := `\d{4}-\d{2}-\d{2}`
+		if len(dated(s.workouts)) < len(s.workouts) {
+			date += `| -` // the record can be from a workout without a start time
+		}
+		if out := s.ok(t, "stats", "records", "--limit", "1"); !regexp.MustCompile(`(` + date + `)\n`).MatchString(out) {
+			t.Error("no record with a date in the output")
 		}
 	})
 	t.Run("json without a match", func(t *testing.T) {
@@ -477,9 +489,9 @@ func (s *suite) statsRecords(t *testing.T) {
 	})
 }
 
-// eachWeight calls f for every set that has a weight.
-func (s *suite) eachWeight(f func(workout object, exercise string, kg float64)) {
-	for _, w := range s.workouts {
+// eachWeight calls f for every set of workouts that has a weight.
+func eachWeight(workouts []object, f func(workout object, exercise string, kg float64)) {
+	for _, w := range workouts {
 		for _, ex := range list(w, "exercises") {
 			for _, set := range list(ex.(object), "sets") {
 				if kg, _ := set.(object)["weight_kg"].(float64); kg > 0 {
@@ -759,6 +771,14 @@ func checkTime(t *testing.T, path string, v any) time.Time {
 	return at
 }
 
+var (
+	// dashColumn matches a dash alone in a column, of a table or of plain text.
+	dashColumn = regexp.MustCompile(`(^|[\s|])-([\s|]|$)`)
+	// zeroDate matches the zero time printed as a date. A dash in another column,
+	// such as the duration, must not hide it.
+	zeroDate = regexp.MustCompile(`\b000[01]-\d{2}-\d{2}\b`)
+)
+
 // checkRows runs a list command as a table and as plain text. Each item must
 // have a line that holds all of its cells, and the table a total.
 func (s *suite) checkRows(t *testing.T, args []string, unit string, want []object, cells func(object) []string) {
@@ -769,7 +789,8 @@ func (s *suite) checkRows(t *testing.T, args []string, unit string, want []objec
 		for i, item := range want {
 			if !slices.ContainsFunc(lines, func(line string) bool {
 				for _, cell := range cells(item) {
-					if !strings.Contains(line, cell) {
+					// Every ID holds a dash, so a missing time needs a column of its own.
+					if !strings.Contains(line, cell) || cell == "-" && (!dashColumn.MatchString(line) || zeroDate.MatchString(line)) {
 						return false
 					}
 				}
@@ -865,14 +886,32 @@ func list(o object, name string) []any {
 	return v
 }
 
+// instant is a time the API sent, or the zero time if it sent none.
 func instant(o object, name string) time.Time {
 	at, _ := time.Parse(time.RFC3339, str(o, name))
 	return at
 }
 
-// day is the calendar day of a time, in the zone the CLI runs in.
+// dated returns the workouts that have a start time.
+func dated(workouts []object) []object {
+	return slices.DeleteFunc(slices.Clone(workouts), func(w object) bool {
+		return instant(w, "start_time").IsZero()
+	})
+}
+
+// day is the calendar day of a time, as human output shows it.
 func (s *suite) day(o object, name string) string {
-	return instant(o, name).In(s.loc).Format(time.DateOnly)
+	return s.local(o, name, time.DateOnly)
+}
+
+// local is a time as human output shows it: in the zone the CLI runs in, or a
+// dash if the API sent none.
+func (s *suite) local(o object, name, layout string) string {
+	at := instant(o, name)
+	if at.IsZero() {
+		return "-"
+	}
+	return at.In(s.loc).Format(layout)
 }
 
 type fieldSet map[string]bool
