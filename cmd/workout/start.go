@@ -114,7 +114,9 @@ func runStart(cmd *cobra.Command, args []string) error {
 // startSession runs a session from the routine in --routine, or a blank one without
 // that flag. opts are added to the program's options.
 func startSession(cmd *cobra.Command, client *api.Client, opts ...tea.ProgramOption) (*tuiWorkout.SessionResult, error) {
-	if startFromRoutine != "" {
+	// Not a check for "": an empty value, such as from an unset variable in a
+	// script, is a mistake and must not start a blank workout.
+	if cmd.Flags().Changed("routine") {
 		if err := cmdutil.CheckID("routine", startFromRoutine); err != nil {
 			return nil, err
 		}
