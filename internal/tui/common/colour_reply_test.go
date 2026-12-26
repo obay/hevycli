@@ -18,7 +18,7 @@ import (
 type keyLog struct{ keys []string }
 
 func (m keyLog) Init() tea.Cmd { return nil }
-func (m keyLog) View() string  { return "ready" }
+func (m keyLog) View() string  { return fmt.Sprintf("ready, %d keys", len(m.keys)) }
 func (m keyLog) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	key, ok := msg.(tea.KeyMsg)
 	if !ok {
@@ -75,6 +75,7 @@ func TestNewProgramKeepsKeysThatStartLikeColourReply(t *testing.T) {
 	tests := []struct{ name, keys, rest, want string }{
 		{"escape", "\x1b", "k\r", "esc k"},
 		{"alt+]", "\x1b]", "k\r", "alt+] k"},
+		{"alt+] and digits that came with it", "\x1b]11", "k\r", "alt+] 1 1 k"},
 		{"arrow key after an unfinished reply", "\x1b]11;rgb:1a1a/1d", "\x1b[Ak\r", "up k"},
 		{"key after an unfinished reply", "\x1b]11;rgb:1a1a/1d", "k\r", "k"},
 	}
@@ -84,6 +85,35 @@ func TestNewProgramKeepsKeysThatStartLikeColourReply(t *testing.T) {
 			ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{
 				Wait: "ready", Keys: tt.keys, Pause: 500 * time.Millisecond, Rest: tt.rest,
 			})
+			assert.Equal(t, tt.want, keys)
+		})
+	}
+}
+
+// HEV-494: Escape is also the first byte of a colour reply. A key pressed soon after
+// it is a second key, and does not turn into one key press with Alt.
+func TestNewProgramKeepsKeyPressedSoonAfterEscape(t *testing.T) {
+	tests := []struct{ name, keys, rest, want string }{
+		{"letter", "\x1b", "k\r", "esc k"},
+		{"escape", "\x1b", "\x1b", "esc esc"},
+		{"arrow key", "\x1b", "\x1b[A", "esc up"},
+		{"letter that can continue a reply", "\x1b", "]", "esc ]"},
+		{"letter, after keys that came with escape", "j\x1b", "k\r", "j esc k"},
+		{"letter after alt+]", "\x1b]", "k\r", "alt+] k"},
+		{"alt+] and a digit", "\x1b]", "1", "alt+] 1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var keys string
+			steps := []ttytest.Step{{
+				Wait: "ready", Keys: tt.keys, Pause: 50 * time.Millisecond, Rest: tt.rest,
+			}}
+			if !strings.HasSuffix(tt.rest, "\r") {
+				// The screen shows how many keys it has. End it after the last one.
+				count := len(strings.Fields(tt.want))
+				steps = append(steps, ttytest.Step{Wait: fmt.Sprintf("%d keys", count), Keys: "\r"})
+			}
+			ttytest.Run(t, func() { keys = pressedKeys() }, steps...)
 			assert.Equal(t, tt.want, keys)
 		})
 	}
