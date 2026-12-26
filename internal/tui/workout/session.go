@@ -665,8 +665,9 @@ func (m SessionModel) detailWidth() int {
 	return max(minDetailWidth, m.width-exerciseListWidth-5)
 }
 
-// renderExerciseDetail renders the current exercise detail. Its notes are cut to the
-// lines that the rest of it leaves of room.
+// renderExerciseDetail renders the current exercise detail in at most room lines, if
+// its title and fields fit in them. The sets table gives up lines when the rest needs
+// them, and the notes get only the lines that are left.
 func (m SessionModel) renderExerciseDetail(room int) string {
 	if m.currentExercise >= len(m.exercises) {
 		return ""
@@ -676,15 +677,45 @@ func (m SessionModel) renderExerciseDetail(room int) string {
 	panel := lipgloss.NewStyle().Width(m.detailWidth())
 	title := panel.Render(common.TitleStyle.Render(output.Sanitize(ex.Template.Title))) + "\n"
 
+	// Measured and not calculated, because a narrow panel wraps the rows of the table.
+	fields := m.renderFields()
+	sets := m.setsTable.Height()
+	rest := panel.Render(m.renderSets(sets) + fields)
+	for sets > 0 && lipgloss.Height(title+rest) > room {
+		sets--
+		rest = panel.Render(m.renderSets(sets) + fields)
+	}
+
+	notes := ""
+	if ex.Notes != "" {
+		notes = m.renderNotes(ex.Notes, room-lipgloss.Height(title+rest))
+	}
+	return title + notes + rest
+}
+
+// renderSets renders the sets table with room for the given number of sets, the current
+// one among them, and the empty lines around it. Without room for a set it is empty.
+func (m SessionModel) renderSets(height int) string {
+	if height <= 0 {
+		return ""
+	}
+	sets := m.setsTable // a copy: the session keeps its table at the full height
+	rows, cursor := sets.Rows(), sets.Cursor()
+	first := max(0, min(cursor-height/2, len(rows)-height))
+
+	header := lipgloss.Height(sets.View()) - sets.Height()
+	sets.SetHeight(header + height)
+	sets.SetCursor(cursor - first)
+	sets.SetRows(rows[first:min(first+height, len(rows))])
+	return "\n" + sets.View() + "\n\n"
+}
+
+// renderFields renders the input fields for the current set, and the input error.
+func (m SessionModel) renderFields() string {
 	var b strings.Builder
-	b.WriteString("\n")
 
-	// Sets table using Bubbles table component
-	b.WriteString(m.setsTable.View())
-	b.WriteString("\n\n")
-
-	// Input fields for the current set. A field that does not fit on the line goes
-	// on the next one, because the panel would wrap it in the middle of its label.
+	// A field that does not fit on the line goes on the next one, because the panel
+	// would wrap it in the middle of its label.
 	lineWidth := 0
 	for i, field := range m.fields {
 		label := field.label
@@ -706,13 +737,7 @@ func (m SessionModel) renderExerciseDetail(room int) string {
 		b.WriteString("\n")
 		b.WriteString(common.WarningStyle.PaddingLeft(2).Width(m.detailWidth()).Render(m.inputError))
 	}
-	rest := panel.Render(b.String())
-
-	notes := ""
-	if ex.Notes != "" {
-		notes = m.renderNotes(ex.Notes, room-lipgloss.Height(title+rest))
-	}
-	return title + notes + rest
+	return b.String()
 }
 
 // renderNotes renders the notes of an exercise in at most room lines, each with its
