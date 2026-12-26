@@ -51,6 +51,10 @@ func runGet(cmd *cobra.Command, args []string) error {
 		workoutID = selected.ID
 	}
 
+	if err := cmdutil.CheckID("workout", workoutID); err != nil {
+		return err
+	}
+
 	workout, err := client.GetWorkout(workoutID)
 	if err != nil {
 		return fmt.Errorf("failed to fetch workout: %w", err)
