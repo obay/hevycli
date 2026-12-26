@@ -33,7 +33,7 @@ func TestKeyboardLeavesOutOnlyColourReplies(t *testing.T) {
 			require.NoError(t, err)
 
 			buf := make([]byte, 256)
-			n, err := keyboard{r}.Read(buf)
+			n, err := (&keyboard{File: r}).Read(buf)
 			require.NoError(t, err)
 			assert.Equal(t, tt.want, string(buf[:n]))
 		})
