@@ -83,13 +83,36 @@ func (m textInputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		// At least 1: the text input panics on a negative width.
-		m.textInput.Width = max(1, min(msg.Width-10, 60))
+		m.fitTextInput()
 	}
 
 	var cmd tea.Cmd
 	m.textInput, cmd = m.textInput.Update(msg)
 	return m, cmd
+}
+
+// minBoxedWidth is the narrowest terminal in which the prompt draws its box.
+// The box leaves 10 columns less for the typed text.
+const minBoxedWidth = 20
+
+// boxed reports whether the prompt draws its box. A terminal with no size
+// reports 0 columns, and Bubble Tea does not cut its lines.
+func (m textInputModel) boxed() bool {
+	return m.width <= 0 || m.width >= minBoxedWidth
+}
+
+// fitTextInput gives the typed text the columns the terminal has room for.
+func (m *textInputModel) fitTextInput() {
+	m.textInput.Prompt = "> "
+	reserved := 10 // border, padding, prompt sign and cursor, and one spare
+	if !m.boxed() {
+		if m.width < 5 {
+			m.textInput.Prompt = ""
+		}
+		reserved = lipgloss.Width(m.textInput.Prompt) + 1 // the cursor
+	}
+	// At least 1: the text input panics on a negative width.
+	m.textInput.Width = max(1, min(m.width-reserved, 60))
 }
 
 func (m textInputModel) View() string {
@@ -112,6 +135,10 @@ func (m textInputModel) View() string {
 	// Help text
 	helpText := common.HelpStyle.Render(m.help + " • esc cancel")
 	b.WriteString(helpText)
+
+	if !m.boxed() {
+		return b.String()
+	}
 
 	// Wrap in a box
 	return lipgloss.NewStyle().
