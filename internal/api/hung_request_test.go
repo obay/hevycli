@@ -53,6 +53,7 @@ func requireNetworkError(t *testing.T, err error) {
 }
 
 func TestHungRead_IsSentAgain(t *testing.T) {
+	t.Parallel()
 	server, requests := hangingServer(t, 1, replyCount)
 
 	count, err := NewClient("key", WithBaseURL(server.URL), WithTimeout(testTimeout)).GetWorkoutCount()
@@ -63,6 +64,7 @@ func TestHungRead_IsSentAgain(t *testing.T) {
 }
 
 func TestHungRead_FailsWithinTheTimeoutWhenTheSecondHangsToo(t *testing.T) {
+	t.Parallel()
 	server, requests := hangingServer(t, 100, replyCount)
 
 	start := time.Now()
@@ -92,12 +94,14 @@ func TestDroppedRead_IsSentAgain(t *testing.T) {
 // A write that got no answer may still have been carried out, so sending it
 // again could create the workout twice.
 func TestHungWrite_IsNotSentAgain(t *testing.T) {
+	t.Parallel()
 	writes := map[string]func(*Client) error{
 		"POST": func(c *Client) error { _, err := c.CreateWorkout(&CreateWorkoutRequest{}); return err },
 		"PUT":  func(c *Client) error { _, err := c.UpdateWorkout("w1", &UpdateWorkoutRequest{}); return err },
 	}
 	for method, write := range writes {
 		t.Run(method, func(t *testing.T) {
+			t.Parallel()
 			server, requests := hangingServer(t, 100, replyCount)
 
 			err := write(NewClient("key", WithBaseURL(server.URL), WithTimeout(testTimeout)))
@@ -123,6 +127,7 @@ func TestReadWithAnErrorStatus_IsNotSentAgain(t *testing.T) {
 // The short wait is for the start of an answer. A long one on a slow line is
 // not cut off by it.
 func TestSlowBody_IsReadToTheEnd(t *testing.T) {
+	t.Parallel()
 	server, requests := hangingServer(t, 0, func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"workout_count":`)
@@ -136,4 +141,43 @@ func TestSlowBody_IsReadToTheEnd(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, 7, count)
 	assert.EqualValues(t, 1, requests.Load())
+}
+
+// Over HTTP/2, which the Hevy API speaks, requests share one connection. If that
+// connection is what hangs, trying again on it cannot help.
+func TestHungRead_IsSentAgainOnANewConnection(t *testing.T) {
+	t.Parallel()
+	var hungConn atomic.Value
+	done := make(chan struct{})
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		assert.Equal(t, 2, r.ProtoMajor)
+		hungConn.CompareAndSwap(nil, r.RemoteAddr)
+		if hungConn.Load() == r.RemoteAddr {
+			select {
+			case <-r.Context().Done():
+			case <-done:
+			}
+			return
+		}
+		replyCount(w, r)
+	}))
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	defer server.Close()
+	defer close(done)
+
+	client := NewClient("key", WithBaseURL(server.URL), WithTimeout(testTimeout))
+	client.httpClient.SetTransport(&readRetry{
+		base: server.Client().Transport.(*http.Transport),
+		wait: testTimeout / 3,
+	})
+
+	count, err := client.GetWorkoutCount()
+	require.NoError(t, err)
+	assert.Equal(t, 7, count)
+
+	start := time.Now()
+	_, err = client.GetWorkoutCount()
+	require.NoError(t, err)
+	assert.Less(t, time.Since(start), testTimeout/3, "the next read must not use the hung connection either")
 }
