@@ -26,7 +26,7 @@ func TestListShowsDashForMissingTime(t *testing.T) {
 				`{"id":"W1","title":"Absent"},` +
 				`{"id":"W2","title":"Null","start_time":null,"end_time":null},` +
 				`{"id":"W3","title":"Known","start_time":"2026-12-01T12:00:00Z","end_time":"2026-12-01T12:30:00Z"}]}`,
-			want: "W1|Absent|-|0m|0\nW2|Null|-|0m|0\nW3|Known|2026-12-01|30m|0\n",
+			want: "W1|Absent|-|-|0\nW2|Null|-|-|0\nW3|Known|2026-12-01|30m|0\n",
 		},
 		{
 			name: "routine list",
