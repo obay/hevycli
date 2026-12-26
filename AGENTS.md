@@ -47,6 +47,7 @@ CI runs on every pull request to `main` (`.github/workflows/ci.yaml`):
 
 - **The required checks are matched by job name.** Renaming or removing a job in `ci.yaml` blocks every pull request until the ruleset is changed to match.
 - **`lint` reports success even when it finds problems**, because of `continue-on-error`. Requiring it only makes the merge wait for it, until that line is removed.
+- **Rebase is the only merge method GitHub accepts.** Squash merges and merge commits are turned off in the repository settings, for administrators too, so the merge button and `gh pr merge` cannot rewrite a contributor's commit messages. `gh api repos/obay/hevycli --jq '{allow_rebase_merge, allow_squash_merge, allow_merge_commit}'` shows the settings; only the first is `true`. An administrator can turn the others back on: do not, because step 4 of the merge procedure depends on it.
 - **GitHub does not enforce the rest of the procedure.** It does not require the independent review, or that the branch is up to date with `main`. Those hold because the people and sessions merging follow them.
 
 ## Live read-only tests
