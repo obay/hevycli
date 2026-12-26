@@ -3,6 +3,7 @@ package routine
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -964,7 +965,31 @@ func (m BuilderModel) wrap(style *lipgloss.Style, text string) string {
 
 // renderList renders a list between the texts above it and the help line.
 func (m BuilderModel) renderList(above string, l list.Model, help string) string {
-	return above + m.fitList(above, l, help).View() + belowList(help)
+	return above + fillLastPage(m.fitList(above, l, help)).View() + belowList(help)
+}
+
+// fillLastPage returns a list to draw whose last page is as full as the others: it
+// starts with the last exercises of the page before. Without them it shows only the
+// exercises left over, which can be fewer in a higher terminal.
+//
+// The exercises shown twice are in the list twice, so that its page dots stay
+// right. Its indexes are not those of the list that keys act on.
+func fillLastPage(l list.Model) list.Model {
+	items := l.Items()
+	total := len(items)
+	missing := l.Paginator.PerPage - l.Paginator.ItemsOnPage(total)
+	if missing <= 0 || l.Paginator.Page == 0 {
+		return l
+	}
+	first := l.Paginator.Page * l.Paginator.PerPage // of the last page
+	selected := l.Index()
+	l.SetItems(slices.Concat(items[:first], items[first-missing:]))
+	l.Select(selected + missing)
+	// The status bar counts the items, and must not count any twice.
+	l.Styles.StatusBar = l.Styles.StatusBar.Transform(func(status string) string {
+		return strings.Replace(status, strconv.Itoa(total+missing), strconv.Itoa(total), 1)
+	})
+	return l
 }
 
 // belowList returns what follows a list: the help line, if there is one.
