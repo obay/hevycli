@@ -93,6 +93,7 @@ type BuilderModel struct {
 	width          int
 	height         int
 	omit           omission // what the screen leaves out to fit; set by fitted
+	confirmLines   []string // the lines of all exercises of the confirm screen; set by fitted
 }
 
 // omission says what a screen leaves out in a short terminal. Each step also
@@ -718,6 +719,11 @@ func (m BuilderModel) View() string {
 // has no room for it. Until then the rows it needs more stay empty.
 func (m BuilderModel) fitted() BuilderModel {
 	m.omit = omitNothing
+	if m.mode == ModeConfirm {
+		// What the screen leaves out does not change them, and leaveOut lays the
+		// screen out many times: wrapping them each time made it slow.
+		m.confirmLines = m.wrapExercises()
+	}
 	return m.leaveOut()
 }
 
@@ -1105,6 +1111,16 @@ type confirmLayout struct {
 	last      int      // the furthest that first can go; 0 if all lines fit
 }
 
+// wrapExercises returns the lines of all exercises of the confirm screen.
+func (m BuilderModel) wrapExercises() []string {
+	var lines []string
+	for i, ex := range m.exercises {
+		text := m.wrap(lipgloss.NewStyle(), fmt.Sprintf("  %d. %s (%d sets)", i+1, output.Sanitize(ex.Template.Title), ex.Sets))
+		lines = append(lines, strings.Split(text, "\n")...)
+	}
+	return lines
+}
+
 // layoutConfirm works out which lines of the exercises the confirm screen shows.
 // If the screen would be higher than the terminal, Bubble Tea would drop its top
 // lines, so the exercises get only the lines that the other texts leave.
@@ -1118,12 +1134,9 @@ func (m BuilderModel) layoutConfirm() confirmLayout {
 		above += m.wrap(plain, fmt.Sprintf("Exercises: %d", len(m.exercises))) + m.gap()
 	}
 	screen := confirmLayout{
-		above: above,
-		below: m.renderHelp("enter confirm • esc cancel"),
-	}
-	for i, ex := range m.exercises {
-		text := m.wrap(plain, fmt.Sprintf("  %d. %s (%d sets)", i+1, output.Sanitize(ex.Template.Title), ex.Sets))
-		screen.exercises = append(screen.exercises, strings.Split(text, "\n")...)
+		above:     above,
+		exercises: m.confirmLines,
+		below:     m.renderHelp("enter confirm • esc cancel"),
 	}
 
 	total := len(screen.exercises)
