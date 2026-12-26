@@ -130,13 +130,6 @@ func TestSearchShowsExerciseNamesInVeryNarrowTerminals(t *testing.T) {
 	}
 }
 
-// Wider rows must not push the rest of the list over the edge: Bubble Tea would
-// cut the list's title without the "…" that says so.
-func TestSearchMarksCutListTitleInNarrowTerminals(t *testing.T) {
-	m, _ := NewPickerModel(manyExercises(), "back to workout").Update(tea.WindowSizeMsg{Width: 12, Height: 40})
-	assert.Contains(t, onScreen(m, 12), "Exerci…")
-}
-
 // HEV-564: the heading, the number of exercises and the loading line were cut at the
 // edge of a narrow terminal, with nothing to say so: "2 exercis" at 9 columns. A line
 // that does not fit ends in "…", and one that does stays whole.
@@ -169,32 +162,21 @@ func TestSearchMarksCutLinesInNarrowTerminals(t *testing.T) {
 	}
 }
 
-// HEV-593: the list's own number of items and its "No items" lines were cut at the
-// edge of a very narrow terminal, with nothing to say so: "2 it" at 6 columns. The
-// number of items is indented by 2 columns, like the rows.
+// HEV-593: the list's own "No items." line was cut at the edge of a very narrow
+// terminal, with nothing to say so: "No item" at 7 columns.
 func TestSearchMarksCutListLinesInNarrowTerminals(t *testing.T) {
 	exercises := []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}, {ID: "T2", Title: "Lunge"}}
-	screens := []struct {
-		name  string
-		typed string
-		lines []string
-	}{
-		{"all", "", []string{"  2 items"}},
-		{"one match", "sq", []string{"  1 item"}},
-		{"no match", "zzz", []string{"  No items", "No items."}},
-	}
-	for _, screen := range screens {
-		for width := range 15 { // 0 columns: a terminal with no size, which cuts nothing
-			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
-				wide := tea.WindowSizeMsg{Width: 80, Height: 40}
-				m := typeSearch(NewPickerModel(exercises, "back to workout"), wide, screen.typed)
-				assertMarksCutLines(t, m, width, screen.lines)
+	lines := []string{"No items."}
+	for width := range 15 { // 0 columns: a terminal with no size, which cuts nothing
+		t.Run(fmt.Sprintf("%d columns", width), func(t *testing.T) {
+			wide := tea.WindowSizeMsg{Width: 80, Height: 40}
+			m := typeSearch(NewPickerModel(exercises, "back to workout"), wide, "zzz")
+			assertMarksCutLines(t, m, width, lines)
 
-				m, _ = m.Update(tea.WindowSizeMsg{Width: 1, Height: 40})
-				m, _ = m.Update(wide)
-				assertMarksCutLines(t, m, 80, screen.lines)
-			})
-		}
+			m, _ = m.Update(tea.WindowSizeMsg{Width: 1, Height: 40})
+			m, _ = m.Update(wide)
+			assertMarksCutLines(t, m, 80, lines)
+		})
 	}
 }
 

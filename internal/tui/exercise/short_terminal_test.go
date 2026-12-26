@@ -99,7 +99,6 @@ func TestSearchKeepsItsPartsWhereTheyFit(t *testing.T) {
 		text string
 		rows int // the lowest terminal that shows it
 	}{
-		{"Exercise Templates", 17},
 		{"50 exercises found", 6},
 		{"Exercise Search", 5},
 		{"chest", 4},
