@@ -6,8 +6,11 @@ package ttytest
 
 import (
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 
@@ -19,8 +22,13 @@ import (
 const ColourReply = "\x1b]11;rgb:1a1a/1d1d/2d2d\x1b\\"
 
 // Step is one thing the user does: type Keys once the screen shows Wait. Only
-// output written after the step before it counts.
-type Step struct{ Wait, Keys string }
+// output written after the step before it counts. Rest, if set, is typed on its own
+// after Pause.
+type Step struct {
+	Wait, Keys string
+	Pause      time.Duration
+	Rest       string
+}
 
 // Run makes a new terminal standard input and output, calls screen, and does steps
 // while it runs. If screen has not returned after 10 seconds, the test fails and
@@ -34,6 +42,41 @@ func Run(t *testing.T, screen func(), steps ...Step) {
 	os.Stdin, os.Stdout = device, device
 	defer func() { os.Stdin, os.Stdout = stdin, stdout }()
 
+	defer typeSteps(t, keyboard, steps)()
+	screen()
+}
+
+// childEnv is set in the process that RunWithoutStdin starts.
+const childEnv = "HEVYCLI_TTYTEST_CHILD"
+
+// RunWithoutStdin is Run for a command whose standard input is not a terminal, such
+// as hevycli in a pipe. Only a new process can have its own terminal then, so it runs
+// the calling test again in one, where it calls screen and prints what screen returns.
+// The first process does steps and returns that text; the new one never returns.
+func RunWithoutStdin(t *testing.T, screen func() string, steps ...Step) string {
+	t.Helper()
+	if os.Getenv(childEnv) != "" {
+		fmt.Fprint(os.Stderr, screen())
+		os.Exit(0)
+	}
+	keyboard, device := open(t)
+
+	var result strings.Builder
+	cmd := exec.Command(os.Args[0], "-test.run=^"+t.Name()+"$")
+	// Bubble Tea asks for the colour when it is loaded, but not in this terminal type.
+	cmd.Env = append(os.Environ(), childEnv+"=1", "TERM=screen")
+	cmd.Stdout, cmd.Stderr = device, &result
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 1}
+	defer typeSteps(t, keyboard, steps)()
+	if err := cmd.Run(); err != nil {
+		t.Fatalf("run the screen in a new process: %v\n%s", err, result.String())
+	}
+	return result.String()
+}
+
+// typeSteps does steps on the terminal in the background. The caller calls stop once
+// the screen has returned.
+func typeSteps(t *testing.T, keyboard *os.File, steps []Step) (stop func()) {
 	go func() {
 		var shown strings.Builder
 		buf := make([]byte, 4096)
@@ -45,6 +88,10 @@ func Run(t *testing.T, screen func(), steps ...Step) {
 			shown.Write(buf[:n])
 			if len(steps) > 0 && strings.Contains(shown.String(), steps[0].Wait) {
 				_, _ = keyboard.WriteString(steps[0].Keys)
+				if steps[0].Rest != "" {
+					time.Sleep(steps[0].Pause)
+					_, _ = keyboard.WriteString(steps[0].Rest)
+				}
 				steps = steps[1:]
 				shown.Reset()
 			}
@@ -55,8 +102,7 @@ func Run(t *testing.T, screen func(), steps ...Step) {
 		t.Error("the screen did not end after the last key; typing Ctrl+C")
 		_, _ = keyboard.WriteString("\x03")
 	})
-	defer stuck.Stop()
-	screen()
+	return func() { stuck.Stop() }
 }
 
 // open returns both ends of a new pseudo-terminal of 100 columns and 40 rows.
