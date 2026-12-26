@@ -184,10 +184,10 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		// At least 3, the header and one row: the table panics on a negative
-		// number of rows, and the text input on a negative width.
+		// number of rows.
 		m.table.SetHeight(max(3, msg.Height-10))
 		m.table.SetWidth(msg.Width - 4)
-		m.textInput.Width = max(1, min(msg.Width-20, 60))
+		m.fitSearch()
 
 	case tableExercisesLoadedMsg:
 		m.allExercises = msg.exercises
@@ -201,6 +201,44 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, tea.Batch(cmds...)
+}
+
+// searchLabel is what the search line starts with where there is room for it.
+const searchLabel = "Search: "
+
+// minLabelledWidth is the narrowest terminal in which the search line has its
+// label.
+const minLabelledWidth = 20
+
+// labelled reports whether the search line has its label. A terminal with no
+// size reports 0 columns, and Bubble Tea does not cut its lines.
+func (m TableModel) labelled() bool {
+	return m.width <= 0 || m.width >= minLabelledWidth
+}
+
+// fitSearch gives the typed search the columns the terminal has room for, so
+// that the terminal does not cut off its end. Below 20 columns the search line
+// has no label, and below 5 columns no "> " either.
+func (m *TableModel) fitSearch() {
+	m.textInput.Prompt = "> "
+	m.textInput.Width = 60
+	if m.width > 0 {
+		if m.width < 5 {
+			m.textInput.Prompt = ""
+		}
+		reserved := lipgloss.Width(m.textInput.Prompt) + 1 // the cursor
+		if m.labelled() {
+			reserved += lipgloss.Width(searchLabel)
+		}
+		// At least 1: the text input panics on a negative width.
+		m.textInput.Width = max(1, min(m.width-reserved, 60))
+	}
+
+	// The text input picks the part of the text to show when the cursor leaves
+	// the part shown before, not when the width changes. Go to the end and back.
+	position := m.textInput.Position()
+	m.textInput.CursorEnd()
+	m.textInput.SetCursor(position)
 }
 
 // handleLetters processes several letters that arrived as one message while the
@@ -286,11 +324,13 @@ func (m TableModel) View() string {
 	b.WriteString("\n\n")
 
 	// Search input
-	searchLabel := "Search: "
-	if m.searchFocus {
-		searchLabel = lipgloss.NewStyle().Foreground(common.PrimaryColor).Render("Search: ")
+	if m.labelled() {
+		label := searchLabel
+		if m.searchFocus {
+			label = lipgloss.NewStyle().Foreground(common.PrimaryColor).Render(label)
+		}
+		b.WriteString(label)
 	}
-	b.WriteString(searchLabel)
 	b.WriteString(m.textInput.View())
 	b.WriteString("\n\n")
 
