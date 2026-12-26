@@ -53,6 +53,28 @@ type Exercise struct {
 	// routine.
 	RestSeconds *int  `json:"rest_seconds,omitempty"`
 	Sets        []Set `json:"sets"`
+	// PinnedNotes are the separate notes, in order; Notes joins them into one
+	// string. They are read from the API but not printed as JSON.
+	PinnedNotes []ExerciseNote `json:"-"`
+}
+
+// ExerciseNote is one note on an exercise in a workout or routine
+type ExerciseNote struct {
+	Content string `json:"content"`
+}
+
+// UnmarshalJSON also reads pinned_notes, which the JSON output leaves out.
+func (e *Exercise) UnmarshalJSON(data []byte) error {
+	type plain Exercise // a defined type, so this UnmarshalJSON is not called again
+	aux := struct {
+		*plain
+		PinnedNotes []ExerciseNote `json:"pinned_notes"`
+	}{plain: (*plain)(e)}
+	if err := json.Unmarshal(data, &aux); err != nil {
+		return err
+	}
+	e.PinnedNotes = aux.PinnedNotes
+	return nil
 }
 
 // Set represents a single set of an exercise

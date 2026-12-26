@@ -149,14 +149,22 @@ func saveWorkoutToHevy(client *api.Client, result *tuiWorkout.SessionResult) (*a
 		}
 
 		if len(completedSets) > 0 {
+			// The API saves notes as a single note, so it is sent only when
+			// there are no separate notes.
 			var notes *string
-			if ex.Notes != "" {
+			var pinnedNotes []api.ExerciseNoteInput
+			if len(ex.PinnedNotes) > 0 {
+				for _, note := range ex.PinnedNotes {
+					pinnedNotes = append(pinnedNotes, api.ExerciseNoteInput{Content: note.Content})
+				}
+			} else if ex.Notes != "" {
 				notes = &ex.Notes
 			}
 
 			apiExercises = append(apiExercises, api.CreateWorkoutExercise{
 				ExerciseTemplateID: ex.Template.ID,
 				Notes:              notes,
+				PinnedNotes:        pinnedNotes,
 				Sets:               completedSets,
 			})
 		}

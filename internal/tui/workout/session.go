@@ -28,7 +28,9 @@ type ExerciseData struct {
 	Template api.ExerciseTemplate
 	Sets     []SetData
 	Notes    string
-	Done     bool
+	// PinnedNotes are the separate notes that Notes joins into one string
+	PinnedNotes []api.ExerciseNote
+	Done        bool
 }
 
 // SessionModel is the interactive workout session model
@@ -118,8 +120,9 @@ func NewSessionFromRoutine(routine *api.Routine) SessionModel {
 				ID:    ex.ExerciseTemplateID,
 				Title: ex.Title,
 			},
-			Sets:  sets,
-			Notes: ex.Notes,
+			Sets:        sets,
+			Notes:       ex.Notes,
+			PinnedNotes: ex.PinnedNotes,
 		}
 	}
 	return NewSessionModel(routine.Title, exercises)
