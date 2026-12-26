@@ -987,19 +987,22 @@ func (m SessionModel) renderNotes(notes string, room int) string {
 	}) + "\n"
 }
 
-// renderSummary renders the workout summary
+// renderSummary renders the workout summary. A line that is too long for the terminal
+// ends in "…". That of an exercise loses the end of its name first, so that it still
+// says how many sets are done.
 func (m SessionModel) renderSummary() string {
 	var b strings.Builder
+	writeLine := func(line string) { b.WriteString(common.CutLine(line, m.width) + "\n") }
 
 	duration := time.Since(m.startTime)
 
-	b.WriteString(common.TitleStyle.Render("Workout Complete!"))
+	b.WriteString(common.TitleStyle.Render(common.CutLine("Workout Complete!", m.width)))
 	b.WriteString("\n\n")
 
-	b.WriteString(fmt.Sprintf("Title: %s\n", output.Sanitize(m.title)))
-	b.WriteString(fmt.Sprintf("Duration: %s\n", formatDuration(duration)))
-	b.WriteString(fmt.Sprintf("Exercises: %d\n", len(m.exercises)))
-	b.WriteString(fmt.Sprintf("Total Sets: %d\n", m.countTotalSets()))
+	writeLine(fmt.Sprintf("Title: %s", output.Sanitize(m.title)))
+	writeLine(fmt.Sprintf("Duration: %s", formatDuration(duration)))
+	writeLine(fmt.Sprintf("Exercises: %d", len(m.exercises)))
+	writeLine(fmt.Sprintf("Total Sets: %d", m.countTotalSets()))
 	b.WriteString("\n")
 
 	// Exercise summary
@@ -1014,8 +1017,13 @@ func (m SessionModel) renderSummary() string {
 				completeSets++
 			}
 		}
-		b.WriteString(fmt.Sprintf("%s %s (%d/%d sets)\n",
-			status, output.Sanitize(ex.Template.Title), completeSets, len(ex.Sets)))
+		status += " "
+		name := output.Sanitize(ex.Template.Title)
+		sets := fmt.Sprintf(" (%d/%d sets)", completeSets, len(ex.Sets))
+		if room := m.width - lipgloss.Width(status+sets); room > 0 {
+			name = common.CutLine(name, room)
+		}
+		writeLine(status + name + sets)
 	}
 
 	return b.String()
