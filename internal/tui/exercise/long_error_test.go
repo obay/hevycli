@@ -119,8 +119,10 @@ func TestTableFitsShortTerminalsWithLongLoadError(t *testing.T) {
 						}
 					}
 					lastLine := fmt.Sprintf("line %d", lines)
-					if strings.Contains(view, lastLine) == strings.Contains(view, "…") {
-						t.Errorf("screen must show either %q or that the error is cut:\n%s", lastLine, view)
+					// Bubble Tea cuts lines that are wider than the terminal.
+					visible := tableOnScreen(state.open(), width)
+					if strings.Contains(visible, lastLine) == strings.Contains(visible, "…") {
+						t.Errorf("screen must show either %q or that the error is cut:\n%s", lastLine, visible)
 					}
 					if width < 80 {
 						return // the help bar takes several lines
