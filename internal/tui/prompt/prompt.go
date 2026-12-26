@@ -238,8 +238,8 @@ func (m selectModel) Init() tea.Cmd {
 func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.list.FilterState() == list.Filtering {
 		msg = common.AsText(msg)
-	} else {
-		msg = common.WordAsText(msg)
+	} else if key, ok := msg.(tea.KeyMsg); ok && key.Type == tea.KeyRunes && len(key.Runes) > 1 && !key.Alt {
+		return m.handleLetters(key)
 	}
 
 	switch msg := msg.(type) {
@@ -269,6 +269,34 @@ func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
 	return m, cmd
+}
+
+// handleLetters processes several letters that arrived as one message while the
+// filter box is closed: keys pressed quickly, or one held down. Each letter acts
+// as its own key press, and those after "/" are typed into the filter box. Pasted
+// text does nothing, and neither does text that spells a key's name.
+func (m selectModel) handleLetters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if msg.Paste || common.IsKeyName(string(msg.Runes)) {
+		return m, nil
+	}
+
+	var cmds []tea.Cmd
+	for i, r := range msg.Runes {
+		letters := []rune{r}
+		filtering := m.list.FilterState() == list.Filtering
+		if filtering {
+			// Typed as one text: the list filters in the background, and the matches
+			// for a shorter text could arrive last and replace the right ones.
+			letters = msg.Runes[i:]
+		}
+		model, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: letters})
+		m = model.(selectModel)
+		cmds = append(cmds, cmd)
+		if filtering {
+			break
+		}
+	}
+	return m, tea.Batch(cmds...)
 }
 
 func (m selectModel) View() string {
