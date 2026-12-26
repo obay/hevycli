@@ -18,7 +18,7 @@ The builder allows you to:
   - Set a routine title
   - Search and add exercises from the template library
   - Configure sets and rest times for each exercise
-  - Reorder or remove exercises
+  - Reorder (K and J) or remove (d) exercises
   - Save the routine to your Hevy account
 
 Examples:

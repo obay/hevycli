@@ -383,6 +383,16 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 
+	case "K", "J":
+		if m.mode == ModeExerciseList {
+			step := 1
+			if msg.String() == "K" {
+				step = -1
+			}
+			m.moveSelectedExercise(step)
+			return m, nil
+		}
+
 	case "s":
 		if m.mode == ModeExerciseList && len(m.exercises) > 0 && m.title != "" {
 			m.mode = ModeConfirm
@@ -560,6 +570,19 @@ func (m *BuilderModel) updateExerciseList() {
 	m.exerciseList.Select(max(0, min(selected, len(items)-1)))
 }
 
+// moveSelectedExercise swaps the selected exercise with the one step places
+// away and keeps it selected. At either end of the list it does nothing.
+func (m *BuilderModel) moveSelectedExercise(step int) {
+	from := m.exerciseList.Index()
+	to := from + step
+	if from >= len(m.exercises) || to < 0 || to >= len(m.exercises) {
+		return
+	}
+	m.exercises[from], m.exercises[to] = m.exercises[to], m.exercises[from]
+	m.updateExerciseList()
+	m.exerciseList.Select(to)
+}
+
 // View renders the model
 func (m BuilderModel) View() string {
 	if m.quitting {
@@ -637,7 +660,8 @@ func (m BuilderModel) renderExerciseListMode() string {
 	// columns, or their last keys are not shown.
 	help := "[a] add exercise • [esc] back"
 	if len(m.exercises) > 0 {
-		help = "↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back"
+		help = "↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back\n" +
+			"[K/J] move up/down"
 	}
 	b.WriteString(common.HelpStyle.Render(help))
 
