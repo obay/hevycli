@@ -770,7 +770,7 @@ func (m searchSelectModel) View() string {
 
 	// Title
 	if m.layout.title {
-		b.WriteString(common.TitleStyle.UnsetMarginBottom().Render(m.config.Title))
+		b.WriteString(common.TitleStyle.UnsetMarginBottom().Render(common.CutLine(m.config.Title, m.width)))
 		b.WriteString("\n" + gap + gap)
 	}
 
@@ -780,7 +780,7 @@ func (m searchSelectModel) View() string {
 
 	// Loading or error state
 	if m.loading {
-		b.WriteString(muted.Render("Loading..."))
+		b.WriteString(muted.Render(common.CutLine("Loading...", m.width)))
 		b.WriteString(gap)
 	} else if m.loadErr != nil {
 		b.WriteString(common.ErrorStyle.Render(loadError))
@@ -788,7 +788,8 @@ func (m searchSelectModel) View() string {
 	} else {
 		// Results count
 		if m.layout.count {
-			b.WriteString(muted.Render(fmt.Sprintf("%d item(s) found", len(m.filtered))))
+			count := fmt.Sprintf("%d item(s) found", len(m.filtered))
+			b.WriteString(muted.Render(common.CutLine(count, m.width)))
 			b.WriteString("\n" + gap)
 		}
 
