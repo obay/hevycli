@@ -22,11 +22,16 @@ func TestIsKeyName(t *testing.T) {
 		"win+d", "windows+d", "opt+a", "ctl+c", "hyper+a", "fn+d", "fn+page down",
 		"ctrl-d", "shift-tab", "ctrl-alt-del", "Ctrl + D", "ctrl d", "ctrl_c", "alt--", "alt+-",
 		"ctrl", "Shift", "alt", "option", "cmd", "win",
+		// AltGr, and a name followed by the word "key".
+		"altgr", "altgr+d", "AltGr+s", "alt gr", "Alt-Gr+d", "altgraph+d", "ctrl+altgr+d", "altgr+delete",
+		"windows key", "delete key", "Delete-Key", "delete_key", "esckey", "page down key", "altgr key",
+		"ctrl+d key", "win+up key", "fn key", "arrow key", "d key",
 	} {
 		assert.True(t, IsKeyName(name), name)
 	}
 	for _, text := range []string{"", "d", "dd", "JJ", "Jd", "f21", "runes", "spaces", "alt+", "alt+dd", "d+d", "+",
 		"  ", "-", "d-d", "a d", "ctrl-", "win+dd", "fn", "sad", "page", "arrow", "ctrld", "60-n",
+		"altg", "altgrd", "altgr+", "altgr+dd", "key", "keys", "dkey", "dd key", "monkey", "delete keys", "delete key d",
 	} {
 		assert.False(t, IsKeyName(text), text)
 	}

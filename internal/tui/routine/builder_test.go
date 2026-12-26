@@ -997,6 +997,8 @@ func TestBuilderTypedOtherSpellingsOfKeyNamesDoNothing(t *testing.T) {
 		"spacebar", "Space Bar", "capslock", "Caps Lock", "page down", "page-down", "print screen", "backtab", "down arrow",
 		"win+d", "windows+d", "opt+a", "ctl+d", "fn+d", "ctrl-d", "shift-tab", "Ctrl + d", "ctrl d", "ctrl-alt-del",
 		"shift", "alt", "cmd",
+		// HEV-503: AltGr, and a name followed by the word "key".
+		"altgr", "altgr+d", "AltGr+s", "Alt Gr + d", "windows key", "delete key", "delete-key", "ctrl+d key", "d key",
 	} {
 		t.Run(name, func(t *testing.T) {
 			titles := []string{"Bench Press", "Dead Bug", "Plank"}
