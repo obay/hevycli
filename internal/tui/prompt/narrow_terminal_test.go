@@ -144,3 +144,63 @@ func TestSearchSelectKeepsItsWidthWithoutATerminalSize(t *testing.T) {
 	m := answer(t, newSearchSelectModel(SearchSelectConfig{Title: "Exercise"}), tea.WindowSizeMsg{}, longSearch[:50])
 	assert.Contains(t, m.View(), "> "+longSearch[:50])
 }
+
+// HEV-542: the option rows were 4 columns narrower than the terminal, so a very
+// narrow one cut the names to nothing, although it had room for them. A name that
+// does not fit ends in "…". The search list and the open filter box indent rows by
+// 2 columns.
+func TestSelectShowsOptionNamesInVeryNarrowTerminals(t *testing.T) {
+	options := []SelectOption{{ID: "1", Title: "Squat"}, {ID: "2", Title: "Lunge"}}
+	screens := []struct {
+		name string
+		open func() tea.Model
+		want map[int][]string // the names on screen at each width
+	}{
+		{"select", func() tea.Model { return newSelectModel("Exercise", options, "enter select") },
+			map[int][]string{
+				3: {"Sq…", "Lu…"},
+				4: {"Squ…", "Lun…"},
+				5: {"Squat", "Lunge"},
+				8: {"Squat", "Lunge"},
+			}},
+		{"select with the filter box open", func() tea.Model {
+			m, _ := newSelectModel("Exercise", options, "enter select").Update(typed("/"))
+			return m
+		}, map[int][]string{
+			5: {"Sq…", "Lu…"},
+			6: {"Squ…", "Lun…"},
+			7: {"Squat", "Lunge"},
+		}},
+		{"search", func() tea.Model {
+			m, _ := newSearchSelectModel(SearchSelectConfig{Title: "Exercise"}).Update(optionsLoadedMsg{options: options})
+			return m
+		}, map[int][]string{
+			5: {"Sq…", "  Lu…"},
+			6: {"Squ…", "  Lun…"},
+			7: {"Squat", "  Lunge"},
+			9: {"Squat", "  Lunge"},
+		}},
+	}
+	for _, screen := range screens {
+		for width, names := range screen.want {
+			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
+				m, _ := screen.open().Update(tea.WindowSizeMsg{Width: width, Height: 40})
+				shown := onScreen(m, width)
+				for _, name := range names {
+					assert.Contains(t, shown, name)
+				}
+			})
+		}
+	}
+}
+
+// Wider rows must not push the rest of the list over the edge: Bubble Tea would
+// cut the list's title and its key help without the "…" that says so.
+func TestSelectMarksCutTitleAndHelpInNarrowTerminals(t *testing.T) {
+	m, _ := newSelectModel("Exercise", []SelectOption{{ID: "1", Title: "Squat"}}, "enter select").
+		Update(tea.WindowSizeMsg{Width: 9, Height: 40})
+	assert.Contains(t, onScreen(m, 9), "Exe…")
+
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
+	assert.Contains(t, onScreen(m, 30), "↓/j down …")
+}
