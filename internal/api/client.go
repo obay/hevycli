@@ -338,7 +338,7 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 		Post("/workouts")
 
 	if err != nil {
-		return nil, requestError(err)
+		return nil, writeError(err, "hevycli workout list --all")
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -347,7 +347,7 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Workout.ID == "" {
-		return nil, requestError(&decodeError{errors.New(`response has no workout "id"`)})
+		return nil, writeError(&decodeError{errors.New(`response has no workout "id"`)}, "hevycli workout list --all")
 	}
 
 	return &result.Workout, nil
@@ -362,7 +362,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 		Put("/workouts/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, requestError(err)
+		return nil, writeError(err, "hevycli workout get "+id)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -371,7 +371,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Workout.ID == "" {
-		return nil, requestError(&decodeError{errors.New(`response has no workout "id"`)})
+		return nil, writeError(&decodeError{errors.New(`response has no workout "id"`)}, "hevycli workout get "+id)
 	}
 
 	return &result.Workout, nil
@@ -386,7 +386,7 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 		Post("/routines")
 
 	if err != nil {
-		return nil, requestError(err)
+		return nil, writeError(err, "hevycli routine list --all")
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -395,7 +395,7 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Routine.ID == "" {
-		return nil, requestError(&decodeError{errors.New(`response has no routine "id"`)})
+		return nil, writeError(&decodeError{errors.New(`response has no routine "id"`)}, "hevycli routine list --all")
 	}
 
 	return &result.Routine, nil
@@ -410,7 +410,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 		Put("/routines/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, requestError(err)
+		return nil, writeError(err, "hevycli routine get "+id)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -419,7 +419,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Routine.ID == "" {
-		return nil, requestError(&decodeError{errors.New(`response has no routine "id"`)})
+		return nil, writeError(&decodeError{errors.New(`response has no routine "id"`)}, "hevycli routine get "+id)
 	}
 
 	return &result.Routine, nil
@@ -434,7 +434,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 		Post("/routine_folders")
 
 	if err != nil {
-		return nil, requestError(err)
+		return nil, writeError(err, "hevycli folder list --all")
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -443,7 +443,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.RoutineFolder.ID == 0 {
-		return nil, requestError(&decodeError{errors.New(`response has no folder "id"`)})
+		return nil, writeError(&decodeError{errors.New(`response has no folder "id"`)}, "hevycli folder list --all")
 	}
 
 	return &result.RoutineFolder, nil
@@ -483,7 +483,7 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 		Post("/exercise_templates")
 
 	if err != nil {
-		return nil, requestError(err)
+		return nil, writeError(err, "hevycli exercise list --all")
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -492,7 +492,7 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.ExerciseTemplate.ID == "" {
-		return nil, requestError(&decodeError{errors.New(`response has no exercise template "id"`)})
+		return nil, writeError(&decodeError{errors.New(`response has no exercise template "id"`)}, "hevycli exercise list --all")
 	}
 
 	template := &result.ExerciseTemplate
@@ -597,4 +597,16 @@ func requestError(err error) *APIError {
 		ErrorCode:    "NETWORK_ERROR",
 		ErrorMessage: err.Error(),
 	}
+}
+
+// writeError is requestError for a create or update. A reply that cannot be
+// decoded still means Hevy accepted the request, so the change was probably
+// saved, and sending it again could save it twice. checkCommand is the command
+// that shows whether it was saved.
+func writeError(err error, checkCommand string) *APIError {
+	apiErr := requestError(err)
+	if apiErr.ErrorCode == "DECODE_ERROR" {
+		apiErr.ErrorDetails = fmt.Sprintf("Hevy accepted the request, so the change was probably saved. Check with '%s' before you try again", checkCommand)
+	}
+	return apiErr
 }
