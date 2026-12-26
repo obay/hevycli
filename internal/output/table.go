@@ -17,7 +17,8 @@ func NewTableFormatter(opts Options) *TableFormatter {
 	return &TableFormatter{opts: opts}
 }
 
-// Format converts data to a styled table format
+// Format converts data to a styled table format. Cells are plain text: control
+// characters in them, styling included, are replaced.
 func (f *TableFormatter) Format(data interface{}) (string, error) {
 	// Check if data implements TableData interface
 	td, ok := data.(TableData)
@@ -27,7 +28,7 @@ func (f *TableFormatter) Format(data interface{}) (string, error) {
 	}
 
 	headers := td.Headers()
-	rows := td.Rows()
+	rows := sanitizeRows(td.Rows())
 
 	// Create the table
 	t := table.New().
@@ -47,14 +48,14 @@ func (f *TableFormatter) Format(data interface{}) (string, error) {
 // FormatError formats an error for table output
 func (f *TableFormatter) FormatError(err error) string {
 	if f.opts.NoColor {
-		return fmt.Sprintf("Error: %s", err.Error())
+		return fmt.Sprintf("Error: %s", SanitizeLines(err.Error()))
 	}
 
 	errorStyle := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("196")).
 		Bold(true)
 
-	return errorStyle.Render("Error: ") + err.Error()
+	return errorStyle.Render("Error: ") + SanitizeLines(err.Error())
 }
 
 // borderStyle returns the border style based on color settings

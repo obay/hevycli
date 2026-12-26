@@ -83,23 +83,23 @@ func runGet(cmd *cobra.Command, args []string) error {
 }
 
 func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Formatter) {
-	fmt.Printf("Workout: %s\n", w.Title)
-	fmt.Printf("ID: %s\n", w.ID)
+	fmt.Printf("Workout: %s\n", output.Sanitize(w.Title))
+	fmt.Printf("ID: %s\n", output.Sanitize(w.ID))
 	fmt.Printf("Date: %s\n", w.StartTime.Local().Format(cfg.Display.DateFormat+" "+cfg.Display.TimeFormat))
 	fmt.Printf("Duration: %s\n", formatDuration(w.Duration()))
 
 	if w.Description != "" {
-		fmt.Printf("Description: %s\n", w.Description)
+		fmt.Printf("Description: %s\n", output.SanitizeLines(w.Description))
 	}
 
 	fmt.Printf("\nExercises (%d):\n", len(w.Exercises))
 	fmt.Println(strings.Repeat("-", 60))
 
 	for i, ex := range w.Exercises {
-		fmt.Printf("\n%d. %s\n", i+1, ex.Title)
+		fmt.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
 
 		if ex.Notes != "" {
-			fmt.Printf("   Notes: %s\n", ex.Notes)
+			fmt.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
 		}
 
 		// Print sets in a table

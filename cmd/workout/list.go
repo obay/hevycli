@@ -276,7 +276,7 @@ func runList(cmd *cobra.Command, args []string) error {
 			date := output.LocalDate(w.StartTime, cfg.Display.DateFormat)
 			table.AddRow(
 				w.ID,
-				output.Truncate(w.Title, 30),
+				output.Truncate(output.Sanitize(w.Title), 30),
 				date,
 				duration,
 				fmt.Sprintf("%d", w.ExerciseCount()),

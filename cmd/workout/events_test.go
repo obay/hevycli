@@ -179,12 +179,6 @@ func TestFormatEventTime(t *testing.T) {
 	assert.Equal(t, "", formatEventTime(api.WorkoutEvent{Type: api.EventTypeDeleted, ID: "w"}, time.RFC3339), "missing deleted_at must not print year 0001")
 }
 
-func TestSanitizeCell(t *testing.T) {
-	assert.Equal(t, "Push  [2J day", sanitizeCell("Push \x1b[2J day"))
-	assert.Equal(t, "Legs + Walk — #23", sanitizeCell("Legs + Walk — #23"))
-	assert.Equal(t, "a b", sanitizeCell("a\nb"))
-}
-
 // TestMergeEventPage_NewerEventOnLaterPage covers a workout deleted while
 // --all is paging: its deletion lands on a later page than the stale update
 // fetched earlier, and the deletion must win.

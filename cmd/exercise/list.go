@@ -179,7 +179,7 @@ func runList(cmd *cobra.Command, args []string) error {
 
 			table.AddRow(
 				ex.ID,
-				output.Truncate(ex.Title, 30),
+				output.Truncate(output.Sanitize(ex.Title), 30),
 				ex.PrimaryMuscleGroup,
 				ex.Equipment,
 				custom,

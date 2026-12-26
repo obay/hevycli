@@ -82,20 +82,20 @@ func runGet(cmd *cobra.Command, args []string) error {
 }
 
 func printExerciseDetails(ex *api.ExerciseTemplate, cfg *config.Config) {
-	fmt.Printf("Exercise: %s\n", ex.Title)
-	fmt.Printf("ID: %s\n", ex.ID)
-	fmt.Printf("Primary Muscle: %s\n", ex.PrimaryMuscleGroup)
+	fmt.Printf("Exercise: %s\n", output.Sanitize(ex.Title))
+	fmt.Printf("ID: %s\n", output.Sanitize(ex.ID))
+	fmt.Printf("Primary Muscle: %s\n", output.Sanitize(ex.PrimaryMuscleGroup))
 
 	if len(ex.SecondaryMuscleGroups) > 0 {
-		fmt.Printf("Secondary Muscles: %s\n", strings.Join(ex.SecondaryMuscleGroups, ", "))
+		fmt.Printf("Secondary Muscles: %s\n", output.Sanitize(strings.Join(ex.SecondaryMuscleGroups, ", ")))
 	}
 
 	if ex.Equipment != "" {
-		fmt.Printf("Equipment: %s\n", ex.Equipment)
+		fmt.Printf("Equipment: %s\n", output.Sanitize(ex.Equipment))
 	}
 
 	if ex.Type != "" {
-		fmt.Printf("Type: %s\n", ex.Type)
+		fmt.Printf("Type: %s\n", output.Sanitize(ex.Type))
 	}
 
 	if ex.IsCustom {

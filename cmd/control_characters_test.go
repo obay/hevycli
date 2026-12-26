@@ -124,7 +124,8 @@ func TestListsCutTitlesAfterReplacingControlCharacters(t *testing.T) {
 	assert.Contains(t, res.stdout, "ID1|"+strings.Repeat("a ", 13)+"a...|")
 }
 
-// The API's own error message, and an exercise name in one, are cleaned too.
+// Errors are human output too: this one repeats an exercise title, which can come
+// from the picker.
 func TestHumanErrorsReplaceControlCharacters(t *testing.T) {
 	for _, format := range []string{"table", "plain"} {
 		t.Run(format, func(t *testing.T) {

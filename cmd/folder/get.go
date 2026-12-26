@@ -87,7 +87,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 }
 
 func printFolderDetails(f *api.RoutineFolder, cfg *config.Config) {
-	fmt.Printf("Folder: %s\n", f.Title)
+	fmt.Printf("Folder: %s\n", output.Sanitize(f.Title))
 	fmt.Printf("ID: %d\n", f.ID)
 	fmt.Printf("Index: %d\n", f.Index)
 	fmt.Printf("Created: %s\n", f.CreatedAt.Local().Format(cfg.Display.DateFormat))
