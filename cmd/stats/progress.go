@@ -41,6 +41,8 @@ Periods, in whole local days:
 If that month does not have the date, the period starts on the month's last day:
 on March 31, month starts on February 28 or 29.
 
+A workout without a start time is left out, because its day is unknown.
+
 Examples:
   hevycli stats progress "Bench Press"
   hevycli stats progress "Squat" --metric 1rm
@@ -177,7 +179,8 @@ func computeProgress(workouts []api.Workout, exerciseName, metric string, start,
 	var matchedExercise string
 
 	for _, w := range workouts {
-		if !inPeriod(w.StartTime, start, end) {
+		// Without a start time the day is unknown, so there is no point to plot
+		if w.StartTime.IsZero() || !inPeriod(w.StartTime, start, end) {
 			continue
 		}
 
