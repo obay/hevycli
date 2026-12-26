@@ -207,3 +207,31 @@ func TestSessionShowsNoFewerExercisesInATallerTerminal(t *testing.T) {
 		}
 	}
 }
+
+// HEV-603: to find what fits, the session wrapped every text and drew the sets table
+// again at each step, so a screen of a short terminal took up to 11 times the work of
+// the same screen without a height to fit. It counts allocations, because time depends
+// on the machine.
+func TestSessionFitsItsScreenWithLittleWork(t *testing.T) {
+	const most = 7 // times the work of the same screen without a height
+	list := longListSession(30, nil).(SessionModel)
+	list.exercises[0].Notes = strings.TrimSpace(strings.Repeat("Cue\n", 6))
+	sets := shortTerminalSession("Bench Press", "distance_duration", 20)
+	for _, screen := range []struct {
+		name string
+		m    tea.Model
+	}{{"20 sets", sets}, {"20 sets, input error", typeKeys(sets, "x\r")}, {"30 exercises, notes", list}} {
+		for _, width := range []int{20, 40} {
+			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
+				work := func(height int) float64 {
+					m, _ := screen.m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+					return testing.AllocsPerRun(1, func() { _ = m.View() })
+				}
+				whole := work(0)
+				for height := 1; height <= 30; height += 3 {
+					assert.LessOrEqual(t, work(height), most*whole, "allocations at %d rows, %v without a height", height, whole)
+				}
+			})
+		}
+	}
+}
