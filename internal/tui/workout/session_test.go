@@ -9,6 +9,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
 )
@@ -645,6 +646,46 @@ func TestSessionWithAnInputErrorFitsIn24Lines(t *testing.T) {
 					assert.LessOrEqual(t, lipgloss.Height(screen), 24, "the screen must not be higher than the terminal:\n%s", screen)
 				})
 			}
+		}
+	}
+}
+
+// HEV-504: Bubble Tea cuts every line at the terminal width, so in a terminal below
+// 79 columns the one-line help bar lost its last keys, esc quit first. It goes on
+// over more lines instead, each key on one line with what it does, and the screen
+// with an input error still fits in 24 lines.
+func TestSessionHelpShowsEveryKeyInANarrowTerminal(t *testing.T) {
+	keys := []string{"tab field", "enter save", "↑↓ set", "←→ exercise", "n new set", "f finish", "esc quit"}
+	sessions := []struct {
+		name string
+		new  func() tea.Model
+		keys []string
+	}{
+		{"routine", func() tea.Model { return newTestSession("weight_reps") }, keys},
+		{"blank", func() tea.Model {
+			templates := []api.ExerciseTemplate{{Title: "Exercise", Type: "weight_reps"}}
+			return typeKeys(NewBlankSession("Workout", templates), "\r") // chooses the exercise
+		}, append([]string{"a add exercise"}, keys...)},
+	}
+	for _, session := range sessions {
+		for width := 20; width <= 100; width++ {
+			t.Run(fmt.Sprintf("%s at %d columns", session.name, width), func(t *testing.T) {
+				m, _ := session.new().Update(tea.WindowSizeMsg{Width: width, Height: 24})
+				screen := typeKeys(m, "x\r").View()
+				start := strings.Index(screen, session.keys[0])
+				require.GreaterOrEqual(t, start, 0, "no help bar:\n%s", screen)
+				help := screen[start:]
+
+				var shown []string
+				for _, line := range strings.Split(help, "\n") {
+					assert.LessOrEqual(t, lipgloss.Width(line), width, "Bubble Tea cuts the line %q", line)
+					shown = append(shown, strings.Split(strings.TrimRight(line, " "), " • ")...)
+				}
+				assert.Equal(t, session.keys, shown)
+				if width >= 48 {
+					assert.LessOrEqual(t, lipgloss.Height(screen), 24, "the screen must not be higher than the terminal:\n%s", screen)
+				}
+			})
 		}
 	}
 }
