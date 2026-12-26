@@ -692,6 +692,27 @@ func TestSessionHelpShowsEveryKeyInANarrowTerminal(t *testing.T) {
 	}
 }
 
+// HEV-524: a key of the help bar can be wider than the terminal: "a add exercise" takes
+// 14 columns. Bubble Tea cut its end, so the key goes on over more lines instead.
+func TestSessionHelpShowsAKeyWiderThanTheTerminal(t *testing.T) {
+	templates := []api.ExerciseTemplate{{Title: "Exercise", Type: "weight_reps"}}
+	session := typeKeys(NewBlankSession("Workout", templates), "\r") // chooses the exercise
+	const want = "a add exercise tab field enter save ↑↓ set ←→ exercise n new set f finish esc quit"
+
+	for width := 8; width < 14; width++ { // the longest word takes 8 columns
+		t.Run(fmt.Sprintf("%d columns", width), func(t *testing.T) {
+			m, _ := session.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+			screen := m.View()
+			help := screen[strings.LastIndex(screen, "\n\n")+2:]
+			for _, line := range strings.Split(help, "\n") {
+				assert.LessOrEqual(t, lipgloss.Width(line), width, "Bubble Tea cuts the line %q", line)
+			}
+			words := strings.Fields(strings.ReplaceAll(help, "•", " "))
+			assert.Equal(t, want, strings.Join(words, " "))
+		})
+	}
+}
+
 // HEV-518: below 48 columns the input error and the help bar take more lines, and the
 // title and duration scrolled off a 24-line terminal. The sets table gives up lines
 // for them: it keeps the current set from 30 columns, and in a terminal so narrow that
