@@ -281,9 +281,13 @@ func (m TableModel) View() string {
 
 	// Help
 	b.WriteString("\n")
-	helpText := "↑/↓ navigate • enter select • / search • esc clear/quit • q quit"
+	helpText := "/ search • esc clear/quit • q quit"
 	if m.searchFocus {
 		helpText = "type to search • enter/esc back to table • ctrl+c quit"
+	} else if len(m.filtered) > 0 {
+		// While loading, after a load error and without a match there is no row
+		// to move to or select.
+		helpText = "↑/↓ navigate • enter select • " + helpText
 	}
 	b.WriteString(common.HelpStyle.Render(helpText))
 
