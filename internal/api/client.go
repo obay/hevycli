@@ -472,7 +472,9 @@ func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
 	return &result, nil
 }
 
-// CreateCustomExercise creates a new custom exercise template
+// CreateCustomExercise creates a new custom exercise template. The API spec
+// answers with only its ID, so every field the reply leaves out is taken from
+// the request the API accepted.
 func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*ExerciseTemplate, error) {
 	var result ExerciseTemplateResponse
 	resp, err := c.httpClient.R().
@@ -493,7 +495,9 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 		return nil, requestError(&decodeError{errors.New(`response has no exercise template "id"`)})
 	}
 
-	return &result.ExerciseTemplate, nil
+	template := &result.ExerciseTemplate
+	template.fillFrom(req.Exercise)
+	return template, nil
 }
 
 // GetExerciseTemplate fetches a single exercise template by ID

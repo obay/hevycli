@@ -2,6 +2,7 @@ package api
 
 import (
 	"bytes"
+	"cmp"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -653,6 +654,20 @@ type CreateCustomExerciseData struct {
 	EquipmentCategory EquipmentCategory `json:"equipment_category"`
 	MuscleGroup       MuscleGroup       `json:"muscle_group"`
 	OtherMuscles      []MuscleGroup     `json:"other_muscles,omitempty"`
+}
+
+// fillFrom sets every field that t lacks to what the create request asked for.
+func (t *ExerciseTemplate) fillFrom(req CreateCustomExerciseData) {
+	t.Title = cmp.Or(t.Title, req.Title)
+	t.Type = cmp.Or(t.Type, string(req.ExerciseType))
+	t.PrimaryMuscleGroup = cmp.Or(t.PrimaryMuscleGroup, string(req.MuscleGroup))
+	t.Equipment = cmp.Or(t.Equipment, string(req.EquipmentCategory))
+	if t.SecondaryMuscleGroups == nil {
+		for _, muscle := range req.OtherMuscles {
+			t.SecondaryMuscleGroups = append(t.SecondaryMuscleGroups, string(muscle))
+		}
+	}
+	t.IsCustom = true // the endpoint creates nothing else
 }
 
 // ExerciseTemplateResponse represents the response from POST /exercise_templates
