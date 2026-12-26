@@ -98,6 +98,8 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"stats records --limit 0",
 		"config set bogus x",
 		"config set units bogus",
+		"config set base-url not-a-url",
+		"config set color maybe",
 		"config set default-output bogus",
 		"workout count --config " + missing,
 		"config show --config " + missing,

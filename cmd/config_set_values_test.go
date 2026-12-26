@@ -21,6 +21,11 @@ func TestConfigSetRejectsBaseURLThatCannotWork(t *testing.T) {
 		"https://api.hevyapp.com/v1?a=b", // request paths are appended to it
 		"https://api.hevyapp.com/v1#top",
 		" ",
+		" https://api.hevyapp.com/v1",
+		"https://api.hevyapp.com/v1 ", // requests would go to /v1%20/...
+		"https://api.hevyapp.com/v 1",
+		"https://api.hevyapp.com/v1\u00a0",
+		"https://api.hevyapp.com:65536/v1",
 	} {
 		t.Run(value, func(t *testing.T) {
 			t.Parallel()
