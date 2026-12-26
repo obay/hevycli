@@ -150,7 +150,7 @@ func (m SearchModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.list.SetSize(msg.Width-4, msg.Height-10)
+		m.list.SetSize(msg.Width-4, msg.Height-10-common.ExtraHelpLines(msg.Width, m.helpKeys(true)))
 		common.FitTextInput(&m.textInput, msg.Width, searchWidth)
 
 	case exercisesLoadedMsg:
@@ -245,15 +245,20 @@ func (m SearchModel) View() string {
 
 	// Help
 	b.WriteString("\n")
-	helpText := "esc " + m.escHelp
-	if len(m.filtered) > 0 {
-		// While loading, after a load error and without a match there is no row
-		// to move to or select.
-		helpText = "↑/↓ navigate • enter select • " + helpText
-	}
-	b.WriteString(common.HelpStyle.Render(helpText))
+	// While loading, after a load error and without a match there is no row to move
+	// to or select.
+	b.WriteString(common.HelpStyle.Render(common.JoinHelp(m.helpKeys(len(m.filtered) > 0), m.width)))
 
 	return b.String()
+}
+
+// helpKeys returns the keys of the help bar, those that act on a row only withRows.
+func (m SearchModel) helpKeys(withRows bool) []string {
+	keys := []string{"esc " + m.escHelp}
+	if withRows {
+		keys = append([]string{"↑/↓ navigate", "enter select"}, keys...)
+	}
+	return keys
 }
 
 // Selected returns the selected exercise, if any

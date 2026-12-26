@@ -185,7 +185,8 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 		// At least 3, the header and one row: the table panics on a negative
 		// number of rows.
-		m.table.SetHeight(max(3, msg.Height-10))
+		extraHelp := common.ExtraHelpLines(msg.Width, tableRowKeys, tableSearchKeys)
+		m.table.SetHeight(max(3, msg.Height-10-extraHelp))
 		m.table.SetWidth(msg.Width - 4)
 		m.fitSearch()
 
@@ -288,6 +289,13 @@ func (m *TableModel) updateTableRows() {
 	m.table.SetRows(rows)
 }
 
+// The keys of the help bar: without rows, with rows and in the search box.
+var (
+	tableKeys       = []string{"/ search", "esc clear/quit", "q quit"}
+	tableRowKeys    = append([]string{"↑/↓ navigate", "enter select"}, tableKeys...)
+	tableSearchKeys = []string{"type to search", "enter/esc back to table", "ctrl+c quit"}
+)
+
 // View renders the model
 func (m TableModel) View() string {
 	var b strings.Builder
@@ -330,15 +338,15 @@ func (m TableModel) View() string {
 
 	// Help
 	b.WriteString("\n")
-	helpText := "/ search • esc clear/quit • q quit"
+	help := tableRowKeys
 	if m.searchFocus {
-		helpText = "type to search • enter/esc back to table • ctrl+c quit"
-	} else if len(m.filtered) > 0 {
+		help = tableSearchKeys
+	} else if len(m.filtered) == 0 {
 		// While loading, after a load error and without a match there is no row
 		// to move to or select.
-		helpText = "↑/↓ navigate • enter select • " + helpText
+		help = tableKeys
 	}
-	b.WriteString(common.HelpStyle.Render(helpText))
+	b.WriteString(common.HelpStyle.Render(common.JoinHelp(help, m.width)))
 
 	return b.String()
 }
