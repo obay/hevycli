@@ -134,3 +134,42 @@ func TestBuilderShowsExerciseNamesInVeryNarrowTerminals(t *testing.T) {
 		}
 	}
 }
+
+// HEV-543: a terminal with no size reports 0 columns and 0 rows. The lists took
+// that as their size and drew no exercise, although Bubble Tea does not cut such a
+// screen: they must look as they do before any size arrives.
+func TestBuilderShowsExercisesWithoutATerminalSize(t *testing.T) {
+	titles := []string{"Squat", "Lunge"}
+	adding := func(m tea.Model) tea.Model {
+		return typeText(press(typeText(m, "Legs"), tea.KeyEnter, 1), "a")
+	}
+	// Each opens its screen in a builder that has been told these sizes.
+	screens := map[string]func(sizes ...tea.WindowSizeMsg) tea.Model{
+		"add exercise": func(sizes ...tea.WindowSizeMsg) tea.Model {
+			m := newBuilder(titles...)
+			for _, size := range sizes {
+				m = resized(m, size)
+			}
+			return adding(m)
+		},
+		"exercise list": func(sizes ...tea.WindowSizeMsg) tea.Model {
+			m := newBuilder(titles...)
+			for _, size := range sizes {
+				m = resized(m, size)
+			}
+			m = press(adding(m), tea.KeyEnter, 1)
+			return press(press(typeText(m, "a"), tea.KeyDown, 1), tea.KeyEnter, 1)
+		},
+	}
+	for name, open := range screens {
+		t.Run(name, func(t *testing.T) {
+			before := open().View()
+			for _, title := range titles {
+				assert.Contains(t, before, title)
+			}
+			assert.Equal(t, before, open(tea.WindowSizeMsg{}).View())
+			assert.Equal(t, before, open(tea.WindowSizeMsg{Width: 80, Height: 24}, tea.WindowSizeMsg{}).View(),
+				"after a size was known")
+		})
+	}
+}
