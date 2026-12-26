@@ -50,7 +50,7 @@ type SessionModel struct {
 	currentField    int               // index into fields and inputs
 	fields          []setField        // what the current exercise's sets measure
 	inputs          []textinput.Model // one for each field
-	loaded          []string          // each input's text before the user changed it
+	loaded          []string          // each input's text when the set was last loaded or saved
 	inputError      string            // why the entered set was not saved
 	setsTable       table.Model
 	templates       []api.ExerciseTemplate // the exercises that can be added; nil when none can
@@ -359,6 +359,9 @@ func (m *SessionModel) saveCurrentSet() bool {
 	}
 	set.Complete = true
 	ex.Sets[m.currentSet] = set
+	for i, input := range m.inputs {
+		m.loaded[i] = input.Value() // the session can stay on this set
+	}
 	ex.Done = !slices.ContainsFunc(ex.Sets, func(s SetData) bool { return !s.Complete })
 	m.updateSetsTable()
 	return true
