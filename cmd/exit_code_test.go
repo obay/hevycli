@@ -30,11 +30,11 @@ func TestAPIErrorSetsExitCodeAndJSONCode(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			server := newFakeAPI(t, respond(tt.status, `{}`))
-			if tt.status == 0 {
-				server.Close()
+			url := refusedURL
+			if tt.status != 0 {
+				url = newFakeAPI(t, respond(tt.status, `{}`)).URL
 			}
-			c := newCLI(t, server.URL)
+			c := newCLI(t, url)
 
 			for _, format := range []string{"table", "plain", "json"} {
 				res := c.run("workout", "get", "w1", "-o", format)

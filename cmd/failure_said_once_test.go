@@ -46,13 +46,11 @@ func TestNetworkAndDecodeErrorsSayWhatFailedOnce(t *testing.T) {
 		{[]string{"stats", "progress", "Squat"}, "failed to fetch workouts: "},
 	}
 
-	refused := newFakeAPI(t, respond(http.StatusOK, `{}`))
-	refused.Close()
 	undecodable := newFakeAPI(t, respond(http.StatusOK, `[]`))
 	failures := []struct {
 		name, url, code, reason string
 	}{
-		{"connection refused", refused.URL, "NETWORK_ERROR", ""},
+		{"connection refused", refusedURL, "NETWORK_ERROR", ""},
 		{"undecodable reply", undecodable.URL, "DECODE_ERROR", "decoding response: "},
 	}
 	for _, command := range commands {

@@ -16,9 +16,7 @@ import (
 // HEV-552: tests of a refused connection used the address of a closed server.
 // Its port was free again, so another test server could take it and answer.
 func TestRefusedURLStaysRefusedWhenAnotherServerAsksForItsAddress(t *testing.T) {
-	url := refusedURL(t)
-
-	listener, err := net.Listen("tcp", strings.TrimPrefix(url, "http://"))
+	listener, err := net.Listen("tcp", strings.TrimPrefix(refusedURL, "http://"))
 	require.NoError(t, err)
 	other := httptest.NewUnstartedServer(http.HandlerFunc(respond(http.StatusOK, `{"workout_count": 1}`)))
 	_ = other.Listener.Close()
@@ -26,7 +24,7 @@ func TestRefusedURLStaysRefusedWhenAnotherServerAsksForItsAddress(t *testing.T) 
 	other.Start()
 	defer other.Close()
 
-	res := newCLI(t, url).run("workout", "count", "-o", "json")
+	res := newCLI(t, refusedURL).run("workout", "count", "-o", "json")
 
 	assert.Equal(t, api.ExitNetworkError, res.exitCode, "stdout: %s", res.stdout)
 	assert.Contains(t, res.stderr, "NETWORK_ERROR")
