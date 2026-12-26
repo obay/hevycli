@@ -27,8 +27,8 @@ Record types:
   - Max weight lifted
   - Estimated 1RM (one-rep max)
 
-A record from a workout without a start time has no date: "-" in the table, null
-in JSON.
+A record from a workout without a start time has no date: "-" in the table, and
+no date field in JSON.
 
 Examples:
   hevycli stats records                        # Top 10 PRs
@@ -51,7 +51,7 @@ type PersonalRecord struct {
 	Value      float64 `json:"value"`
 	Unit       string  `json:"unit"`
 	Reps       int     `json:"reps,omitempty"`
-	Date       *string `json:"date"` // null when the workout has no start time
+	Date       *string `json:"date,omitempty"` // left out when the workout has no start time
 	WorkoutID  string  `json:"workout_id"`
 }
 
