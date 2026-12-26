@@ -154,3 +154,43 @@ func TestTableModelSearchMovesCursorToFirstMatch(t *testing.T) {
 		})
 	}
 }
+
+// HEV-346: ctrl+c quits the table while the search box has focus. Text that the
+// user types there, q and the letters "ctrl+c" included, only searches.
+func TestTableModelCtrlCQuitsWhileSearching(t *testing.T) {
+	text := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	ctrlC := tea.KeyMsg{Type: tea.KeyCtrlC}
+	loaded := tableExercisesLoadedMsg{exercises: []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}}}
+	tests := []struct {
+		name     string
+		msgs     []tea.Msg
+		wantQuit bool
+	}{
+		{"empty search box", []tea.Msg{loaded, text("/"), ctrlC}, true},
+		{"text in the search box", []tea.Msg{loaded, text("/"), text("squat"), ctrlC}, true},
+		{"exercises still loading", []tea.Msg{text("/"), ctrlC}, true},
+		{"typing q", []tea.Msg{loaded, text("/"), text("q")}, false},
+		{"text spelling ctrl+c", []tea.Msg{loaded, text("/"), text("ctrl+c")}, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = NewTableModel(nil)
+			var cmd tea.Cmd
+			for _, msg := range tt.msgs {
+				m, cmd = m.Update(msg)
+			}
+
+			if !tt.wantQuit {
+				typed := tt.msgs[len(tt.msgs)-1].(tea.KeyMsg)
+				assert.Contains(t, m.View(), "> "+string(typed.Runes), "the key types into the search box")
+				assert.False(t, m.(TableModel).quitting)
+				return
+			}
+			require.NotNil(t, cmd, "ctrl+c returns a command")
+			assert.Equal(t, tea.Quit(), cmd())
+			result := m.(TableModel).GetResult()
+			assert.True(t, result.Cancelled)
+			assert.Nil(t, result.Selected)
+		})
+	}
+}
