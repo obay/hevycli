@@ -24,10 +24,11 @@ jobs:
       - name: Test
         run: go test -v -race -coverprofile=coverage.out ./...
 
-      # The TUI tests compare plain text, so they must also pass in a colour
-      # terminal. CI has no terminal: force colour on to get the same result.
-      - name: Test the TUI with colour forced on
-        run: go test ./internal/tui/...
+      # These tests compare plain text, so they must also pass in a colour
+      # terminal and with CLICOLOR_FORCE set. CI has no terminal: force colour
+      # on to get the same result.
+      - name: Test the commands and the TUI with colour forced on
+        run: go test ./cmd/... ./internal/tui/...
         env:
           CLICOLOR_FORCE: "1"
           TERM: xterm-256color
