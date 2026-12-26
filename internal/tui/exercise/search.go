@@ -42,13 +42,16 @@ type SearchModel struct {
 	height    int
 }
 
+// searchWidth is the width of the search box in a terminal with room for it.
+const searchWidth = 40
+
 // NewSearchModel creates a new exercise search model
 func NewSearchModel(client *api.Client) SearchModel {
 	ti := textinput.New()
 	ti.Placeholder = "Search exercises..."
 	ti.Focus()
 	ti.CharLimit = 50
-	ti.Width = 40
+	ti.Width = searchWidth
 	ti.PromptStyle = common.FocusedStyle
 	ti.TextStyle = common.NormalItemStyle
 
@@ -148,6 +151,7 @@ func (m SearchModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.list.SetSize(msg.Width-4, msg.Height-10)
+		common.FitTextInput(&m.textInput, msg.Width, searchWidth)
 
 	case exercisesLoadedMsg:
 		m.exercises = msg.exercises

@@ -103,16 +103,11 @@ func (m textInputModel) boxed() bool {
 
 // fitTextInput gives the typed text the columns the terminal has room for.
 func (m *textInputModel) fitTextInput() {
-	m.textInput.Prompt = "> "
-	reserved := 10 // border, padding, prompt sign and cursor, and one spare
-	if !m.boxed() {
-		if m.width < 5 {
-			m.textInput.Prompt = ""
-		}
-		reserved = lipgloss.Width(m.textInput.Prompt) + 1 // the cursor
+	columns := m.width
+	if m.boxed() {
+		columns -= 7 // border, padding, and one spare
 	}
-	// At least 1: the text input panics on a negative width.
-	m.textInput.Width = max(1, min(m.width-reserved, 60))
+	common.FitTextInput(&m.textInput, columns, 60)
 }
 
 func (m textInputModel) View() string {
@@ -338,12 +333,15 @@ type searchSelectModel struct {
 	height     int
 }
 
+// searchWidth is the width of the search box in a terminal with room for it.
+const searchWidth = 50
+
 func newSearchSelectModel(config SearchSelectConfig) searchSelectModel {
 	ti := textinput.New()
 	ti.Placeholder = config.Placeholder
 	ti.Focus()
 	ti.CharLimit = 100
-	ti.Width = 50
+	ti.Width = searchWidth
 	ti.PromptStyle = common.FocusedStyle
 	ti.TextStyle = common.NormalItemStyle
 
@@ -420,6 +418,7 @@ func (m searchSelectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		m.list.SetSize(msg.Width-4, msg.Height-12)
+		common.FitTextInput(&m.textInput, msg.Width, searchWidth)
 
 	case optionsLoadedMsg:
 		m.allOptions = msg.options
