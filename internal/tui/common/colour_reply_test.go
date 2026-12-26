@@ -199,3 +199,48 @@ func TestNewProgramKeepsLetterCutBetweenReads(t *testing.T) {
 		})
 	}
 }
+
+// HEV-521: Bubble Tea waits for more input after a read that fills its 256 bytes. Text
+// that ends exactly there reaches the screen without another key press.
+func TestNewProgramShowsInputThatFillsReadBuffer(t *testing.T) {
+	x := func(n int) string { return strings.Repeat("x", n) }
+	tests := []struct {
+		name, keys, want string
+		count            int
+	}{
+		{"255 bytes", x(255), x(255), 255},
+		{"256 bytes", x(256), x(256), 256},
+		{"257 bytes", x(257), x(257), 257},
+		{"510 bytes", x(510), x(510), 510},
+		{"512 bytes", x(512), x(512), 512},
+		{"256 bytes of longer letters", strings.Repeat("é", 128), strings.Repeat("é", 128), 128},
+		{"escape as byte 255", x(254) + "\x1b", x(254) + "esc", 255},
+		{"escape as byte 256", x(255) + "\x1b", x(255) + "esc", 256},
+		{"alt and a letter up to byte 255", x(253) + "\x1bO", x(253) + "alt+O", 254},
+		{"alt and a letter up to byte 256", x(254) + "\x1bO", x(254) + "alt+O", 255},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var keys string
+			ttytest.Run(t, func() { keys = pressedKeys() },
+				ttytest.Step{Wait: "ready", Keys: tt.keys},
+				ttytest.Step{Wait: fmt.Sprintf("%d keys", tt.count), Keys: "\r"})
+			assert.Equal(t, tt.want, strings.ReplaceAll(keys, " ", ""))
+		})
+	}
+}
+
+// HEV-521: a key of three bytes stays one key wherever the end of a read cuts it.
+func TestNewProgramKeepsKeyCutAtEndOfReadBuffer(t *testing.T) {
+	for _, key := range []struct{ bytes, name string }{{"\x1b[A", "up"}, {"\x1bOP", "f1"}} {
+		for before := 252; before <= 256; before++ {
+			t.Run(fmt.Sprintf("%s after %d bytes", key.name, before), func(t *testing.T) {
+				text := strings.Repeat("x", before)
+				var keys string
+				ttytest.Run(t, func() { keys = pressedKeys() },
+					ttytest.Step{Wait: "ready", Keys: text + key.bytes + "k\r"})
+				assert.Equal(t, text+key.name+"k", strings.ReplaceAll(keys, " ", ""))
+			})
+		}
+	}
+}
