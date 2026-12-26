@@ -188,3 +188,20 @@ func TestSearchModelReplacesControlCharacters(t *testing.T) {
 	require.NotNil(t, selected)
 	assert.Equal(t, hostileTemplate(), *selected)
 }
+
+// HEV-323: every key but up, down, enter, esc and Ctrl+C types into the search
+// field, so the screen must not offer the list's own keys, such as q and ?.
+func TestSearchModelShowsNoHelpForDeadKeys(t *testing.T) {
+	client, _ := newTemplateServer(t, 3)
+
+	var m tea.Model = NewSearchModel(client)
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m, _ = m.Update(loadExercises(client)())
+
+	view := m.View()
+	assert.Contains(t, view, "Exercise 1")
+	assert.Contains(t, view, "↑/↓ navigate • enter select • esc quit")
+	for _, dead := range []string{"q quit", "? more", "↑/k up", "↓/j down"} {
+		assert.NotContains(t, view, dead)
+	}
+}

@@ -108,3 +108,21 @@ func TestSelectItemSanitizesControlCharacters(t *testing.T) {
 	assert.Equal(t, "a b ", item.Description())
 	assert.Equal(t, "Leg\x1b[2Jday\n", item.option.Title, "the option itself is unchanged")
 }
+
+// HEV-323: every key but up, down, enter, esc and Ctrl+C types into the search
+// field, so the screen must not offer the list's own keys, such as q and ?.
+func TestSearchSelectShowsNoHelpForDeadKeys(t *testing.T) {
+	var m tea.Model = newSearchSelectModel(SearchSelectConfig{Help: "Pick one"})
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m, _ = m.Update(optionsLoadedMsg{options: []SelectOption{
+		{ID: "1", Title: "Legs"},
+		{ID: "2", Title: "Pull day"},
+	}})
+
+	view := m.View()
+	assert.Contains(t, view, "Pull day")
+	assert.Contains(t, view, "Pick one • ↑/↓ navigate • enter select • esc cancel")
+	for _, dead := range []string{"q quit", "? more", "↑/k up", "↓/j down"} {
+		assert.NotContains(t, view, dead)
+	}
+}
