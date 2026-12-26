@@ -738,7 +738,7 @@ func RunSessionFromRoutine(routine *api.Routine, types map[string]string, opts .
 }
 
 func runModel(model SessionModel, opts ...tea.ProgramOption) (*SessionResult, error) {
-	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
+	p := common.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	if err != nil {

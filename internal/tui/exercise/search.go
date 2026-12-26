@@ -271,7 +271,7 @@ func (m SearchModel) Done() bool {
 // user leaves.
 func Run(client *api.Client, opts ...tea.ProgramOption) (*api.ExerciseTemplate, error) {
 	model := NewSearchModel(client)
-	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
+	p := common.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	if err != nil {

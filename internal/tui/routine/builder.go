@@ -836,7 +836,7 @@ var errLeftDuringSave = errors.New("stopped while saving: the routine may have b
 // returns that error once the user leaves.
 func Run(client *api.Client, opts ...tea.ProgramOption) (*api.Routine, error) {
 	model := NewBuilderModel(client)
-	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
+	p := common.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	m, ok := finalModel.(BuilderModel)

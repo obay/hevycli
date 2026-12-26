@@ -356,7 +356,7 @@ func (m TableModel) GetResult() TableResult {
 // error once the user leaves.
 func RunTable(client *api.Client, opts ...tea.ProgramOption) (TableResult, error) {
 	model := NewTableModel(client)
-	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
+	p := common.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
 
 	finalModel, err := p.Run()
 	if err != nil {
