@@ -216,8 +216,84 @@ type selectModel struct {
 	options   []SelectOption
 	selected  *SelectOption
 	cancelled bool
+	layout    selectLayout
 	width     int
 	height    int
+}
+
+// selectLayout says which parts of the select screen show. One option always does,
+// and so does the filter box while it is open: it takes the place of the title.
+type selectLayout struct {
+	titleGap bool // the empty lines below the title
+	helpGaps bool // the empty line above each help
+	keyHelp  bool // the list's own key help
+	pages    bool // the list's page marker
+	details  bool // the description below each option
+	help     bool
+	title    bool
+}
+
+// selectLayouts are the layouts from the highest to the lowest. Each leaves out
+// one more part, those that matter least first.
+var selectLayouts = []selectLayout{
+	{titleGap: true, helpGaps: true, keyHelp: true, pages: true, details: true, help: true, title: true},
+	{helpGaps: true, keyHelp: true, pages: true, details: true, help: true, title: true},
+	{keyHelp: true, pages: true, details: true, help: true, title: true},
+	{pages: true, details: true, help: true, title: true},
+	{details: true, help: true, title: true},
+	{help: true, title: true},
+	{title: true},
+	{},
+}
+
+// selectDelegate draws the options of the select list.
+func selectDelegate(layout selectLayout) common.WideDelegate {
+	delegate := common.WideDelegate{DefaultDelegate: list.NewDefaultDelegate()}
+	delegate.Styles.SelectedTitle = common.SelectedItemStyle
+	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
+	delegate.Styles.NormalTitle = common.NormalItemStyle
+	delegate.Styles.NormalDesc = lipgloss.NewStyle().Foreground(common.MutedColor)
+	delegate.ShowDescription = layout.details
+	return delegate
+}
+
+// fitTerminal picks the highest layout that fits in the terminal: Bubble Tea
+// drops the top lines of a screen that is higher. The height of a layout is
+// measured, because it changes when the filter box or the full key help opens. A
+// terminal with no size reports 0 rows, and gets every part.
+func (m *selectModel) fitTerminal() {
+	for _, layout := range selectLayouts {
+		m.setLayout(layout)
+		if m.height <= 0 || lipgloss.Height(m.View()) <= m.height {
+			break
+		}
+	}
+}
+
+func (m *selectModel) setLayout(layout selectLayout) {
+	m.layout = layout
+
+	defaults := list.DefaultStyles()
+	m.list.Styles.Title = common.TitleStyle
+	m.list.Styles.TitleBar = defaults.TitleBar
+	if !layout.titleGap {
+		m.list.Styles.Title = common.TitleStyle.UnsetMarginBottom()
+		m.list.Styles.TitleBar = defaults.TitleBar.PaddingBottom(0)
+	}
+	m.list.Styles.HelpStyle = defaults.HelpStyle
+	if !layout.helpGaps {
+		m.list.Styles.HelpStyle = defaults.HelpStyle.PaddingTop(0)
+	}
+
+	m.list.SetShowTitle(layout.title)
+	// Without a title, a closed filter box would leave an empty line.
+	m.list.SetShowFilter(layout.title || m.list.FilterState() == list.Filtering)
+	m.list.SetShowHelp(layout.keyHelp)
+	m.list.SetShowPagination(layout.pages)
+	m.list.SetDelegate(selectDelegate(layout))
+	m.list.SetSize(
+		common.ListRoom(m.width, common.ListMargin, listWidth),
+		common.ListRoom(m.height, 6, selectHeight(len(m.options))))
 }
 
 func newSelectModel(title string, options []SelectOption, help string) selectModel {
@@ -226,13 +302,7 @@ func newSelectModel(title string, options []SelectOption, help string) selectMod
 		items[i] = selectItem{option: opt}
 	}
 
-	delegate := common.WideDelegate{DefaultDelegate: list.NewDefaultDelegate()}
-	delegate.Styles.SelectedTitle = common.SelectedItemStyle
-	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
-	delegate.Styles.NormalTitle = common.NormalItemStyle
-	delegate.Styles.NormalDesc = lipgloss.NewStyle().Foreground(common.MutedColor)
-
-	l := list.New(items, delegate, listWidth, selectHeight(len(options)))
+	l := list.New(items, selectDelegate(selectLayouts[0]), listWidth, selectHeight(len(options)))
 	l.Title = title
 	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(true)
@@ -245,6 +315,7 @@ func newSelectModel(title string, options []SelectOption, help string) selectMod
 		help:    help,
 		list:    l,
 		options: options,
+		layout:  selectLayouts[0],
 	}
 }
 
@@ -280,13 +351,11 @@ func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.list.SetSize(
-			common.ListRoom(msg.Width, common.ListMargin, listWidth),
-			common.ListRoom(msg.Height, 6, selectHeight(len(m.options))))
 	}
 
 	var cmd tea.Cmd
 	m.list, cmd = m.list.Update(msg)
+	m.fitTerminal()
 	return m, cmd
 }
 
@@ -322,8 +391,14 @@ func (m selectModel) View() string {
 	var b strings.Builder
 
 	b.WriteString(m.list.View())
-	b.WriteString("\n")
-	b.WriteString(common.HelpStyle.Render(m.help + " • / filter • esc cancel"))
+	if m.layout.help {
+		style := common.HelpStyle
+		if !m.layout.helpGaps {
+			style = style.UnsetMarginTop()
+		}
+		b.WriteString("\n")
+		b.WriteString(style.Render(m.help + " • / filter • esc cancel"))
+	}
 
 	return b.String()
 }
