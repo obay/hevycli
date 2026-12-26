@@ -170,12 +170,26 @@ func (m *SearchModel) fitTerminal() {
 	m.markCutListLines()
 }
 
-// markCutListLines makes the list end its "No items." line in "…" where the
-// terminal is too narrow for it: the list itself does not fit it to its width.
+// markCutListLines makes the list end its "No items." line and its page marker in
+// "…" where the terminal is too narrow for them: the list itself does not fit them to
+// its width. The marker gives up its indent first.
 func (m *SearchModel) markCutListLines() {
 	width := m.width
-	m.list.Styles.NoItems = list.DefaultStyles().NoItems.
-		Transform(func(line string) string { return common.CutLine(line, width) })
+	defaults := list.DefaultStyles()
+	cut := func(line string) string { return common.CutLine(line, width) }
+
+	m.list.Styles.NoItems = defaults.NoItems.Transform(cut)
+	m.list.Styles.ArabicPagination = defaults.ArabicPagination.Transform(cut)
+
+	indent := defaults.PaginationStyle.GetPaddingLeft()
+	m.list.Styles.PaginationStyle = defaults.PaginationStyle.PaddingLeft(0).
+		Transform(func(marker string) string {
+			room := indent
+			if width > 0 {
+				room = min(indent, max(0, width-lipgloss.Width(marker)))
+			}
+			return strings.Repeat(" ", room) + marker
+		})
 }
 
 // errorLayouts are the layouts of the screen with a load error, from the highest
