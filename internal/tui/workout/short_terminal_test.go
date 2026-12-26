@@ -77,7 +77,7 @@ func TestSessionShortTerminalKeepsWhatMattersMost(t *testing.T) {
 		want   []string
 	}{
 		{18, "", []string{title, name, set, count, field, reps, help}},
-		{10, "", []string{title, name, set, count, field, reps, help}},
+		{11, "", []string{title, name, set, count, field, reps, help}},
 		{8, "", []string{title, name, set, field, reps, help}},
 		{7, "", []string{title, name, field, reps, help}},
 		{5, "", []string{title, name, field, reps, help}},
@@ -85,7 +85,7 @@ func TestSessionShortTerminalKeepsWhatMattersMost(t *testing.T) {
 		{3, "", []string{title, name, field, reps}},
 		{2, "", []string{name, field, reps}},
 		{1, "", []string{field, reps}},
-		{11, "x\r", []string{title, name, set, count, field, reps, help, wrong}},
+		{12, "x\r", []string{title, name, set, count, field, reps, help, wrong}},
 		{6, "x\r", []string{title, name, field, reps, help, wrong}},
 		{4, "x\r", []string{title, name, field, reps, wrong}},
 		{2, "x\r", []string{field, reps, wrong}},
