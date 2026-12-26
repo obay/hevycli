@@ -167,6 +167,19 @@ func (i selectItem) FilterValue() string { return i.option.Title }
 // margin the terminal would cut off the "…" at their end.
 const listMargin = 4
 
+// Sizes of the lists until the terminal reports its own, and in a terminal that
+// has none
+const (
+	listWidth        = 60
+	searchListHeight = 15
+)
+
+// selectHeight is that height for the select list: it grows with the number of
+// options, up to 20 lines.
+func selectHeight(options int) int {
+	return min(options*3+4, 20)
+}
+
 // optionDelegate draws the option rows across the whole terminal. They need no
 // margin, and in a very narrow terminal it would leave no room for the names.
 type optionDelegate struct {
@@ -239,7 +252,7 @@ func newSelectModel(title string, options []SelectOption, help string) selectMod
 	delegate.Styles.NormalTitle = common.NormalItemStyle
 	delegate.Styles.NormalDesc = lipgloss.NewStyle().Foreground(common.MutedColor)
 
-	l := list.New(items, delegate, 60, min(len(options)*3+4, 20))
+	l := list.New(items, delegate, listWidth, selectHeight(len(options)))
 	l.Title = title
 	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(true)
@@ -287,7 +300,9 @@ func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.list.SetSize(msg.Width-listMargin, msg.Height-6)
+		m.list.SetSize(
+			common.ListRoom(msg.Width, listMargin, listWidth),
+			common.ListRoom(msg.Height, 6, selectHeight(len(m.options))))
 	}
 
 	var cmd tea.Cmd
@@ -401,7 +416,7 @@ func newSearchSelectModel(config SearchSelectConfig) searchSelectModel {
 	delegate.Styles.SelectedTitle = common.SelectedItemStyle
 	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
 
-	l := list.New([]list.Item{}, delegate, 60, 15)
+	l := list.New([]list.Item{}, delegate, listWidth, searchListHeight)
 	l.Title = ""
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(false)
@@ -469,7 +484,9 @@ func (m searchSelectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.list.SetSize(msg.Width-listMargin, msg.Height-12)
+		m.list.SetSize(
+			common.ListRoom(msg.Width, listMargin, listWidth),
+			common.ListRoom(msg.Height, 12, searchListHeight))
 		common.FitTextInput(&m.textInput, msg.Width, searchWidth)
 
 	case optionsLoadedMsg:
