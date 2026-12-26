@@ -123,8 +123,8 @@ func runCreate(cmd *cobra.Command, args []string) error {
 		fmt.Println("Workout created successfully!")
 		fmt.Printf("ID: %s\n", output.Sanitize(workout.ID))
 		fmt.Printf("Title: %s\n", output.Sanitize(workout.Title))
-		fmt.Printf("Start: %s\n", workout.StartTime.Format(time.RFC3339))
-		fmt.Printf("End: %s\n", workout.EndTime.Format(time.RFC3339))
+		fmt.Printf("Start: %s\n", output.Date(workout.StartTime, time.RFC3339))
+		fmt.Printf("End: %s\n", output.Date(workout.EndTime, time.RFC3339))
 		fmt.Printf("Exercises: %d\n", len(workout.Exercises))
 	}
 
