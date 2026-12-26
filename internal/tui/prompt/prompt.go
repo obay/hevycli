@@ -293,7 +293,7 @@ func (m *selectModel) setLayout(layout selectLayout) {
 	m.list.SetDelegate(selectDelegate(layout))
 	m.list.SetSize(
 		common.ListRoom(m.width, common.ListMargin, listWidth),
-		common.ListRoom(m.height, 6, selectHeight(len(m.options))))
+		common.ListRoom(m.height, m.helpLines(), selectHeight(len(m.options))))
 }
 
 func newSelectModel(title string, options []SelectOption, help string) selectModel {
@@ -388,19 +388,27 @@ func (m selectModel) handleLetters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 }
 
 func (m selectModel) View() string {
-	var b strings.Builder
-
-	b.WriteString(m.list.View())
-	if m.layout.help {
-		style := common.HelpStyle
-		if !m.layout.helpGaps {
-			style = style.UnsetMarginTop()
-		}
-		b.WriteString("\n")
-		b.WriteString(style.Render(m.help + " • / filter • esc cancel"))
+	if !m.layout.help {
+		return m.list.View()
 	}
+	return m.list.View() + "\n" + m.helpBar()
+}
 
-	return b.String()
+// helpBar is the prompt's own help, below the list.
+func (m selectModel) helpBar() string {
+	style := common.HelpStyle
+	if !m.layout.helpGaps {
+		style = style.UnsetMarginTop()
+	}
+	return style.Render(m.help + " • / filter • esc cancel")
+}
+
+// helpLines is how many lines of the screen the layout gives to that help.
+func (m selectModel) helpLines() int {
+	if !m.layout.help {
+		return 0
+	}
+	return lipgloss.Height(m.helpBar())
 }
 
 // SearchSelect prompts the user to search and select from a dynamically loaded list
