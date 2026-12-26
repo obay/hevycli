@@ -145,6 +145,7 @@ func init() {
 	rejectUnknownHelpTopics(rootCmd)
 	rejectExtraArgs(rootCmd)
 	defineHelpFlags(rootCmd)
+	defineVersionFlag(rootCmd)
 	hideOutputValueInUsage(rootCmd)
 	recordStart(rootCmd)
 }
@@ -173,6 +174,16 @@ func recordStart(root *cobra.Command) {
 		}
 		recordStart(c)
 	}
+}
+
+// defineVersionFlag makes "--version" on root print what the version command
+// prints. Like --help, the flag is defined here and not left to cobra, which
+// would take the word after it as its value while it searches for the command.
+func defineVersionFlag(root *cobra.Command) {
+	root.Version = Version
+	cobra.AddTemplateFunc("versionText", versionText)
+	root.SetVersionTemplate("{{versionText}}")
+	root.InitDefaultVersionFlag()
 }
 
 // rejectUnknownSubcommands makes every command group below root fail on an
@@ -327,10 +338,15 @@ var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Print the version number",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Printf("hevycli %s\n", Version)
-		if verbose {
-			fmt.Printf("  commit: %s\n", Commit)
-			fmt.Printf("  built:  %s\n", Date)
-		}
+		fmt.Print(versionText())
 	},
+}
+
+// versionText returns what the version command and --version print.
+func versionText() string {
+	text := fmt.Sprintf("hevycli %s\n", Version)
+	if verbose {
+		text += fmt.Sprintf("  commit: %s\n  built:  %s\n", Commit, Date)
+	}
+	return text
 }
