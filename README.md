@@ -281,7 +281,7 @@ hevycli workout create --file /tmp/workout.json --output json
 | 5    | Network error            |
 | 6    | Resource not found       |
 
-A read that gets no answer within 10 seconds, or whose connection fails, is sent once more. If the second try fails too, the command stops with exit code 5, at most 30 seconds after the request started. A create or update is never sent twice: after exit code 5 or a `DECODE_ERROR`, it may have been saved all the same. The error's `details` then say so and name the command to check with before you run it again. An exit code 5 without them means that the create or update was never sent.
+A read that gets no answer within 10 seconds, or whose connection fails, is sent once more. If the second try fails too, the command stops with exit code 5, at most 30 seconds after the request started. A create or update is never sent twice: after exit code 5 or a `DECODE_ERROR`, it may have been saved all the same. The error's `details` then say so and name the command to check with before you run it again. An exit code 5 without them means that the create or update was never sent. A create or update that is answered with a redirect which would drop its content (301, 302 or 303) stops with `REDIRECTED`: it is not sent on, and the message names both addresses.
 
 ### Error Codes
 
@@ -296,6 +296,7 @@ With `--output json`, a failure is reported as `{"error": {"code": ..., "message
 | `API_ERROR`       | 1         | The API returned another error status                           |
 | `NETWORK_ERROR`   | 5         | The request could not be sent or its response could not be read |
 | `DECODE_ERROR`    | 1         | The response was received but did not match the expected format |
+| `REDIRECTED`      | 1         | The API address redirects, so a change was not sent on         |
 | `INVALID_INPUT`   | 1         | An argument, flag, value or input file is missing or not valid  |
 | `GENERAL_ERROR`   | 1         | Any other failure; the message says what went wrong             |
 
