@@ -3,6 +3,7 @@ package workout
 import (
 	"strings"
 	"testing"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
@@ -37,4 +38,55 @@ func TestSessionExerciseListCutsLongNamesByCharacter(t *testing.T) {
 			assert.Regexp(t, `● +`+strings.ReplaceAll(tt.want, ".", `\.`)+" ", m.View())
 		})
 	}
+}
+
+// HEV-290: text stored in Hevy reaches every session screen without the control
+// characters in it, which a terminal would run as escape sequences. The session
+// itself keeps the text as stored, because it is saved back to Hevy.
+func TestSessionScreensPrintNoControlCharacters(t *testing.T) {
+	const title, exercise = "Push\x1b\u009b\nday", "Bench\x1b\a\npress"
+	const notes, setType = "Slow\x1bdown\r\nthen\u009bup", "warm\x1bup"
+	routine := &api.Routine{Title: title, Exercises: []api.Exercise{{
+		Title: exercise,
+		Notes: notes,
+		Sets:  []api.Set{{SetType: setType}},
+	}}}
+
+	var m tea.Model = NewSessionFromRoutine(routine)
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	live := m.View()
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
+	finish := m.View()
+
+	tests := []struct {
+		name   string
+		screen string
+		want   map[string]int // cleaned text and how often the screen shows it
+	}{
+		{"live", live, map[string]int{
+			"Push   day":    1,
+			"Bench   press": 2, // exercise list and heading
+			"Slow down":     1,
+			"then up":       1,
+			"warm up":       1,
+		}},
+		{"finish", finish, map[string]int{"Push   day": 1, "Bench   press": 1}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for text, count := range tt.want {
+				assert.Equal(t, count, strings.Count(tt.screen, text), "%q in %q", text, tt.screen)
+			}
+			for _, r := range tt.screen {
+				assert.False(t, unicode.IsControl(r) && r != '\n', "control character %q", r)
+			}
+		})
+	}
+
+	assert.Regexp(t, `Slow down *\n *then up`, live, "notes keep their line breaks")
+
+	session := m.(SessionModel)
+	assert.Equal(t, title, session.GetTitle())
+	assert.Equal(t, exercise, session.GetExercises()[0].Template.Title)
+	assert.Equal(t, notes, session.GetExercises()[0].Notes)
 }
