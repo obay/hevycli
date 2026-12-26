@@ -81,6 +81,7 @@ type BuilderModel struct {
 	restInput      textinput.Model
 	notesInput     textinput.Model
 	editingIndex   int
+	confirmScroll  int   // lines of exercises above the ones the confirm screen shows
 	editErr        error // why the edit screen refused its input
 	loading        bool  // the exercise templates are being fetched
 	saving         bool  // the create request is running
@@ -445,6 +446,7 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	case "s":
 		if m.mode == ModeExerciseList && len(m.exercises) > 0 && m.title != "" {
 			m.mode = ModeConfirm
+			m.confirmScroll = 0
 			return m, nil
 		}
 
@@ -457,6 +459,15 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		case ModeAddExercise:
 			m.templateList, cmd = m.templateList.Update(msg)
 			return m, cmd
+		case ModeConfirm:
+			step := 1
+			if msg.String() == "up" {
+				step = -1
+			}
+			// From the lines on screen, which a resize or an error can have moved.
+			screen := m.layoutConfirm()
+			m.confirmScroll = max(0, min(screen.first+step, screen.last))
+			return m, nil
 		}
 
 	case "tab":
@@ -802,27 +813,68 @@ func (m BuilderModel) renderEditSetsMode() string {
 	return b.String()
 }
 
-func (m BuilderModel) renderConfirmMode() string {
-	var b strings.Builder
+// confirmLayout is the confirm screen, cut to the height of the terminal.
+type confirmLayout struct {
+	above     string   // the texts above the exercises
+	exercises []string // the lines of all exercises
+	below     string   // the help line
+	room      int      // how many lines of exercises show
+	first     int      // the first line that shows
+	last      int      // the furthest that first can go; 0 if all lines fit
+}
 
-	b.WriteString(m.wrap(common.SubtitleStyle, "Save Routine?"))
-	b.WriteString("\n\n")
-
+// layoutConfirm works out which lines of the exercises the confirm screen shows.
+// If the screen would be higher than the terminal, Bubble Tea would drop its top
+// lines, so the exercises get only the lines that the other texts leave.
+func (m BuilderModel) layoutConfirm() confirmLayout {
 	plain := lipgloss.NewStyle()
-	b.WriteString(m.wrap(plain, titleLabel+m.title))
-	b.WriteString("\n")
-	b.WriteString(m.wrap(plain, fmt.Sprintf("Exercises: %d", len(m.exercises))))
-	b.WriteString("\n\n")
-
+	screen := confirmLayout{
+		above: m.wrap(common.SubtitleStyle, "Save Routine?") + "\n\n" +
+			m.wrap(plain, titleLabel+m.title) + "\n" +
+			m.wrap(plain, fmt.Sprintf("Exercises: %d", len(m.exercises))) + "\n\n",
+		below: m.wrap(common.HelpStyle, "enter confirm • esc cancel"),
+	}
 	for i, ex := range m.exercises {
-		b.WriteString(m.wrap(plain, fmt.Sprintf("  %d. %s (%d sets)", i+1, output.Sanitize(ex.Template.Title), ex.Sets)))
-		b.WriteString("\n")
+		text := m.wrap(plain, fmt.Sprintf("  %d. %s (%d sets)", i+1, output.Sanitize(ex.Template.Title), ex.Sets))
+		screen.exercises = append(screen.exercises, strings.Split(text, "\n")...)
 	}
 
-	b.WriteString("\n")
-	b.WriteString(m.wrap(common.HelpStyle, "enter confirm • esc cancel"))
+	total := len(screen.exercises)
+	screen.room = total
+	if m.height <= 0 {
+		return screen
+	}
+	// The exercises are followed by a line that is empty or says where more are.
+	room := func() int {
+		return m.height - strings.Count(m.renderHeader()+screen.above+"\n\n"+screen.below, "\n")
+	}
+	if total <= 1 || room() >= total { // one line always shows
+		return screen
+	}
+	screen.below = m.wrap(common.HelpStyle, "↑/↓ scroll • enter confirm • esc cancel")
+	screen.room = min(total, max(1, room()))
+	screen.last = total - screen.room
+	screen.first = min(m.confirmScroll, screen.last)
+	return screen
+}
 
-	return b.String()
+func (m BuilderModel) renderConfirmMode() string {
+	screen := m.layoutConfirm()
+
+	var more []string
+	if screen.first > 0 {
+		more = append(more, "↑ more")
+	}
+	if screen.first < screen.last {
+		more = append(more, "↓ more")
+	}
+	marker := ""
+	if len(more) > 0 {
+		marker = lipgloss.NewStyle().Foreground(common.MutedColor).Render("  " + strings.Join(more, " "))
+	}
+
+	shown := screen.exercises[screen.first : screen.first+screen.room]
+	return screen.above + strings.Join(shown, "\n") + "\n" + marker + "\n" + screen.below
 }
 
 // CreatedRoutine returns the created routine, if any
