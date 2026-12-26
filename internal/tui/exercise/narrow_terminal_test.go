@@ -180,6 +180,48 @@ func TestSearchMarksCutListLinesInNarrowTerminals(t *testing.T) {
 	}
 }
 
+// HEV-614: the list's page marker was cut at the edge of a very narrow terminal, with
+// nothing to say so: "1/6" of 65 pages at 5 columns. It gives up its indent before it is
+// cut, and ends in "…" where it still does not fit.
+func TestSearchMarksCutPageMarkerInNarrowTerminals(t *testing.T) {
+	exercises := make([]api.ExerciseTemplate, 450)
+	for i := range exercises {
+		exercises[i] = api.ExerciseTemplate{ID: fmt.Sprint(i), Title: fmt.Sprintf("Lift %d", i)}
+	}
+	for width := range 15 {
+		height := 40
+		if width == 0 {
+			height = 0 // a terminal with no size, which cuts nothing
+		}
+		for name, downs := range map[string]int{"first": 0, "last": len(exercises) - 1} {
+			t.Run(fmt.Sprintf("%s page at %d columns", name, width), func(t *testing.T) {
+				m, _ := NewPickerModel(exercises, "back to workout").Update(tea.WindowSizeMsg{Width: width, Height: height})
+				for range downs {
+					m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+				}
+
+				pages := m.(SearchModel).list.Paginator
+				marker := fmt.Sprintf("%d/%d", pages.Page+1, pages.TotalPages)
+				want := "  " + marker
+				if width > 0 && len(marker) > width {
+					want = marker[:width-1] + "…"
+				} else if width > 0 && len(want) > width {
+					want = want[len(want)-width:]
+				}
+				shown := strings.Split(withoutLineEnds(m), "\n")
+				assert.Contains(t, shown, want)
+			})
+		}
+	}
+}
+
+// The page dots, which show where they fit, keep their indent.
+func TestSearchIndentsPageDots(t *testing.T) {
+	m, _ := NewPickerModel(manyExercises(), "back to workout").Update(tea.WindowSizeMsg{Width: 80, Height: 40})
+	pages := m.(SearchModel).list.Paginator.TotalPages
+	assert.Contains(t, strings.Split(withoutLineEnds(m), "\n"), "  "+strings.Repeat("•", pages))
+}
+
 // assertMarksCutLines checks that a terminal of this width shows each of the lines:
 // whole where it fits, else cut with a "…" at the end.
 func assertMarksCutLines(t *testing.T, m tea.Model, width int, lines []string) {
