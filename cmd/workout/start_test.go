@@ -39,39 +39,47 @@ func TestStartFromRoutineKeepsNotesSeparate(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			var sent struct {
-				Workout struct {
-					Exercises []map[string]any `json:"exercises"`
-				} `json:"workout"`
-			}
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				w.Header().Set("Content-Type", "application/json")
-				if r.Method == http.MethodPost {
-					assert.NoError(t, json.NewDecoder(r.Body).Decode(&sent))
-					w.WriteHeader(http.StatusCreated)
-					_, _ = io.WriteString(w, `{"id":"w1","title":"Push Day"}`)
-					return
-				}
-				_, _ = io.WriteString(w, `{"routine":{"id":"r1","title":"Push Day","exercises":[
-					{"index":0,"title":"Bench Press","exercise_template_id":"79D0BB3A",`+tt.notes+`
-					"sets":[{"index":0,"type":"normal"}]}]}}`)
-			}))
-			defer srv.Close()
-			client := api.NewClient("k", api.WithBaseURL(srv.URL))
+			sent := saveWorkoutFromRoutine(t, `
+				{"index":0,"title":"Bench Press","exercise_template_id":"79D0BB3A",`+tt.notes+`
+				"sets":[{"index":0,"type":"normal"}]}`, 1)
 
-			routine, err := client.GetRoutine("r1")
-			require.NoError(t, err)
-			// Enter completes the only set, f finishes the workout.
-			result, err := tuiWorkout.RunSessionFromRoutine(routine,
-				tea.WithInput(strings.NewReader("\rf")), tea.WithOutput(io.Discard))
-			require.NoError(t, err)
-			require.True(t, result.Finished)
-			_, err = saveWorkoutToHevy(client, result)
-			require.NoError(t, err)
-
-			require.Len(t, sent.Workout.Exercises, 1)
-			assert.Equal(t, tt.wantPinned, sent.Workout.Exercises[0]["pinned_notes"])
-			assert.Equal(t, tt.wantNotes, sent.Workout.Exercises[0]["notes"])
+			require.Len(t, sent, 1)
+			assert.Equal(t, tt.wantPinned, sent[0]["pinned_notes"])
+			assert.Equal(t, tt.wantNotes, sent[0]["notes"])
 		})
 	}
+}
+
+// saveWorkoutFromRoutine starts a workout from a routine with the given exercises
+// JSON, completes its sets, saves it, and returns the exercises that were sent.
+func saveWorkoutFromRoutine(t *testing.T, exercises string, sets int) []map[string]any {
+	t.Helper()
+	var sent struct {
+		Workout struct {
+			Exercises []map[string]any `json:"exercises"`
+		} `json:"workout"`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&sent))
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"w1","title":"Push Day"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"routine":{"id":"r1","title":"Push Day","exercises":[`+exercises+`]}}`)
+	}))
+	defer srv.Close()
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	routine, err := client.GetRoutine("r1")
+	require.NoError(t, err)
+	// Each Enter completes a set and moves to the next one, f finishes the workout.
+	result, err := tuiWorkout.RunSessionFromRoutine(routine,
+		tea.WithInput(strings.NewReader(strings.Repeat("\r", sets)+"f")), tea.WithOutput(io.Discard))
+	require.NoError(t, err)
+	require.True(t, result.Finished)
+	_, err = saveWorkoutToHevy(client, result)
+	require.NoError(t, err)
+	return sent.Workout.Exercises
 }
