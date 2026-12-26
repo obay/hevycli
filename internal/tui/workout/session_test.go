@@ -325,3 +325,24 @@ func TestSessionSavesACorrectionAfterASaveThatStaysOnTheSet(t *testing.T) {
 		assert.Nil(t, set.Reps)
 	})
 }
+
+// HEV-389: several letters can arrive as one message, and text that spells a key's
+// name is not that key. It goes into the focused field like any other text.
+func TestSessionTypedKeyNamesAreNotKeys(t *testing.T) {
+	words := []string{"esc", "ctrl+c", "tab", "enter", "up", "down", "left", "right", "shift+tab"}
+	for _, word := range words {
+		t.Run(word, func(t *testing.T) {
+			before := typeKeys(newMiddleSession(), "6").(SessionModel)
+			m, _ := before.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(word)})
+
+			after := m.(SessionModel)
+			assert.NotContains(t, after.View(), "Workout cancelled")
+			assert.Equal(t, before.GetExercises(), after.GetExercises(), "no set is saved")
+			assert.Equal(t, before.currentExercise, after.currentExercise)
+			assert.Equal(t, before.currentSet, after.currentSet)
+			assert.Equal(t, before.currentField, after.currentField)
+			want := ("6" + word)[:min(len(word)+1, weightField.limit)]
+			assert.Equal(t, want, after.inputs[after.currentField].Value())
+		})
+	}
+}
