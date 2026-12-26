@@ -816,7 +816,7 @@ func (m SessionModel) renderExerciseDetail(room int) (string, shownParts) {
 	rest := render(sets)
 	if sets > 1 && lipgloss.Height(title+rest) > room {
 		// Often not even one set fits: then the numbers between need no try.
-		if one := render(1); lipgloss.Height(title+one) >= room {
+		if one := render(1); lipgloss.Height(title+one) > room {
 			sets, rest = 1, one
 		}
 		for sets > 1 && lipgloss.Height(title+rest) > room {
