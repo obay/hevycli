@@ -55,32 +55,12 @@ func NewTableModel(client *api.Client) TableModel {
 	ti.PromptStyle = common.FocusedStyle
 	ti.TextStyle = common.NormalItemStyle
 
-	// Table columns
-	columns := []table.Column{
-		{Title: "Title", Width: 40},
-		{Title: "Primary Muscle", Width: 20},
-		{Title: "Equipment", Width: 15},
-		{Title: "Custom", Width: 6},
-	}
-
+	columns, indent := fitColumns(tableWidth)
 	t := table.New(
 		table.WithColumns(columns),
 		table.WithFocused(true),
 	)
-
-	// Style the table
-	s := table.DefaultStyles()
-	s.Header = s.Header.
-		BorderStyle(lipgloss.NormalBorder()).
-		BorderForeground(common.MutedColor).
-		BorderBottom(true).
-		Bold(true).
-		Foreground(common.PrimaryColor)
-	s.Selected = s.Selected.
-		Foreground(lipgloss.Color("#FFFFFF")).
-		Background(common.PrimaryColor).
-		Bold(true)
-	t.SetStyles(s)
+	t.SetStyles(tableStyles(indent))
 	t.SetWidth(tableWidth)
 	t.SetHeight(headingLines + tableRows) // after the styles, which set the height of the headings
 
@@ -92,6 +72,67 @@ func NewTableModel(client *api.Client) TableModel {
 		searchFocus: false,
 		layout:      tableLayouts[0],
 	}
+}
+
+// tableStyles are the styles of the table, whose cells have indent empty columns
+// on each side.
+func tableStyles(indent int) table.Styles {
+	s := table.DefaultStyles()
+	s.Cell = s.Cell.Padding(0, indent)
+	s.Header = s.Header.
+		Padding(0, indent).
+		BorderStyle(lipgloss.NormalBorder()).
+		BorderForeground(common.MutedColor).
+		BorderBottom(true).
+		Bold(true).
+		Foreground(common.PrimaryColor)
+	s.Selected = s.Selected.
+		Foreground(lipgloss.Color("#FFFFFF")).
+		Background(common.PrimaryColor).
+		Bold(true)
+	return s
+}
+
+// The widths of the name column: in a terminal with room for it, and the least it
+// keeps before another column is left out.
+const (
+	nameWidth    = 40
+	minNameWidth = 20
+)
+
+// maxName is the width of the longest name that is shown whole.
+const maxName = 38
+
+// fitColumns returns the columns of the table in a terminal of this width, and how
+// many empty columns are on each side of a cell. The name gives up its spare room
+// first. Then whole columns are left out from the right, with width 0, which the
+// table does not draw. The name alone needs no indent. A terminal with no size
+// reports 0 columns, and gets every column at its full width.
+func fitColumns(width int) (columns []table.Column, indent int) {
+	columns = []table.Column{
+		{Title: "Title", Width: nameWidth},
+		{Title: "Primary Muscle", Width: 20},
+		{Title: "Equipment", Width: 15},
+		{Title: "Custom", Width: 6},
+	}
+	indent = 1
+	if width <= 0 {
+		return columns, indent
+	}
+
+	for last := len(columns) - 1; last > 0; last-- {
+		room := width - 2*indent
+		for _, column := range columns[1 : last+1] {
+			room -= column.Width + 2*indent
+		}
+		if room >= minNameWidth {
+			columns[0].Width = min(room, nameWidth)
+			return columns, indent
+		}
+		columns[last].Width = 0
+	}
+	columns[0].Width = min(width, nameWidth)
+	return columns, 0
 }
 
 // tableLayout says which parts of the screen show. The search box and one
@@ -161,7 +202,11 @@ func (m *TableModel) fitTerminal() {
 		}
 	}
 
-	m.table.SetWidth(common.ListRoom(m.width, 4, tableWidth))
+	columns, indent := fitColumns(m.width)
+	m.table.SetStyles(tableStyles(indent))
+	m.table.SetColumns(columns)
+	m.updateTableRows()
+	m.table.SetWidth(common.ListRoom(m.width, 0, tableWidth))
 	// At least one exercise: the table panics on a negative number of rows. Its
 	// height includes the headings, also where View leaves them out.
 	m.table.SetHeight(headingLines + max(1, common.ListRoom(m.height, m.layout.Around(helpLines), tableRows)))
@@ -376,16 +421,24 @@ func (m *TableModel) filterExercises() {
 	m.table.GotoTop()
 }
 
-// updateTableRows updates the table with filtered exercises
+// updateTableRows updates the table with filtered exercises, their names cut to
+// the name column
 func (m *TableModel) updateTableRows() {
+	room := m.table.Columns()[0].Width
 	rows := make([]table.Row, len(m.filtered))
 	for i, ex := range m.filtered {
 		custom := "No"
 		if ex.IsCustom {
 			custom = "Yes"
 		}
+		name := output.Sanitize(ex.Title)
+		if room < maxName {
+			name = common.CutLine(name, room)
+		} else {
+			name = output.Truncate(name, maxName)
+		}
 		rows[i] = table.Row{
-			output.Truncate(output.Sanitize(ex.Title), 38),
+			name,
 			output.Sanitize(ex.PrimaryMuscleGroup),
 			output.Sanitize(ex.Equipment),
 			custom,
