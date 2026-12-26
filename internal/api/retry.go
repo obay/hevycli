@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"sync"
 	"time"
 )
 
@@ -15,21 +16,45 @@ import (
 // An error status is an answer and is not retried. Neither is any other method:
 // a write that got no answer may still have been carried out.
 //
+// The second try, and every request after it, uses a new connection: over HTTP/2
+// all requests share one, and it may be the connection that hangs.
+//
 // The client's own timeout covers both tries together.
 type readRetry struct {
-	base http.RoundTripper
 	wait time.Duration
+
+	mu   sync.Mutex // guards base
+	base *http.Transport
+}
+
+func (t *readRetry) transport() *http.Transport {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	return t.base
+}
+
+// replace returns a transport that shares no connection with failed. Another
+// request may have replaced failed already.
+func (t *readRetry) replace(failed *http.Transport) *http.Transport {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.base == failed {
+		t.base = failed.Clone()
+		failed.CloseIdleConnections()
+	}
+	return t.base
 }
 
 // RoundTrip implements http.RoundTripper.
 func (t *readRetry) RoundTrip(req *http.Request) (*http.Response, error) {
+	base := t.transport()
 	if req.Method != http.MethodGet {
-		return t.base.RoundTrip(req)
+		return base.RoundTrip(req)
 	}
 
 	ctx, cancel := context.WithCancel(req.Context())
 	timer := time.AfterFunc(t.wait, cancel)
-	resp, err := t.base.RoundTrip(req.Clone(ctx))
+	resp, err := base.RoundTrip(req.Clone(ctx))
 	inTime := timer.Stop()
 	if err == nil && inTime {
 		// ctx must outlive the body, which the caller has yet to read.
@@ -44,7 +69,7 @@ func (t *readRetry) RoundTrip(req *http.Request) (*http.Response, error) {
 		return nil, err // the client's timeout is used up
 	}
 
-	return t.base.RoundTrip(req)
+	return t.replace(base).RoundTrip(req)
 }
 
 // cancelOnClose is a response body that releases its request's context.
