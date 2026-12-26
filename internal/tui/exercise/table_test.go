@@ -5,6 +5,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -239,4 +240,57 @@ func TestTableModelHelpNamesWorkingKeys(t *testing.T) {
 			assert.Equal(t, tableHelp, helpLine(m), "back in the table")
 		})
 	}
+}
+
+// HEV-390: with the search box closed, several letters that arrive as one message
+// and spell a key's name are still text: they neither quit, select, clear the
+// search nor move the cursor. Single letters stay shortcuts.
+func TestTableModelTypedKeyNamesAreNotKeys(t *testing.T) {
+	text := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	// openTable shows three exercises that match the query, the second selected.
+	openTable := func(query string) tea.Model {
+		var m tea.Model = NewTableModel(nil)
+		m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+		m, _ = m.Update(tableExercisesLoadedMsg{exercises: []api.ExerciseTemplate{
+			{ID: "T1", Title: "Front Squat"}, {ID: "T2", Title: "Back Squat"}, {ID: "T3", Title: "Hack Squat"},
+		}})
+		if query != "" {
+			m, _ = m.Update(text("/"))
+			m, _ = m.Update(text(query))
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		}
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		return m
+	}
+
+	for _, query := range []string{"", "squat"} {
+		for _, word := range []string{"esc", "enter", "ctrl+c", "up", "down", "home", "end", "pgup", "pgdown"} {
+			t.Run(word+" with search "+strconv.Quote(query), func(t *testing.T) {
+				m := openTable(query)
+				before := m.View()
+
+				m, cmd := m.Update(text(word))
+
+				assert.Nil(t, cmd, "the text starts nothing")
+				assert.Equal(t, before, m.View(), "the text changes nothing on screen")
+				m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+				result := m.(TableModel).GetResult()
+				require.NotNil(t, result.Selected)
+				assert.Equal(t, "T2", result.Selected.ID, "the second exercise is still selected")
+			})
+		}
+	}
+
+	t.Run("q still quits", func(t *testing.T) {
+		m, cmd := openTable("").Update(text("q"))
+		require.NotNil(t, cmd)
+		assert.Equal(t, tea.Quit(), cmd())
+		assert.True(t, m.(TableModel).GetResult().Cancelled)
+	})
+	t.Run("j still moves down", func(t *testing.T) {
+		m, _ := openTable("").Update(text("j"))
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+		require.NotNil(t, m.(TableModel).GetResult().Selected)
+		assert.Equal(t, "T3", m.(TableModel).GetResult().Selected.ID)
+	})
 }
