@@ -2,10 +2,7 @@ package config
 
 import (
 	"fmt"
-	"net/url"
-	"strconv"
 	"strings"
-	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -161,6 +158,9 @@ func runSet(cmd *cobra.Command, args []string) error {
 	switch key {
 	case "api-key", "apikey", "key":
 		if validateKey && value != "" {
+			if err := cmdutil.CheckBaseURL(cmd, cfg); err != nil {
+				return err
+			}
 			fmt.Print("Validating API key... ")
 			client := api.NewClient(value, api.WithBaseURL(cfg.GetBaseURL()))
 			if err := client.ValidateAuth(); err != nil {
@@ -202,8 +202,8 @@ func runSet(cmd *cobra.Command, args []string) error {
 		cfg.Display.TimeFormat = value
 
 	case "base-url", "baseurl":
-		if value != "" && !isBaseURL(value) {
-			return cmdutil.InvalidInputf("invalid base URL: %q (must start with http:// or https://, name a host and, if any, a valid port, and have no spaces, ? or #; empty for the default)", value)
+		if value != "" && !config.IsBaseURL(value) {
+			return cmdutil.InvalidInputf("invalid base URL: %q (%s; empty for the default)", value, config.BaseURLRule)
 		}
 		cfg.API.BaseURL = value
 
@@ -218,21 +218,4 @@ func runSet(cmd *cobra.Command, args []string) error {
 
 	fmt.Printf("Set %s successfully\n", key)
 	return nil
-}
-
-// isBaseURL reports whether API requests can be sent to value. Request paths
-// are appended to it as text, so it cannot have a query or a fragment, or end
-// in a space.
-func isBaseURL(value string) bool {
-	if strings.ContainsAny(value, "?#") || strings.ContainsFunc(value, unicode.IsSpace) {
-		return false
-	}
-	u, err := url.Parse(value)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-		return false
-	}
-	if port := u.Port(); port != "" {
-		_, err = strconv.ParseUint(port, 10, 16)
-	}
-	return err == nil
 }

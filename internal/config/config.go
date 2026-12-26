@@ -3,11 +3,14 @@ package config
 import (
 	"bytes"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
@@ -31,6 +34,9 @@ type Config struct {
 	// outputFormatSource is where Load found Display.OutputFormat: the name
 	// of an environment variable, or the path of the config file.
 	outputFormatSource string
+
+	// file is the path of the config file, whether or not it exists.
+	file string
 }
 
 // APIConfig holds API-related configuration
@@ -169,7 +175,7 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 	}
 
 	// Unmarshal into Config struct
-	cfg := &Config{ExposedFile: exposedFile, UnknownSettings: unknown, outputFormatSource: formatSource}
+	cfg := &Config{ExposedFile: exposedFile, UnknownSettings: unknown, outputFormatSource: formatSource, file: cfgFile}
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
@@ -333,10 +339,55 @@ func (c *Config) GetAPIKey() string {
 
 // GetBaseURL returns the API address with precedence: env > config
 func (c *Config) GetBaseURL() string {
-	if url := os.Getenv("HEVYCLI_API_BASE_URL"); url != "" {
+	if url := os.Getenv(baseURLEnv); url != "" {
 		return url
 	}
 	return c.API.BaseURL
+}
+
+// baseURLEnv is the environment variable that overrides api.base_url.
+const baseURLEnv = "HEVYCLI_API_BASE_URL"
+
+// BaseURLFromEnv reports whether GetBaseURL returns the address in the
+// environment, not the one in the config file.
+func BaseURLFromEnv() bool {
+	return os.Getenv(baseURLEnv) != ""
+}
+
+// BaseURLRule says in words what IsBaseURL checks.
+const BaseURLRule = "must start with http:// or https://, name a host and, if any, a valid port, and have no spaces, ? or #"
+
+// IsBaseURL reports whether API requests can be sent to value. Request paths
+// are appended to it as text, so it cannot have a query or a fragment, or end
+// in a space.
+func IsBaseURL(value string) bool {
+	if strings.ContainsAny(value, "?#") || strings.ContainsFunc(value, unicode.IsSpace) {
+		return false
+	}
+	u, err := url.Parse(value)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return false
+	}
+	if port := u.Port(); port != "" {
+		_, err = strconv.ParseUint(port, 10, 16)
+	}
+	return err == nil
+}
+
+// ValidateBaseURL checks that API requests can be sent to GetBaseURL. The
+// error names the environment variable or file that holds the address.
+func (c *Config) ValidateBaseURL() error {
+	value := c.GetBaseURL()
+	if IsBaseURL(value) {
+		return nil
+	}
+	source := ""
+	if BaseURLFromEnv() {
+		source = " in " + baseURLEnv
+	} else if c.file != "" {
+		source = " in " + c.file
+	}
+	return fmt.Errorf("invalid base URL %q%s: %s", value, source, BaseURLRule)
 }
 
 // ValidateOutputFormat checks that the output format is one hevycli can print.
