@@ -33,6 +33,10 @@ var searchCmd = &cobra.Command{
 	Short: "Search exercise templates",
 	Long: `Search for exercises by name, muscle group, or equipment.
 
+The search reads the template pages until it has --limit matches. If the number
+of pages changes while it reads them, it starts again once; if it changes
+again, the command fails and prints no list.
+
 Examples:
   hevycli exercise search "bench"                    # Search by name
   hevycli exercise search "press" --muscle chest     # Filter by muscle
