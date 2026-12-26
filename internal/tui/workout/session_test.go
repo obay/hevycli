@@ -291,3 +291,37 @@ func TestSessionDoneFollowsTheSetsSavedWithoutEnter(t *testing.T) {
 	m = typeKeys(newTestSession("weight_reps"), "60\t8n")
 	assert.False(t, m.(SessionModel).GetExercises()[0].Done)
 }
+
+// HEV-373: a save can stay on the same set. Text typed after it is a new change,
+// also when it is what the set held before that save.
+func TestSessionSavesACorrectionAfterASaveThatStaysOnTheSet(t *testing.T) {
+	press := func(m tea.Model, keys ...tea.KeyType) tea.Model {
+		for _, key := range keys {
+			m, _ = m.Update(tea.KeyMsg{Type: key})
+		}
+		return m
+	}
+
+	t.Run("enter on the last set", func(t *testing.T) {
+		minute := 60
+		var m tea.Model = NewSessionModel("Workout", []ExerciseData{{
+			Template: api.ExerciseTemplate{Title: "Plank", Type: "duration"},
+			Sets:     []SetData{{DurationSeconds: &minute, Complete: true}},
+		}})
+		m = typeKeys(press(m, tea.KeyCtrlU), "90\r")
+		assert.Equal(t, 90, *m.(SessionModel).GetExercises()[0].Sets[0].DurationSeconds)
+
+		m = typeKeys(press(m, tea.KeyCtrlU), "1:00f")
+		assert.Equal(t, 60, *m.(SessionModel).GetExercises()[0].Sets[0].DurationSeconds)
+	})
+
+	t.Run("a, then esc in the search", func(t *testing.T) {
+		m := press(typeKeys(newMiddleSession(), "60\t8a"), tea.KeyEsc)
+		assert.NotNil(t, m.(SessionModel).GetExercises()[1].Sets[1].Weight)
+
+		m = press(m, tea.KeyCtrlU, tea.KeyTab, tea.KeyCtrlU)
+		set := typeKeys(m, "f").(SessionModel).GetExercises()[1].Sets[1]
+		assert.Nil(t, set.Weight)
+		assert.Nil(t, set.Reps)
+	})
+}
