@@ -73,3 +73,13 @@ func TestSecondRedirectToAnotherHostDoesNotSendTheKey(t *testing.T) {
 	assert.Empty(t, other.requestKeys(), "API keys received by the other host")
 	assert.Contains(t, res.stderr, `"REDIRECTED"`)
 }
+
+// A redirect without an address is reported as one for a read too, not as a
+// reply in the wrong format.
+func TestReadRedirectedToNowhereSaysSo(t *testing.T) {
+	res := newCLI(t, newFakeAPI(t, respond(http.StatusFound, "")).URL).run("routine", "get", "r1", "-o", "json")
+
+	assert.Equal(t, api.ExitGeneralError, res.exitCode)
+	assert.Contains(t, res.stderr, `"REDIRECTED"`)
+	assert.Contains(t, res.stderr, "without saying where")
+}
