@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -332,4 +333,53 @@ func TestTableModelTypedKeyNamesAreNotKeys(t *testing.T) {
 		require.NotNil(t, m.(TableModel).GetResult().Selected)
 		assert.Equal(t, "T3", m.(TableModel).GetResult().Selected.ID)
 	})
+}
+
+// HEV-427: keys pressed while the exercises load count once they are there. The
+// list matches the text in the search box, and enter selects its first row.
+func TestTableModelAppliesKeysPressedWhileLoading(t *testing.T) {
+	text := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	esc := tea.KeyMsg{Type: tea.KeyEsc}
+	loaded := tableExercisesLoadedMsg{exercises: []api.ExerciseTemplate{
+		{ID: "T1", Title: "Squat"}, {ID: "T2", Title: "Bench Press"}, {ID: "T3", Title: "Bench Dip"},
+	}}
+	tests := []struct {
+		name string
+		msgs []tea.Msg
+		want []string
+	}{
+		{"search left before the exercises load", []tea.Msg{text("/"), text("bench"), enter, loaded}, []string{"Bench Press", "Bench Dip"}},
+		{"search box still open", []tea.Msg{text("/"), text("bench"), loaded, enter}, []string{"Bench Press", "Bench Dip"}},
+		{"search without a match", []tea.Msg{text("/"), text("deadlift"), enter, loaded}, nil},
+		{"search cleared", []tea.Msg{text("/"), text("bench"), enter, esc, loaded}, []string{"Squat", "Bench Press", "Bench Dip"}},
+		{"arrow key", []tea.Msg{tea.KeyMsg{Type: tea.KeyDown}, loaded}, []string{"Squat", "Bench Press", "Bench Dip"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = NewTableModel(nil)
+			for _, msg := range tt.msgs {
+				m, _ = m.Update(msg)
+			}
+
+			view := m.View()
+			assert.Contains(t, view, fmt.Sprintf("%d exercise(s)", len(tt.want)))
+			for _, ex := range loaded.exercises {
+				if slices.Contains(tt.want, ex.Title) {
+					assert.Contains(t, view, ex.Title)
+				} else {
+					assert.NotContains(t, view, ex.Title)
+				}
+			}
+
+			m, _ = m.Update(enter)
+			selected := m.(TableModel).GetResult().Selected
+			if len(tt.want) == 0 {
+				assert.Nil(t, selected)
+				return
+			}
+			require.NotNil(t, selected, "enter selects an exercise")
+			assert.Equal(t, tt.want[0], selected.Title)
+		})
+	}
 }
