@@ -95,3 +95,42 @@ func TestBuilderKeepsFieldWidthWithoutATerminalSize(t *testing.T) {
 func onScreen(m tea.Model, width int) string {
 	return lipgloss.NewStyle().MaxWidth(width).Render(m.View())
 }
+
+// HEV-514: both lists were 4 columns narrower than the terminal, so a very
+// narrow one cut the exercise names to nothing, although it had room for them.
+// The list keeps 2 columns to indent the rows that are not selected.
+func TestBuilderShowsExerciseNamesInVeryNarrowTerminals(t *testing.T) {
+	adding := func(m tea.Model) tea.Model {
+		return typeText(press(typeText(m, "Legs"), tea.KeyEnter, 1), "a")
+	}
+	screens := []struct {
+		name string
+		open func(t *testing.T) tea.Model
+		want map[int][]string // the names on screen at each width
+	}{
+		{"add exercise", func(*testing.T) tea.Model { return adding(newBuilder("Squat", "Lunge")) },
+			map[int][]string{
+				6: {"Squ…", "  Lun…"},
+				7: {"Squat", "  Lunge"},
+				9: {"Squat", "  Lunge"},
+			}},
+		{"exercise list", func(t *testing.T) tea.Model {
+			return press(builderWithExercises(t, "Squat", "Lunge"), tea.KeyUp, 2)
+		}, map[int][]string{
+			7:  {"1. S…", "  2. L…"},
+			9:  {"1. Squ…", "  2. Lun…"},
+			10: {"1. Squat", "  2. Lunge"},
+		}},
+	}
+	for _, screen := range screens {
+		for width, names := range screen.want {
+			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
+				m := resized(screen.open(t), tea.WindowSizeMsg{Width: width, Height: 60})
+				shown := onScreen(m, width)
+				for _, name := range names {
+					assert.Contains(t, shown, name)
+				}
+			})
+		}
+	}
+}
