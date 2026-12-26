@@ -204,11 +204,7 @@ func TestBuilderReopenedEditScreenTypesIntoOneField(t *testing.T) {
 	m = typeText(m, "a")
 	m = press(m, tea.KeyEnter, 2) // add the exercise, then edit it
 	m = press(m, tea.KeyTab, 2)   // to the notes
-	for range 2 {                 // back to the exercise list
-		if !strings.Contains(m.View(), "[a] add exercise") {
-			m = press(m, tea.KeyEsc, 1)
-		}
-	}
+	m = press(m, tea.KeyEsc, 1)   // back to the exercise list
 	m = press(m, tea.KeyEnter, 1) // edit again
 	m = press(m, tea.KeyBackspace, 1)
 	m = typeText(m, "7")
@@ -534,13 +530,52 @@ func TestBuilderDropsInvalidInputErrorWhenEditIsCancelled(t *testing.T) {
 
 	m = press(m, tea.KeyEsc, 1)
 	assert.NotContains(t, m.View(), "Error:")
-	if !strings.Contains(m.View(), "[a] add exercise") {
-		m = press(m, tea.KeyEsc, 1)
-	}
 	assert.Contains(t, m.View(), "5 sets • 120s rest")
 	m = press(m, tea.KeyEnter, 1)
 	assert.Contains(t, m.View(), "Rest (seconds): ")
 	assert.NotContains(t, m.View(), "Error:")
+}
+
+// HEV-96: Esc on the edit screen must return to the routine's exercise list,
+// drop what was typed in every field and keep the exercise selected. It used to
+// open the add-exercise screen.
+func TestBuilderEscCancelsEditAndReturnsToExerciseList(t *testing.T) {
+	for _, tt := range []struct {
+		name string
+		tabs int
+	}{
+		{"from sets", 0},
+		{"from rest", 1},
+		{"from notes", 2},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := builderWithExercises(t, "Bench Press", "Dead Bug")
+			m = press(m, tea.KeyDown, 1)
+			before := m.View()
+
+			m = press(m, tea.KeyEnter, 1)
+			require.Contains(t, m.View(), "Rest (seconds): ")
+			m = retype(m, "7")
+			m = press(m, tea.KeyTab, 1)
+			m = retype(m, "45")
+			m = press(m, tea.KeyTab, 1)
+			m = typeText(m, "slow")
+			m = press(m, tea.KeyTab, 1+tt.tabs) // Tab wraps from the notes to the sets
+			m = press(m, tea.KeyEsc, 1)
+
+			assert.Equal(t, before, m.View(), "the exercise list is as it was before the edit")
+			for _, ex := range m.(BuilderModel).exercises {
+				assert.Equal(t, 3, ex.Sets, ex.Template.Title)
+				assert.Equal(t, 90, ex.RestSeconds, ex.Template.Title)
+				assert.Empty(t, ex.Notes, ex.Template.Title)
+			}
+
+			m = press(m, tea.KeyEnter, 1)
+			require.Contains(t, m.View(), "Rest (seconds): ", "Enter edits the exercise again")
+			assert.Contains(t, m.View(), "Dead Bug")
+			assert.NotContains(t, m.View(), "slow", "the cancelled text is gone")
+		})
+	}
 }
 
 // typist is a terminal that types keys once wait shows on the screen.
