@@ -110,6 +110,14 @@ const (
 	numberWidth = 10
 )
 
+// Sizes of the lists until the terminal reports its own, and in a terminal that
+// has none
+const (
+	listWidth          = 60
+	exerciseListHeight = 10 // in every terminal; renderList shortens it to fit
+	templateListHeight = 12
+)
+
 // NewBuilderModel creates a new routine builder model
 func NewBuilderModel(client *api.Client) BuilderModel {
 	// Title input
@@ -155,7 +163,7 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	delegate.Styles.SelectedTitle = common.SelectedItemStyle
 	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
 
-	el := list.New([]list.Item{}, delegate, 60, 10)
+	el := list.New([]list.Item{}, delegate, listWidth, exerciseListHeight)
 	el.Title = "Exercises"
 	el.SetShowStatusBar(false)
 	el.SetFilteringEnabled(false)
@@ -163,7 +171,7 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	el.Styles.Title = common.SubtitleStyle
 
 	// Template list for adding exercises
-	tl := list.New([]list.Item{}, delegate, 60, 12)
+	tl := list.New([]list.Item{}, delegate, listWidth, templateListHeight)
 	tl.Title = "Select Exercise"
 	tl.SetShowStatusBar(true)
 	tl.SetFilteringEnabled(false)
@@ -267,8 +275,9 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.exerciseList.SetSize(msg.Width, 10)
-		m.templateList.SetSize(msg.Width, msg.Height-15)
+		width := common.ListRoom(msg.Width, 0, listWidth)
+		m.exerciseList.SetSize(width, exerciseListHeight)
+		m.templateList.SetSize(width, common.ListRoom(msg.Height, 15, templateListHeight))
 		m.fitInputs()
 
 	case templatesLoadedMsg:
