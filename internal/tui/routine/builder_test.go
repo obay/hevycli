@@ -9,6 +9,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
@@ -919,5 +920,56 @@ func TestBuilderTypedKeyNamesAreNotKeysOutsideInputs(t *testing.T) {
 				assert.Equal(t, screenModel.View(), after.View(), "the text changes nothing on screen")
 			})
 		}
+	}
+}
+
+// HEV-99: text from the account can hold terminal escape sequences, which no
+// screen may print. The builder itself keeps the text as stored.
+func TestBuilderScreensPrintNoControlCharacters(t *testing.T) {
+	template := api.ExerciseTemplate{
+		ID:                 "T1",
+		Title:              "Bench\x1b\a\npress",
+		PrimaryMuscleGroup: "che\x1bst",
+		Equipment:          "bar\u009bbell",
+	}
+	const cleanTitle = "Bench   press"
+
+	var m tea.Model = NewBuilderModel(api.NewClient("k", api.WithBaseURL("http://127.0.0.1:0")))
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m, _ = m.Update(templatesLoadedMsg{templates: []api.ExerciseTemplate{template}})
+	m = typeText(m, "Push")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	add := m.View()
+	m = press(m, tea.KeyEnter, 1)
+	exercises := m.View()
+	edit := press(m, tea.KeyEnter, 1).View()
+	m = typeText(m, "s")
+	confirm := m.View()
+	assert.Equal(t, template, m.(BuilderModel).exercises[0].Template)
+
+	m, _ = m.Update(routineCreatedMsg{routine: &api.Routine{ID: "R\x1b1", Title: "Push\x1b\nday"}})
+	saved := m.View()
+
+	tests := []struct {
+		name   string
+		screen string
+		want   []string
+	}{
+		{"add exercise", add, []string{cleanTitle, "che st • bar bell"}},
+		{"exercise list", exercises, []string{"1. " + cleanTitle}},
+		{"edit sets", edit, []string{cleanTitle, "Rest (seconds)"}},
+		{"confirm", confirm, []string{"Save Routine?", "1. " + cleanTitle + " (3 sets)"}},
+		{"saved", saved, []string{"Routine 'Push  day' created", "ID: R 1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			for _, text := range tt.want {
+				assert.Contains(t, tt.screen, text)
+			}
+			for _, r := range tt.screen {
+				assert.False(t, unicode.IsControl(r) && r != '\n', "control character %q", r)
+			}
+		})
 	}
 }
