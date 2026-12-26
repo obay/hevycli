@@ -2,6 +2,7 @@ package exercise
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -133,4 +134,47 @@ func TestSearchShowsExerciseNamesInVeryNarrowTerminals(t *testing.T) {
 func TestSearchMarksCutListTitleInNarrowTerminals(t *testing.T) {
 	m, _ := NewPickerModel(manyExercises(), "back to workout").Update(tea.WindowSizeMsg{Width: 12, Height: 40})
 	assert.Contains(t, onScreen(m, 12), "Exerci…")
+}
+
+// HEV-557: a terminal with no size reports 0 columns and 0 rows. The list and the
+// table took that as their size and drew no exercise, although Bubble Tea does not
+// cut such a screen: they must look as they do before any size arrives.
+func TestExercisesShowWithoutATerminalSize(t *testing.T) {
+	exercises := manyExercises()
+	screens := map[string]func() tea.Model{
+		"search": func() tea.Model {
+			m, _ := NewSearchModel(nil).Update(exercisesLoadedMsg{exercises: exercises})
+			return m
+		},
+		"picker": func() tea.Model { return NewPickerModel(exercises, "back to workout") },
+		"table": func() tea.Model {
+			m, _ := NewTableModel(nil).Update(tableExercisesLoadedMsg{exercises: exercises})
+			return m
+		},
+	}
+	for name, open := range screens {
+		t.Run(name, func(t *testing.T) {
+			before := withoutLineEnds(open())
+			for _, exercise := range exercises[:3] {
+				assert.Contains(t, before, exercise.Title)
+			}
+
+			m, _ := open().Update(tea.WindowSizeMsg{})
+			assert.Equal(t, before, withoutLineEnds(m))
+
+			m, _ = open().Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+			m, _ = m.Update(tea.WindowSizeMsg{})
+			assert.Equal(t, before, withoutLineEnds(m), "after a size was known")
+		})
+	}
+}
+
+// withoutLineEnds is the screen without the spaces that fill its lines, whose
+// number does not matter.
+func withoutLineEnds(m tea.Model) string {
+	lines := strings.Split(m.View(), "\n")
+	for i, line := range lines {
+		lines[i] = strings.TrimRight(line, " ")
+	}
+	return strings.Join(lines, "\n")
 }
