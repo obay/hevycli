@@ -2,7 +2,9 @@ package config
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -31,6 +33,11 @@ type Config struct {
 	// settings, sorted, such as "services" or "display.theme". SaveTo would
 	// lose them. It is never saved.
 	UnknownSettings []string `mapstructure:"-" yaml:"-"`
+
+	// MultipleDocuments reports whether the config file has more than one YAML
+	// document. Only the first is read, so SaveTo would lose the others. It is
+	// never saved.
+	MultipleDocuments bool `mapstructure:"-" yaml:"-"`
 
 	// outputFormatSource is where Load found Display.OutputFormat: the name
 	// of an environment variable, or the path of the config file.
@@ -142,6 +149,7 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 	// Read config file (ignore if not found)
 	exposedFile := ""
 	var unknown []string
+	multipleDocuments := false
 	if readFile {
 		data, err := readOnce(cfgFile)
 		if err != nil && !os.IsNotExist(err) {
@@ -154,6 +162,7 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 		if unknown, err = unknownSettings(data, settings); err != nil {
 			return nil, fmt.Errorf("failed to read config: %w", err)
 		}
+		multipleDocuments = hasMultipleDocuments(data)
 		// Before the environment is bound, so this is the key in the file
 		if v.GetString("api.key") != "" && readableByOthers(v.ConfigFileUsed()) {
 			exposedFile = v.ConfigFileUsed()
@@ -176,7 +185,7 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 	}
 
 	// Unmarshal into Config struct
-	cfg := &Config{ExposedFile: exposedFile, UnknownSettings: unknown, outputFormatSource: formatSource, file: cfgFile}
+	cfg := &Config{ExposedFile: exposedFile, UnknownSettings: unknown, MultipleDocuments: multipleDocuments, outputFormatSource: formatSource, file: cfgFile}
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
@@ -248,6 +257,17 @@ func unknownSettings(data []byte, settings []string) ([]string, error) {
 	}
 	sort.Strings(unknown)
 	return unknown, nil
+}
+
+// hasMultipleDocuments reports whether anything follows the first YAML document
+// in data, even if it is empty or not valid YAML.
+func hasMultipleDocuments(data []byte) bool {
+	decoder := yaml.NewDecoder(bytes.NewReader(data))
+	var document yaml.Node
+	if err := decoder.Decode(&document); err != nil {
+		return false
+	}
+	return !errors.Is(decoder.Decode(&document), io.EOF)
 }
 
 // outputFormatSource returns the environment variable that sets the output
