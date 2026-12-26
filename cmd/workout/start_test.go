@@ -13,7 +13,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
-	tuiWorkout "github.com/obay/hevycli/internal/tui/workout"
 )
 
 // HEV-291: the API's notes field joins an exercise's notes into one string and
@@ -41,7 +40,7 @@ func TestStartFromRoutineKeepsNotesSeparate(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			sent := saveWorkoutFromRoutine(t, `
 				{"index":0,"title":"Bench Press","exercise_template_id":"79D0BB3A",`+tt.notes+`
-				"sets":[{"index":0,"type":"normal"}]}`, 1)
+				"sets":[{"index":0,"type":"normal"}]}`, "\r")
 
 			require.Len(t, sent, 1)
 			assert.Equal(t, tt.wantPinned, sent[0]["pinned_notes"])
@@ -58,7 +57,7 @@ func TestStartFromRoutineKeepsSupersets(t *testing.T) {
 		{"index":1,"title":"Row","exercise_template_id":"B","superset_id":0,"sets":[{"index":0,"type":"normal"}]},
 		{"index":2,"title":"Curl","exercise_template_id":"C","superset_id":1,"sets":[{"index":0,"type":"normal"}]},
 		{"index":3,"title":"Dip","exercise_template_id":"D","superset_id":1,"sets":[{"index":0,"type":"normal"}]},
-		{"index":4,"title":"Plank","exercise_template_id":"E","superset_id":null,"sets":[{"index":0,"type":"normal"}]}`, 5)
+		{"index":4,"title":"Plank","exercise_template_id":"E","superset_id":null,"sets":[{"index":0,"type":"normal"}]}`, strings.Repeat("\r", 5))
 
 	require.Len(t, sent, 5)
 	for i, want := range []any{0.0, 0.0, 1.0, 1.0, nil} { // nil when superset_id must be left out
@@ -67,8 +66,11 @@ func TestStartFromRoutineKeepsSupersets(t *testing.T) {
 }
 
 // saveWorkoutFromRoutine starts a workout from a routine with the given exercises
-// JSON, completes its sets, saves it, and returns the exercises that were sent.
-func saveWorkoutFromRoutine(t *testing.T, exercises string, sets int) []map[string]any {
+// JSON, types keys into the session, finishes and saves it, and returns the
+// exercises that were sent. Each Enter ("\r") in keys completes a set and moves to
+// the next one. An exercise template's type is its ID; the template "deleted" does
+// not exist.
+func saveWorkoutFromRoutine(t *testing.T, exercises, keys string) []map[string]any {
 	t.Helper()
 	var sent struct {
 		Workout struct {
@@ -83,16 +85,22 @@ func saveWorkoutFromRoutine(t *testing.T, exercises string, sets int) []map[stri
 			_, _ = io.WriteString(w, `{"id":"w1","title":"Push Day"}`)
 			return
 		}
+		if id, ok := strings.CutPrefix(r.URL.Path, "/exercise_templates/"); ok {
+			if id == "deleted" {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			_, _ = io.WriteString(w, `{"id":"`+id+`","title":"Exercise","type":"`+id+`"}`)
+			return
+		}
 		_, _ = io.WriteString(w, `{"routine":{"id":"r1","title":"Push Day","exercises":[`+exercises+`]}}`)
 	}))
 	defer srv.Close()
 	client := api.NewClient("k", api.WithBaseURL(srv.URL))
 
-	routine, err := client.GetRoutine("r1")
-	require.NoError(t, err)
-	// Each Enter completes a set and moves to the next one, f finishes the workout.
-	result, err := tuiWorkout.RunSessionFromRoutine(routine,
-		tea.WithInput(strings.NewReader(strings.Repeat("\r", sets)+"f")), tea.WithOutput(io.Discard))
+	// f finishes the workout.
+	result, err := runRoutineSession(client, "r1",
+		tea.WithInput(strings.NewReader(keys+"f")), tea.WithOutput(io.Discard))
 	require.NoError(t, err)
 	require.True(t, result.Finished)
 	_, err = saveWorkoutToHevy(client, result)
