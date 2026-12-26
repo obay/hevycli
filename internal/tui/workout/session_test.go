@@ -729,6 +729,7 @@ func TestSessionWithAnInputErrorFitsANarrowTerminal(t *testing.T) {
 		for wrong, field := range fieldsFor(exerciseType) {
 			for _, set := range []struct{ current, total int }{{1, 1}, {1, 20}, {10, 20}, {20, 20}} {
 				t.Run(fmt.Sprintf("%s, wrong %s, set %d of %d", exerciseType, field.label, set.current, set.total), func(t *testing.T) {
+					t.Parallel()
 					session := NewSessionModel("Workout", []ExerciseData{{
 						Template: api.ExerciseTemplate{Title: "Exercise", Type: exerciseType},
 						Sets:     slices.Repeat([]SetData{{SetType: api.SetTypeNormal}}, set.total),
@@ -856,6 +857,7 @@ func TestSessionCountsTheSetsNotShown(t *testing.T) {
 		for _, total := range []int{0, 1, 7, 8, 20} {
 			for _, keys := range []string{"", "x\r"} { // with an input error the table has less room
 				t.Run(fmt.Sprintf("%d sets at %dx%d, keys %q", total, size.Width, size.Height, keys), func(t *testing.T) {
+					t.Parallel()
 					for current := 1; current <= max(1, total); current++ {
 						session := NewSessionModel("Workout", []ExerciseData{{
 							Template: templates[0],
@@ -932,6 +934,7 @@ func TestSessionWithManyExercisesFitsTheTerminal(t *testing.T) {
 		for _, size := range []tea.WindowSizeMsg{{Width: 70, Height: 24}, {Width: 80, Height: 24}, {Width: 120, Height: 24}, {Width: 80, Height: 30}} {
 			for _, total := range []int{1, 15, 16, 17, 18, 20, 40} {
 				t.Run(fmt.Sprintf("%d exercises at %dx%d, can add %v", total, size.Width, size.Height, canAdd), func(t *testing.T) {
+					t.Parallel()
 					var added []api.ExerciseTemplate
 					if canAdd {
 						added = templates
