@@ -97,8 +97,8 @@ func TestComputeRecords_DatesByLocalDay(t *testing.T) {
 		t.Fatal("no personal records")
 	}
 	for _, pr := range got.PersonalRecords {
-		if pr.Date != "2024-12-18" {
-			t.Errorf("%s record date = %q, want local day 2024-12-18", pr.RecordType, pr.Date)
+		if pr.Date == nil || *pr.Date != "2024-12-18" {
+			t.Errorf("%s record date is not the local day 2024-12-18: %+v", pr.RecordType, pr)
 		}
 	}
 }

@@ -27,6 +27,9 @@ Record types:
   - Max weight lifted
   - Estimated 1RM (one-rep max)
 
+A record from a workout without a start time has no date: "-" in the table, null
+in JSON.
+
 Examples:
   hevycli stats records                        # Top 10 PRs
   hevycli stats records --limit 20             # Top 20 PRs
@@ -48,7 +51,7 @@ type PersonalRecord struct {
 	Value      float64 `json:"value"`
 	Unit       string  `json:"unit"`
 	Reps       int     `json:"reps,omitempty"`
-	Date       string  `json:"date"`
+	Date       *string `json:"date"` // null when the workout has no start time
 	WorkoutID  string  `json:"workout_id"`
 }
 
@@ -107,12 +110,12 @@ func runRecords(cmd *cobra.Command, args []string) error {
 type exerciseRecord struct {
 	maxWeight     float64
 	maxWeightReps int
-	maxWeightDate string
+	maxWeightDate *string
 	maxWeightWID  string
 
 	max1RM     float64
 	max1RMReps int
-	max1RMDate string
+	max1RMDate *string
 	max1RMWID  string
 }
 
@@ -121,7 +124,11 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 	exerciseRecords := make(map[string]*exerciseRecord)
 
 	for _, w := range workouts {
-		dateStr := localDay(w.StartTime)
+		var date *string // nil when the day is unknown
+		if !w.StartTime.IsZero() {
+			day := localDay(w.StartTime)
+			date = &day
+		}
 
 		for _, ex := range w.Exercises {
 			// Apply exercise filter if specified
@@ -172,14 +179,14 @@ func computeRecords(workouts []api.Workout, exerciseFilter string, limit int) Re
 			if sessionMaxWeight > rec.maxWeight {
 				rec.maxWeight = sessionMaxWeight
 				rec.maxWeightReps = sessionMaxWeightReps
-				rec.maxWeightDate = dateStr
+				rec.maxWeightDate = date
 				rec.maxWeightWID = w.ID
 			}
 
 			if session1RM > rec.max1RM {
 				rec.max1RM = session1RM
 				rec.max1RMReps = session1RMReps
-				rec.max1RMDate = dateStr
+				rec.max1RMDate = date
 				rec.max1RMWID = w.ID
 			}
 		}
@@ -278,8 +285,13 @@ func printRecordsTable(data RecordsData) {
 			valueStr = fmt.Sprintf("%.1f %s × %d", pr.Value, pr.Unit, pr.Reps)
 		}
 
+		date := "-"
+		if pr.Date != nil {
+			date = *pr.Date
+		}
+
 		fmt.Printf("   %s  %-12s  %-12s  %s\n",
-			exercise, recordType, valueStr, pr.Date)
+			exercise, recordType, valueStr, date)
 	}
 	fmt.Println()
 }
