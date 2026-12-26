@@ -1151,8 +1151,9 @@ func TestBuilderConfirmScreenFitsTerminal(t *testing.T) {
 
 			seen := map[int]bool{}
 			for range 2 * tc.total {
+				view := m.View() // once: drawing it for each exercise took most of the test
 				for i := 1; i <= tc.total; i++ {
-					if strings.Contains(m.View(), fmt.Sprintf(" %d. ", i)) {
+					if strings.Contains(view, fmt.Sprintf(" %d. ", i)) {
 						seen[i] = true
 					}
 				}
