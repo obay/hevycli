@@ -53,32 +53,9 @@ func runStart(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var result *tuiWorkout.SessionResult
-
-	if startFromRoutine != "" {
-		if err := cmdutil.CheckID("routine", startFromRoutine); err != nil {
-			return err
-		}
-
-		result, err = runRoutineSession(client, startFromRoutine)
-		if err != nil {
-			return err
-		}
-	} else {
-		// Blank workout with example structure
-		result, err = tuiWorkout.RunSession("New Workout", []tuiWorkout.ExerciseData{
-			{
-				Template: api.ExerciseTemplate{Title: "Exercise 1"},
-				Sets: []tuiWorkout.SetData{
-					{SetType: api.SetTypeNormal},
-					{SetType: api.SetTypeNormal},
-					{SetType: api.SetTypeNormal},
-				},
-			},
-		})
-		if err != nil {
-			return fmt.Errorf("error running workout session: %w", err)
-		}
+	result, err := startSession(cmd, client)
+	if err != nil {
+		return err
 	}
 
 	if result == nil {
@@ -132,6 +109,33 @@ func runStart(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+// startSession runs a session from the routine in --routine, or a blank one without
+// that flag. opts are added to the program's options.
+func startSession(cmd *cobra.Command, client *api.Client, opts ...tea.ProgramOption) (*tuiWorkout.SessionResult, error) {
+	if startFromRoutine != "" {
+		if err := cmdutil.CheckID("routine", startFromRoutine); err != nil {
+			return nil, err
+		}
+		return runRoutineSession(client, startFromRoutine, opts...)
+	}
+
+	// Blank workout with example structure
+	result, err := tuiWorkout.RunSession("New Workout", []tuiWorkout.ExerciseData{
+		{
+			Template: api.ExerciseTemplate{Title: "Exercise 1"},
+			Sets: []tuiWorkout.SetData{
+				{SetType: api.SetTypeNormal},
+				{SetType: api.SetTypeNormal},
+				{SetType: api.SetTypeNormal},
+			},
+		},
+	}, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("error running workout session: %w", err)
+	}
+	return result, nil
 }
 
 // runRoutineSession loads the routine and runs a session from it. opts are added

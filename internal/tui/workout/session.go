@@ -557,9 +557,10 @@ type SessionResult struct {
 	Finished  bool
 }
 
-// RunSession starts the interactive workout session
-func RunSession(title string, exercises []ExerciseData) (*SessionResult, error) {
-	return runModel(NewSessionModel(title, exercises))
+// RunSession starts the interactive workout session. opts are added to the
+// program's options.
+func RunSession(title string, exercises []ExerciseData, opts ...tea.ProgramOption) (*SessionResult, error) {
+	return runModel(NewSessionModel(title, exercises), opts...)
 }
 
 // RunSessionFromRoutine starts a session from a routine, with types as in
