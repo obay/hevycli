@@ -993,6 +993,10 @@ func TestBuilderTypedOtherSpellingsOfKeyNamesDoNothing(t *testing.T) {
 	for _, name := range []string{
 		"space", "escape", "del", "pagedown", "Esc", "Space",
 		"alt+space", "ctrl+space", "shift+a", "shift+enter", "ctrl+alt+d", "cmd+s", "option+a",
+		// HEV-489: more names, more modifiers and more ways to join them.
+		"spacebar", "Space Bar", "capslock", "Caps Lock", "page down", "page-down", "print screen", "backtab", "down arrow",
+		"win+d", "windows+d", "opt+a", "ctl+d", "fn+d", "ctrl-d", "shift-tab", "Ctrl + d", "ctrl d", "ctrl-alt-del",
+		"shift", "alt", "cmd",
 	} {
 		t.Run(name, func(t *testing.T) {
 			titles := []string{"Bench Press", "Dead Bug", "Plank"}

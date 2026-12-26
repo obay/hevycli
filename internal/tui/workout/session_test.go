@@ -385,7 +385,10 @@ func TestSessionAddsNoSetWithoutAValue(t *testing.T) {
 // HEV-389: several letters can arrive as one message, and text that spells a key's
 // name is not that key. It goes into the focused field like any other text.
 func TestSessionTypedKeyNamesAreNotKeys(t *testing.T) {
-	words := []string{"esc", "ctrl+c", "tab", "enter", "up", "down", "left", "right", "shift+tab"}
+	words := []string{
+		"esc", "ctrl+c", "tab", "enter", "up", "down", "left", "right", "shift+tab",
+		"spacebar", "win+a", "caps lock",
+	}
 	for _, word := range words {
 		t.Run(word, func(t *testing.T) {
 			before := typeKeys(newMiddleSession(), "6").(SessionModel)
