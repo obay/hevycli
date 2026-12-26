@@ -30,6 +30,7 @@ type ExerciseData struct {
 	Notes    string
 	// PinnedNotes are the separate notes that Notes joins into one string
 	PinnedNotes []api.ExerciseNote
+	SupersetID  *int // nil when the exercise is not in a superset
 	Done        bool
 }
 
@@ -123,6 +124,7 @@ func NewSessionFromRoutine(routine *api.Routine) SessionModel {
 			Sets:        sets,
 			Notes:       ex.Notes,
 			PinnedNotes: ex.PinnedNotes,
+			SupersetID:  ex.SupersetID,
 		}
 	}
 	return NewSessionModel(routine.Title, exercises)
