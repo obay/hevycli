@@ -394,13 +394,13 @@ func (m selectModel) View() string {
 	return m.list.View() + "\n" + m.helpBar()
 }
 
-// helpBar is the prompt's own help, below the list.
+// helpBar is the prompt's own help, below the list, in lines that fit the terminal.
 func (m selectModel) helpBar() string {
 	style := common.HelpStyle
 	if !m.layout.helpGaps {
 		style = style.UnsetMarginTop()
 	}
-	return style.Render(m.help + " • / filter • esc cancel")
+	return style.Render(common.JoinHelp([]string{m.help, "/ filter", "esc cancel"}, m.width))
 }
 
 // helpLines is how many lines of the screen the layout gives to that help.
