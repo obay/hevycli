@@ -536,3 +536,58 @@ func TestSessionKeepsEachFieldOnOneLineIn80Columns(t *testing.T) {
 		})
 	}
 }
+
+// detailLines returns the lines of the screen from the one that contains first,
+// without the exercise list's columns and trailing spaces, up to an empty line.
+func detailLines(t *testing.T, screen, first string, column int) []string {
+	t.Helper()
+	var lines []string
+	for _, line := range strings.Split(screen, "\n") {
+		if len(lines) == 0 && !strings.Contains(line, first) {
+			continue
+		}
+		line = strings.TrimRight(line, " ")
+		if line == "" {
+			break
+		}
+		runes := []rune(line)
+		if len(runes) < column || strings.TrimSpace(string(runes[:column])) != "" {
+			t.Fatalf("text left of column %d: %q", column, line)
+		}
+		lines = append(lines, string(runes[column:]))
+	}
+	return lines
+}
+
+// HEV-479: the panel wrapped a long input error at its own left edge, so only the
+// first line was indented.
+func TestSessionIndentsEveryLineOfTheInputError(t *testing.T) {
+	const listWidth = 25
+	tests := []struct {
+		name, exerciseType, keys string
+		width                    int
+		want                     []string
+	}{
+		{"time at 80 columns", "duration", "1:99\r", 80, []string{
+			"  Cannot read time: enter a time such as 1:30 or",
+			"  1:02:03, or seconds such as 90",
+		}},
+		{"weight at 80 columns", "weight_reps", "x\r", 80, []string{
+			"  Cannot read weight: enter a number such as 60 or",
+			"  62.5",
+		}},
+		{"short error at 80 columns", "weight_reps", "60\tx\r", 80, []string{
+			"  Cannot read reps: enter a whole number",
+		}},
+		{"time at 120 columns", "duration", "1:99\r", 120, []string{
+			"  Cannot read time: enter a time such as 1:30 or 1:02:03, or seconds such as 90",
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _ := newTestSession(tt.exerciseType).Update(tea.WindowSizeMsg{Width: tt.width, Height: 24})
+			screen := typeKeys(m, tt.keys).View()
+			assert.Equal(t, tt.want, detailLines(t, screen, "Cannot read", listWidth))
+		})
+	}
+}
