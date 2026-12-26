@@ -34,7 +34,7 @@ func TestGetWorkoutCount_NoCountIsDecodeError(t *testing.T) {
 			var apiErr *APIError
 			require.ErrorAs(t, err, &apiErr)
 			assert.Equal(t, "DECODE_ERROR", apiErr.Code())
-			assert.Contains(t, apiErr.Error(), "failed to fetch workout count")
+			assert.NotContains(t, apiErr.Error(), "failed to", "the caller says what failed")
 		})
 	}
 }
