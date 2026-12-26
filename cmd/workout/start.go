@@ -50,6 +50,10 @@ func runStart(cmd *cobra.Command, args []string) error {
 	var result *tuiWorkout.SessionResult
 
 	if startFromRoutine != "" {
+		if err := cmdutil.CheckID("routine", startFromRoutine); err != nil {
+			return err
+		}
+
 		// Load routine
 		routine, err := client.GetRoutine(startFromRoutine)
 		if err != nil {
