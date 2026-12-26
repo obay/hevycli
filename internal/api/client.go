@@ -1,13 +1,16 @@
 package api
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-resty/resty/v2"
@@ -332,13 +335,14 @@ func forbiddenError(body []byte) *APIError {
 // CreateWorkout creates a new workout
 func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 	var result WorkoutResponse
-	resp, err := c.httpClient.R().
+	write := c.newWrite("hevycli workout list --all")
+	resp, err := write.
 		SetBody(req).
 		SetResult(&result).
 		Post("/workouts")
 
 	if err != nil {
-		return nil, writeError(err, "hevycli workout list --all")
+		return nil, write.failed(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -347,7 +351,7 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Workout.ID == "" {
-		return nil, writeError(&decodeError{errors.New(`response has no workout "id"`)}, "hevycli workout list --all")
+		return nil, write.failed(&decodeError{errors.New(`response has no workout "id"`)})
 	}
 
 	return &result.Workout, nil
@@ -356,13 +360,14 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 // UpdateWorkout updates an existing workout
 func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, error) {
 	var result WorkoutResponse
-	resp, err := c.httpClient.R().
+	write := c.newWrite("hevycli workout get " + id)
+	resp, err := write.
 		SetBody(req).
 		SetResult(&result).
 		Put("/workouts/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, writeError(err, "hevycli workout get "+id)
+		return nil, write.failed(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -371,7 +376,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Workout.ID == "" {
-		return nil, writeError(&decodeError{errors.New(`response has no workout "id"`)}, "hevycli workout get "+id)
+		return nil, write.failed(&decodeError{errors.New(`response has no workout "id"`)})
 	}
 
 	return &result.Workout, nil
@@ -380,13 +385,14 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 // CreateRoutine creates a new routine
 func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 	var result RoutineResponse
-	resp, err := c.httpClient.R().
+	write := c.newWrite("hevycli routine list --all")
+	resp, err := write.
 		SetBody(req).
 		SetResult(&result).
 		Post("/routines")
 
 	if err != nil {
-		return nil, writeError(err, "hevycli routine list --all")
+		return nil, write.failed(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -395,7 +401,7 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Routine.ID == "" {
-		return nil, writeError(&decodeError{errors.New(`response has no routine "id"`)}, "hevycli routine list --all")
+		return nil, write.failed(&decodeError{errors.New(`response has no routine "id"`)})
 	}
 
 	return &result.Routine, nil
@@ -404,13 +410,14 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 // UpdateRoutine updates an existing routine
 func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, error) {
 	var result RoutineResponse
-	resp, err := c.httpClient.R().
+	write := c.newWrite("hevycli routine get " + id)
+	resp, err := write.
 		SetBody(req).
 		SetResult(&result).
 		Put("/routines/" + url.PathEscape(id))
 
 	if err != nil {
-		return nil, writeError(err, "hevycli routine get "+id)
+		return nil, write.failed(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -419,7 +426,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.Routine.ID == "" {
-		return nil, writeError(&decodeError{errors.New(`response has no routine "id"`)}, "hevycli routine get "+id)
+		return nil, write.failed(&decodeError{errors.New(`response has no routine "id"`)})
 	}
 
 	return &result.Routine, nil
@@ -428,13 +435,14 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 // CreateRoutineFolder creates a new routine folder
 func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineFolder, error) {
 	var result RoutineFolderResponse
-	resp, err := c.httpClient.R().
+	write := c.newWrite("hevycli folder list --all")
+	resp, err := write.
 		SetBody(req).
 		SetResult(&result).
 		Post("/routine_folders")
 
 	if err != nil {
-		return nil, writeError(err, "hevycli folder list --all")
+		return nil, write.failed(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -443,7 +451,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.RoutineFolder.ID == 0 {
-		return nil, writeError(&decodeError{errors.New(`response has no folder "id"`)}, "hevycli folder list --all")
+		return nil, write.failed(&decodeError{errors.New(`response has no folder "id"`)})
 	}
 
 	return &result.RoutineFolder, nil
@@ -477,13 +485,14 @@ func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
 // the request the API accepted.
 func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*ExerciseTemplate, error) {
 	var result ExerciseTemplateResponse
-	resp, err := c.httpClient.R().
+	write := c.newWrite("hevycli exercise list --all")
+	resp, err := write.
 		SetBody(req).
 		SetResult(&result).
 		Post("/exercise_templates")
 
 	if err != nil {
-		return nil, writeError(err, "hevycli exercise list --all")
+		return nil, write.failed(err)
 	}
 
 	if err := c.handleResponse(resp); err != nil {
@@ -492,7 +501,7 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 
 	// A body that is not JSON is not decoded at all, so UnmarshalJSON never ran.
 	if result.ExerciseTemplate.ID == "" {
-		return nil, writeError(&decodeError{errors.New(`response has no exercise template "id"`)}, "hevycli exercise list --all")
+		return nil, write.failed(&decodeError{errors.New(`response has no exercise template "id"`)})
 	}
 
 	template := &result.ExerciseTemplate
@@ -599,14 +608,40 @@ func requestError(err error) *APIError {
 	}
 }
 
-// writeError is requestError for a create or update. A reply that cannot be
-// decoded still means Hevy accepted the request, so the change was probably
-// saved, and sending it again could save it twice. checkCommand is the command
-// that shows whether it was saved.
-func writeError(err error, checkCommand string) *APIError {
+// write is a request that creates or updates something. If it fails, the change
+// may have been saved all the same, and sending it again could save it twice.
+type write struct {
+	*resty.Request
+	checkCommand string      // shows whether the change was saved
+	connected    atomic.Bool // set just before the request is sent
+}
+
+// newWrite returns a write whose outcome checkCommand shows.
+func (c *Client) newWrite(checkCommand string) *write {
+	w := &write{checkCommand: checkCommand}
+	// The error does not tell whether the request was sent: http.Client replaces
+	// the cause of a timeout with its own. A connection is handed over only once
+	// it is ready for use, so without one nothing was sent.
+	w.Request = c.httpClient.R().SetContext(httptrace.WithClientTrace(context.Background(), &httptrace.ClientTrace{
+		GotConn: func(httptrace.GotConnInfo) { w.connected.Store(true) },
+	}))
+	return w
+}
+
+// failed is requestError for a write. Its details say whether the change may
+// have been saved. A reply that cannot be decoded still means Hevy accepted the
+// request; without a whole reply, that is unknown.
+func (w *write) failed(err error) *APIError {
 	apiErr := requestError(err)
-	if apiErr.ErrorCode == "DECODE_ERROR" {
-		apiErr.ErrorDetails = fmt.Sprintf("Hevy accepted the request, so the change was probably saved. Check with '%s' before you try again", checkCommand)
+	var outcome string
+	switch {
+	case apiErr.ErrorCode == "DECODE_ERROR":
+		outcome = "Hevy accepted the request, so the change was probably saved"
+	case w.connected.Load():
+		outcome = "Hevy may have received the request, so the change may have been saved"
+	default:
+		return apiErr
 	}
+	apiErr.ErrorDetails = fmt.Sprintf("%s. Check with '%s' before you try again", outcome, w.checkCommand)
 	return apiErr
 }
