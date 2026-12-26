@@ -237,6 +237,8 @@ display:
 
 **hevycli sends your API key to the address in `api.base_url` or `HEVYCLI_API_BASE_URL`.** Leave it at the default unless you run a proxy or a test server that you trust with the key. An empty `api.base_url` means the default. An empty `HEVYCLI_API_BASE_URL` is ignored, so the address in the config file still applies.
 
+The address must start with `http://` or `https://`, name a host, and have no spaces, `?` or `#`. With any other value, commands that call the API stop before they send anything, with an error that names the variable or file. To correct the file, run `hevycli config set base-url <url>`, or `hevycli config set base-url ""` for the default.
+
 ### Environment Variables
 
 ```bash

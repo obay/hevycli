@@ -54,6 +54,17 @@ func LoadConfigFile(cmd *cobra.Command) (*config.Config, error) {
 	return cfg, err
 }
 
+// CheckBaseURL returns an error when no request can be sent to the API address
+// that cfg gives cmd. Like a file that does not load, a bad address is a
+// mistake in what the user passed only when it is in the --config file.
+func CheckBaseURL(cmd *cobra.Command, cfg *config.Config) error {
+	err := cfg.ValidateBaseURL()
+	if err != nil && ConfigPath(cmd) != "" && !config.BaseURLFromEnv() {
+		return InvalidInput(err)
+	}
+	return err
+}
+
 // shellQuote quotes s as one word for a POSIX shell.
 func shellQuote(s string) string {
 	return "'" + strings.ReplaceAll(s, "'", `'\''`) + "'"
@@ -79,6 +90,9 @@ func NewClient(cmd *cobra.Command) (*api.Client, *config.Config, error) {
 	apiKey := cfg.GetAPIKey()
 	if apiKey == "" {
 		return nil, nil, errMissingAPIKey
+	}
+	if err := CheckBaseURL(cmd, cfg); err != nil {
+		return nil, nil, err
 	}
 
 	return api.NewClient(apiKey, api.WithBaseURL(cfg.API.BaseURL)), cfg, nil
