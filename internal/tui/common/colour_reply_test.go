@@ -165,3 +165,37 @@ func TestNewProgramIgnoresColourReplyWithoutStdin(t *testing.T) {
 		ttytest.Step{Wait: "ready", Keys: "j" + ttytest.ColourReply + "k\r"})
 	assert.Equal(t, "j k", keys)
 }
+
+// HEV-515: Bubble Tea reads 256 bytes at once. A letter of more than one byte that is
+// cut there, or between two parts of the input, still reaches the screen.
+func TestNewProgramKeepsLetterCutBetweenReads(t *testing.T) {
+	for _, letter := range []string{"é", "語", "💪"} {
+		for shift := range len(letter) {
+			text := strings.Repeat("x", shift) + strings.Repeat(letter, 200)
+			t.Run(fmt.Sprintf("%s after %d bytes", letter, shift), func(t *testing.T) {
+				var keys string
+				ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{Wait: "ready", Keys: text + "\r"})
+				assert.Equal(t, text, strings.ReplaceAll(keys, " ", ""))
+			})
+		}
+	}
+
+	const pause = 50 * time.Millisecond
+	tests := []struct{ name, keys, rest, want string }{
+		{"in two parts", "j\xc3", "\xa9k\r", "j é k"},
+		{"in two parts, with alt", "j\x1b\xc3", "\xa9k\r", "j alt+é k"},
+		{"after alt+escape", "\x1b\x1b\xc3", "\xa9k\r", "alt+esc é k"},
+		{"whole, soon after escape", "\x1b", "é\r", "esc é"},
+		{"never complete", "j\xc3", "k\r", "j k"},
+		{"never complete, before escape", "j\xc3", "\x1b[Ak\r", "j up k"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var keys string
+			ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{
+				Wait: "ready", Keys: tt.keys, Pause: pause, Rest: tt.rest,
+			})
+			assert.Equal(t, tt.want, keys)
+		})
+	}
+}
