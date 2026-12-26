@@ -83,7 +83,8 @@ func (m textInputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.textInput.Width = min(msg.Width-10, 60)
+		// At least 1: the text input panics on a negative width.
+		m.textInput.Width = max(1, min(msg.Width-10, 60))
 	}
 
 	var cmd tea.Cmd
@@ -463,7 +464,7 @@ func (m searchSelectModel) View() string {
 		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading..."))
 		b.WriteString("\n")
 	} else if m.loadErr != nil {
-		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.loadErr)))
+		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.loadErr.Error())))
 		b.WriteString("\n")
 	} else {
 		// Results count

@@ -1,6 +1,7 @@
 package routine
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -710,6 +711,50 @@ func TestBuilderListsShowNoHelpForDeadKeys(t *testing.T) {
 			for _, dead := range []string{"q quit", "? more", "↑/k up", "↓/j down"} {
 				assert.NotContains(t, tt.view, dead)
 			}
+		})
+	}
+}
+
+// HEV-440: without an exercise to pick, the arrows and enter do nothing on the
+// add-exercise screen, so its help line offers them only while the list has rows.
+func TestBuilderAddExerciseHelpOffersRowKeysOnlyWithRows(t *testing.T) {
+	loaded := templatesLoadedMsg{templates: []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}}}
+	const rowKeys = "↑/↓ navigate • enter select • "
+	tests := []struct {
+		name   string
+		loaded tea.Msg // how the load ended, nil while it runs
+		search string
+		delete int // characters deleted from the search again
+		want   string
+	}{
+		{"loading", nil, "", 0, "esc cancel"},
+		{"text typed while loading", nil, "squat", 0, "esc cancel"},
+		{"load error", errMsg{err: errors.New("no network")}, "", 0, "esc cancel"},
+		{"account without exercises", templatesLoadedMsg{}, "", 0, "esc cancel"},
+		{"no match", loaded, "x", 0, "esc cancel"},
+		{"loaded", loaded, "", 0, rowKeys + "esc cancel"},
+		{"match", loaded, "squat", 0, rowKeys + "esc cancel"},
+		{"search without a match deleted", loaded, "x", 1, rowKeys + "esc cancel"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = NewBuilderModel(api.NewClient("k"))
+			m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+			m = typeText(m, "Push")
+			m = press(m, tea.KeyEnter, 1)
+			m = typeText(m, "a")
+			if tt.loaded != nil {
+				m, _ = m.Update(tt.loaded)
+			}
+			m = typeText(m, tt.search)
+			m = press(m, tea.KeyBackspace, tt.delete)
+
+			lines := strings.Split(strings.TrimSpace(m.View()), "\n")
+			assert.Equal(t, tt.want, strings.TrimSpace(lines[len(lines)-1]))
+
+			m = press(m, tea.KeyEnter, 1)
+			assert.Equal(t, strings.HasPrefix(tt.want, rowKeys), len(exerciseTitles(m)) == 1,
+				"enter adds an exercise exactly when the help line offers it")
 		})
 	}
 }

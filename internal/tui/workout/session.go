@@ -2,6 +2,7 @@ package workout
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -49,6 +50,7 @@ type SessionModel struct {
 	currentField    int               // index into fields and inputs
 	fields          []setField        // what the current exercise's sets measure
 	inputs          []textinput.Model // one for each field
+	loaded          []string          // each input's text when the set was last loaded or saved
 	inputError      string            // why the entered set was not saved
 	setsTable       table.Model
 	templates       []api.ExerciseTemplate // the exercises that can be added; nil when none can
@@ -167,20 +169,25 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "enter":
 			// Save current set and move to next
-			if err := m.saveCurrentSet(); err != nil {
-				m.inputError = "Cannot read " + err.Error()
+			if !m.saveCurrentSet() {
 				return m, nil
 			}
 			m.moveToNextSet()
 
 		case "up":
 			if m.currentSet > 0 {
+				if !m.saveTypedValues() {
+					return m, nil
+				}
 				m.currentSet--
 				m.loadCurrentSet()
 			}
 
 		case "down":
 			if m.currentSet < len(m.exercises[m.currentExercise].Sets)-1 {
+				if !m.saveTypedValues() {
+					return m, nil
+				}
 				m.currentSet++
 				m.loadCurrentSet()
 			}
@@ -188,6 +195,9 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "left", "shift+tab":
 			// Previous exercise
 			if m.currentExercise > 0 {
+				if !m.saveTypedValues() {
+					return m, nil
+				}
 				m.currentExercise--
 				m.currentSet = 0
 				m.loadCurrentSet()
@@ -196,6 +206,9 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		case "right":
 			// Next exercise
 			if m.currentExercise < len(m.exercises)-1 {
+				if !m.saveTypedValues() {
+					return m, nil
+				}
 				m.currentExercise++
 				m.currentSet = 0
 				m.loadCurrentSet()
@@ -203,18 +216,27 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 		case "n":
 			// Add new set
+			if !m.saveTypedValues() {
+				return m, nil
+			}
 			m.addSet()
 			return m, nil // the key is not part of the new set's value
 
 		case "a":
 			// Add an exercise
 			if m.templates != nil {
+				if !m.saveTypedValues() {
+					return m, nil
+				}
 				m.openPicker()
 				return m, textinput.Blink
 			}
 
 		case "f":
 			// Finish workout
+			if !m.saveTypedValues() {
+				return m, nil
+			}
 			m.finished = true
 			return m, tea.Quit
 		}
@@ -303,28 +325,46 @@ func (m *SessionModel) addExercise(template api.ExerciseTemplate) {
 	m.loadCurrentSet()
 }
 
-// saveCurrentSet saves the current input to the set data. When a value cannot be
-// read, it focuses that field and leaves the set as it was.
-func (m *SessionModel) saveCurrentSet() error {
+// saveTypedValues saves the current set if its inputs were changed, before a key
+// leaves it. A set that was only looked at stays as it was. It returns false when a
+// value cannot be read, and the session must then stay on the set.
+func (m *SessionModel) saveTypedValues() bool {
+	for i, input := range m.inputs {
+		if input.Value() != m.loaded[i] {
+			return m.saveCurrentSet()
+		}
+	}
+	return true
+}
+
+// saveCurrentSet saves the current input to the set data and completes the set. When
+// a value cannot be read, it says so, focuses that field, leaves the set as it was
+// and returns false.
+func (m *SessionModel) saveCurrentSet() bool {
 	if m.currentExercise >= len(m.exercises) {
-		return nil
+		return true
 	}
 	ex := &m.exercises[m.currentExercise]
 	if m.currentSet >= len(ex.Sets) {
-		return nil
+		return true
 	}
 
 	set := ex.Sets[m.currentSet]
 	for i, field := range m.fields {
 		if err := field.set(&set, m.inputs[i].Value()); err != nil {
+			m.inputError = fmt.Sprintf("Cannot read %s: %v", strings.ToLower(field.label), err)
 			m.focusField(i)
-			return fmt.Errorf("%s: %w", strings.ToLower(field.label), err)
+			return false
 		}
 	}
 	set.Complete = true
 	ex.Sets[m.currentSet] = set
+	for i, input := range m.inputs {
+		m.loaded[i] = input.Value() // the session can stay on this set
+	}
+	ex.Done = !slices.ContainsFunc(ex.Sets, func(s SetData) bool { return !s.Complete })
 	m.updateSetsTable()
-	return nil
+	return true
 }
 
 // loadCurrentSet loads the set data into inputs for the exercise's fields
@@ -341,6 +381,7 @@ func (m *SessionModel) loadCurrentSet() {
 
 	m.fields = fieldsFor(exerciseType)
 	m.inputs = make([]textinput.Model, len(m.fields))
+	m.loaded = make([]string, len(m.fields))
 	for i, field := range m.fields {
 		input := textinput.New()
 		input.Placeholder = "-" // an empty field is not saved, not even as 0
@@ -348,6 +389,7 @@ func (m *SessionModel) loadCurrentSet() {
 		input.Width = field.limit + 2
 		input.SetValue(field.get(set))
 		m.inputs[i] = input
+		m.loaded[i] = input.Value() // not field.get: the input cuts text over its limit
 	}
 	m.focusField(0)
 
@@ -413,18 +455,6 @@ func (m *SessionModel) moveToNextSet() {
 		return
 	}
 
-	// Mark exercise as done if all sets complete
-	allComplete := true
-	for _, s := range ex.Sets {
-		if !s.Complete {
-			allComplete = false
-			break
-		}
-	}
-	if allComplete {
-		ex.Done = true
-	}
-
 	// Try next exercise
 	if m.currentExercise < len(m.exercises)-1 {
 		m.currentExercise++
@@ -437,6 +467,7 @@ func (m *SessionModel) moveToNextSet() {
 func (m *SessionModel) addSet() {
 	ex := &m.exercises[m.currentExercise]
 	ex.Sets = append(ex.Sets, SetData{SetType: api.SetTypeNormal})
+	ex.Done = false
 	m.currentSet = len(ex.Sets) - 1
 	m.loadCurrentSet()
 }

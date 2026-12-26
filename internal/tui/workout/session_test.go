@@ -203,3 +203,125 @@ func TestSessionScreensSayHowToAddAnExercise(t *testing.T) {
 	assert.NotContains(t, m.View(), "add exercise")
 	assert.NotContains(t, m.View(), "back to workout")
 }
+
+// leaveKeys are the keys that leave the current set without enter.
+var leaveKeys = []struct {
+	name string
+	msg  tea.KeyMsg
+}{
+	{"f", tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")}},
+	{"n", tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")}},
+	{"a", tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("a")}},
+	{"up", tea.KeyMsg{Type: tea.KeyUp}},
+	{"down", tea.KeyMsg{Type: tea.KeyDown}},
+	{"left", tea.KeyMsg{Type: tea.KeyLeft}},
+	{"shift+tab", tea.KeyMsg{Type: tea.KeyShiftTab}},
+	{"right", tea.KeyMsg{Type: tea.KeyRight}},
+}
+
+// newMiddleSession starts a session on the second of three sets of the second of
+// three exercises, so that every key in leaveKeys has somewhere to go.
+func newMiddleSession() tea.Model {
+	exercises := make([]ExerciseData, 3)
+	for i := range exercises {
+		exercises[i] = ExerciseData{
+			Template: api.ExerciseTemplate{Title: "Exercise", Type: "weight_reps"},
+			Sets:     make([]SetData, 3),
+		}
+	}
+	session := NewSessionModel("Workout", exercises)
+	session.templates = []api.ExerciseTemplate{{ID: "SQUAT", Title: "Squat", Type: "weight_reps"}}
+	var m tea.Model = session
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+	return m
+}
+
+// HEV-373: a key that leaves a set saves the values typed for it, as enter does.
+func TestSessionSavesTypedValuesWhenAKeyLeavesTheSet(t *testing.T) {
+	for _, key := range leaveKeys {
+		t.Run(key.name, func(t *testing.T) {
+			m, _ := typeKeys(newMiddleSession(), "60\t8").Update(key.msg)
+
+			set := m.(SessionModel).GetExercises()[1].Sets[1]
+			assert.True(t, set.Complete)
+			if assert.NotNil(t, set.Weight) && assert.NotNil(t, set.Reps) {
+				assert.Equal(t, 60.0, *set.Weight)
+				assert.Equal(t, 8, *set.Reps)
+			}
+		})
+	}
+}
+
+// HEV-373: a value that cannot be read keeps the session on its set, with the
+// reason and the typed text still on the screen.
+func TestSessionStaysOnTheSetWhenATypedValueCannotBeRead(t *testing.T) {
+	for _, key := range leaveKeys {
+		t.Run(key.name, func(t *testing.T) {
+			m, cmd := typeKeys(newMiddleSession(), "60,5").Update(key.msg)
+
+			assert.Nil(t, cmd)
+			assert.Contains(t, m.View(), "Cannot read weight")
+			assert.Contains(t, m.View(), "60,5")
+			session := m.(SessionModel)
+			assert.False(t, session.IsFinished())
+			assert.Len(t, session.GetExercises()[1].Sets, 3)
+			assert.False(t, session.GetExercises()[1].Sets[1].Complete)
+		})
+	}
+}
+
+// HEV-373: looking at a set without changing it does not log it.
+func TestSessionDoesNotCompleteAnUntouchedSet(t *testing.T) {
+	for _, key := range leaveKeys {
+		t.Run(key.name, func(t *testing.T) {
+			m, _ := newMiddleSession().Update(key.msg)
+			assert.False(t, m.(SessionModel).GetExercises()[1].Sets[1].Complete)
+		})
+	}
+}
+
+// HEV-373: an exercise is done when the values saved by f complete its last set,
+// and no longer done when n gives it another set to log.
+func TestSessionDoneFollowsTheSetsSavedWithoutEnter(t *testing.T) {
+	m := typeKeys(newTestSession("weight_reps"), "60\t8f")
+	assert.True(t, m.(SessionModel).GetExercises()[0].Done)
+
+	m = typeKeys(newTestSession("weight_reps"), "60\t8n")
+	assert.False(t, m.(SessionModel).GetExercises()[0].Done)
+}
+
+// HEV-373: a save can stay on the same set. Text typed after it is a new change,
+// also when it is what the set held before that save.
+func TestSessionSavesACorrectionAfterASaveThatStaysOnTheSet(t *testing.T) {
+	press := func(m tea.Model, keys ...tea.KeyType) tea.Model {
+		for _, key := range keys {
+			m, _ = m.Update(tea.KeyMsg{Type: key})
+		}
+		return m
+	}
+
+	t.Run("enter on the last set", func(t *testing.T) {
+		minute := 60
+		var m tea.Model = NewSessionModel("Workout", []ExerciseData{{
+			Template: api.ExerciseTemplate{Title: "Plank", Type: "duration"},
+			Sets:     []SetData{{DurationSeconds: &minute, Complete: true}},
+		}})
+		m = typeKeys(press(m, tea.KeyCtrlU), "90\r")
+		assert.Equal(t, 90, *m.(SessionModel).GetExercises()[0].Sets[0].DurationSeconds)
+
+		m = typeKeys(press(m, tea.KeyCtrlU), "1:00f")
+		assert.Equal(t, 60, *m.(SessionModel).GetExercises()[0].Sets[0].DurationSeconds)
+	})
+
+	t.Run("a, then esc in the search", func(t *testing.T) {
+		m := press(typeKeys(newMiddleSession(), "60\t8a"), tea.KeyEsc)
+		assert.NotNil(t, m.(SessionModel).GetExercises()[1].Sets[1].Weight)
+
+		m = press(m, tea.KeyCtrlU, tea.KeyTab, tea.KeyCtrlU)
+		set := typeKeys(m, "f").(SessionModel).GetExercises()[1].Sets[1]
+		assert.Nil(t, set.Weight)
+		assert.Nil(t, set.Reps)
+	})
+}

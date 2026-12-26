@@ -35,7 +35,8 @@ one during the workout. Press esc in the first search to cancel the workout.
 
 Each exercise asks for what it measures: weight and reps, time, distance in meters,
 floors or steps. Enter a time as m:ss, h:mm:ss or a number of seconds. A field you
-leave empty is not saved.
+leave empty is not saved. Press enter to save a set. Moving to another set or
+exercise, adding one, or finishing also saves the values you typed.
 
 Examples:
   hevycli workout start                           # Start blank workout
