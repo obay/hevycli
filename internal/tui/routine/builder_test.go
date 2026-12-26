@@ -11,6 +11,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -333,7 +334,7 @@ func TestBuilderClearsSaveErrorWhenLeavingConfirmScreen(t *testing.T) {
 	require.Contains(t, m.View(), "Error: no network")
 
 	m = press(m, tea.KeyEsc, 1)
-	assert.Contains(t, m.View(), "[s] save routine")
+	assert.Contains(t, m.View(), "[s] save")
 	assert.NotContains(t, m.View(), "Error:")
 
 	m = typeText(m, "s")
@@ -700,7 +701,7 @@ func TestBuilderListsShowNoHelpForDeadKeys(t *testing.T) {
 
 	for _, tt := range []struct{ name, view, item, help string }{
 		{"add exercise", addScreen, "Squat", "↑/↓ navigate • enter select • esc cancel"},
-		{"exercise list", exerciseScreen, "1. Bench Press", "↑/↓ navigate • [a] add exercise • [enter] edit • [d] delete • [s] save routine • [esc] back"},
+		{"exercise list", exerciseScreen, "1. Bench Press", "↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Contains(t, tt.view, tt.item)
@@ -709,6 +710,18 @@ func TestBuilderListsShowNoHelpForDeadKeys(t *testing.T) {
 				assert.NotContains(t, tt.view, dead)
 			}
 		})
+	}
+}
+
+// Bubble Tea cuts every line at the terminal width, so a help line wider than
+// a standard 80-column terminal hides its last keys.
+func TestBuilderExerciseListHelpFitsIn80Columns(t *testing.T) {
+	m := builderWithExercises(t, "Bench Press")
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	shown := lipgloss.NewStyle().MaxWidth(80).Render(m.View())
+	for _, key := range []string{"↑/↓", "[a]", "[enter]", "[d]", "[s]", "[esc] back"} {
+		assert.Contains(t, shown, key)
 	}
 }
 
