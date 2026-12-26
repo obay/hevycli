@@ -39,14 +39,20 @@ func runInit(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	fmt.Println("Welcome to hevycli configuration!")
-	fmt.Println()
-
 	existingCfg, err := config.LoadFile(cmdutil.ConfigPath(cmd))
+	addressCfg := cfg
 	if err == nil {
 		// Not prompted for, so keep it
 		cfg.API.BaseURL = existingCfg.API.BaseURL
+		addressCfg = existingCfg // knows the file to name in an error
 	}
+	// The key check needs the address, so do not ask for a key without one.
+	if err := cmdutil.CheckBaseURL(cmd, addressCfg); err != nil {
+		return err
+	}
+
+	fmt.Println("Welcome to hevycli configuration!")
+	fmt.Println()
 
 	// Ask before replacing any file, whatever it holds, because --config can
 	// name a file that is not a config.
