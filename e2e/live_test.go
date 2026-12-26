@@ -427,12 +427,53 @@ func (s *suite) statsProgress(t *testing.T) {
 		}
 		last = date
 	}
-	for _, metric := range []string{"volume", "reps", "1rm"} {
+	s.progressReps(t, name)
+	for _, metric := range []string{"volume", "1rm"} {
 		if got := str(s.json(t, "stats", "progress", name, "--metric", metric), "metric"); got != metric {
 			t.Errorf("--metric %s: the output names another metric", metric)
 		}
 	}
 	mustContain(t, "table", s.ok(t, "stats", "progress", name), last)
+}
+
+// progressReps checks that --metric reps is the most reps at the heaviest weight
+// of each local day, over the sets that have reps.
+func (s *suite) progressReps(t *testing.T, name string) {
+	type top struct{ kg, reps float64 }
+	want := map[string]top{}
+	for _, w := range s.workouts {
+		day := s.day(w, "start_time")
+		for _, ex := range list(w, "exercises") {
+			if !strings.Contains(strings.ToLower(str(ex.(object), "title")), strings.ToLower(name)) {
+				continue
+			}
+			for _, set := range list(ex.(object), "sets") {
+				kg, _ := set.(object)["weight_kg"].(float64)
+				reps, _ := set.(object)["reps"].(float64)
+				if best := want[day]; reps > 0 && (kg > best.kg || kg == best.kg && reps > best.reps) {
+					want[day] = top{kg, reps}
+				}
+			}
+		}
+	}
+	if len(want) == 0 {
+		return // no reps, so the command has nothing to plot
+	}
+
+	out := s.json(t, "stats", "progress", name, "--metric", "reps")
+	if str(out, "metric") != "reps" {
+		t.Error("--metric reps: the output names another metric")
+	}
+	points := objects(t, out, "data_points")
+	if len(points) != len(want) {
+		t.Errorf("--metric reps: %d data points, want one for each of the %d local days with reps", len(points), len(want))
+	}
+	for i, p := range points {
+		best, ok := want[str(p, "date")]
+		if v, _ := p["value"].(float64); !ok || v != best.reps {
+			t.Errorf("--metric reps: data point %d is not the most reps at the heaviest weight of a local day", i)
+		}
+	}
 }
 
 func (s *suite) statsRecords(t *testing.T) {
