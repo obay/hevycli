@@ -65,6 +65,80 @@ func TestStartFromRoutineKeepsSupersets(t *testing.T) {
 	}
 }
 
+// HEV-348: a set is logged and sent with the measurements its exercise's type
+// uses, and a field nobody entered is left out instead of sent as 0.
+func TestStartFromRoutineSendsWhatTheExerciseMeasures(t *testing.T) {
+	tests := []struct {
+		name         string
+		exerciseType string
+		keys         string
+		want         map[string]any
+	}{
+		{"duration as m:ss", "duration", "1:30\r", map[string]any{"duration_seconds": 90.0}},
+		{"duration as h:mm:ss", "duration", "1:02:03\r", map[string]any{"duration_seconds": 3723.0}},
+		{"duration in seconds", "duration", "45\r", map[string]any{"duration_seconds": 45.0}},
+		{"distance and duration", "distance_duration", "5000\t25:00\r", map[string]any{"distance_meters": 5000.0, "duration_seconds": 1500.0}},
+		{"only the distance entered", "distance_duration", "5000\r", map[string]any{"distance_meters": 5000.0}},
+		{"weight and duration", "weight_duration", "20\t0:40\r", map[string]any{"weight_kg": 20.0, "duration_seconds": 40.0}},
+		{"weight and distance", "short_distance_weight", "32.5\t40\r", map[string]any{"weight_kg": 32.5, "distance_meters": 40.0}},
+		{"floors", "floors_duration", "50\t10:00\r", map[string]any{"custom_metric": 50.0, "duration_seconds": 600.0}},
+		{"steps", "steps_duration", "800\t10:00\r", map[string]any{"custom_metric": 800.0, "duration_seconds": 600.0}},
+		{"weight and reps", "weight_reps", "61.25\t8\r", map[string]any{"weight_kg": 61.25, "reps": 8.0}},
+		{"only the reps entered", "reps_only", "\t12\r", map[string]any{"reps": 12.0}},
+		{"an entered 0", "weight_reps", "0\t5\r", map[string]any{"weight_kg": 0.0, "reps": 5.0}},
+		{"nothing entered", "weight_reps", "\r", map[string]any{}},
+		{"template no longer exists", "deleted", "60\t8\r", map[string]any{"weight_kg": 60.0, "reps": 8.0}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			sent := saveWorkoutFromRoutine(t, `
+				{"index":0,"title":"Exercise","exercise_template_id":"`+tt.exerciseType+`","sets":[{"index":0,"type":"normal"}]}`, tt.keys)
+
+			tt.want["type"] = "normal"
+			require.Len(t, sent, 1)
+			assert.Equal(t, []any{tt.want}, sent[0]["sets"])
+		})
+	}
+}
+
+// HEV-348: exercises of different types in one routine each keep their own fields.
+func TestStartFromRoutineMixesExerciseTypes(t *testing.T) {
+	sent := saveWorkoutFromRoutine(t, `
+		{"index":0,"title":"Bench Press","exercise_template_id":"weight_reps","sets":[{"index":0,"type":"warmup"}]},
+		{"index":1,"title":"Plank","exercise_template_id":"duration","sets":[{"index":0,"type":"normal"},{"index":1,"type":"normal"}]},
+		{"index":2,"title":"Running","exercise_template_id":"distance_duration","sets":[{"index":0,"type":"normal"}]}`,
+		"60\t8\r"+"1:00\r"+"45\r"+"3000\t15:00\r")
+
+	require.Len(t, sent, 3)
+	assert.Equal(t, []any{map[string]any{"type": "warmup", "weight_kg": 60.0, "reps": 8.0}}, sent[0]["sets"])
+	assert.Equal(t, []any{
+		map[string]any{"type": "normal", "duration_seconds": 60.0},
+		map[string]any{"type": "normal", "duration_seconds": 45.0},
+	}, sent[1]["sets"])
+	assert.Equal(t, []any{map[string]any{"type": "normal", "distance_meters": 3000.0, "duration_seconds": 900.0}}, sent[2]["sets"])
+}
+
+// HEV-348: without the exercise's type the session would log the wrong fields, so
+// a failed lookup stops the command before the workout starts.
+func TestStartFromRoutineFailsWhenAnExerciseCannotBeLoaded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasPrefix(r.URL.Path, "/exercise_templates/") {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"routine":{"id":"r1","title":"Core","exercises":[
+			{"index":0,"title":"Plank","exercise_template_id":"A","sets":[{"index":0,"type":"normal"}]}]}}`)
+	}))
+	defer srv.Close()
+
+	_, err := runRoutineSession(api.NewClient("k", api.WithBaseURL(srv.URL)), "r1",
+		tea.WithInput(strings.NewReader("f")), tea.WithOutput(io.Discard))
+
+	require.ErrorIs(t, err, api.ErrInvalidAPIKey)
+	assert.ErrorContains(t, err, `failed to load exercise "Plank"`)
+}
+
 // saveWorkoutFromRoutine starts a workout from a routine with the given exercises
 // JSON, types keys into the session, finishes and saves it, and returns the
 // exercises that were sent. Each Enter ("\r") in keys completes a set and moves to
