@@ -214,6 +214,8 @@ hevycli workout list
 hevycli workout list --output json
 ```
 
+The times of workouts, routines and folders are in UTC. A time that Hevy did not send is left out.
+
 ### Plain (pipe-delimited)
 
 ```bash

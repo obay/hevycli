@@ -9,16 +9,17 @@ import (
 	"time"
 )
 
-// Workout represents a workout session
+// Workout represents a workout session. As in Routine and RoutineFolder, a time
+// the API did not send is zero, and omitzero leaves it out of JSON output.
 type Workout struct {
 	ID          string     `json:"id"`
 	Title       string     `json:"title"`
 	Description string     `json:"description,omitempty"`
 	RoutineID   *string    `json:"routine_id,omitempty"`
-	StartTime   time.Time  `json:"start_time"`
-	EndTime     time.Time  `json:"end_time"`
-	CreatedAt   time.Time  `json:"created_at"`
-	UpdatedAt   time.Time  `json:"updated_at"`
+	StartTime   time.Time  `json:"start_time,omitzero"`
+	EndTime     time.Time  `json:"end_time,omitzero"`
+	CreatedAt   time.Time  `json:"created_at,omitzero"`
+	UpdatedAt   time.Time  `json:"updated_at,omitzero"`
 	Exercises   []Exercise `json:"exercises"`
 }
 
@@ -133,8 +134,8 @@ type Routine struct {
 	ID        string     `json:"id"`
 	Title     string     `json:"title"`
 	FolderID  *int       `json:"folder_id,omitempty"`
-	CreatedAt time.Time  `json:"created_at"`
-	UpdatedAt time.Time  `json:"updated_at"`
+	CreatedAt time.Time  `json:"created_at,omitzero"`
+	UpdatedAt time.Time  `json:"updated_at,omitzero"`
 	Exercises []Exercise `json:"exercises"`
 }
 
@@ -143,8 +144,8 @@ type RoutineFolder struct {
 	ID        int       `json:"id"`
 	Title     string    `json:"title"`
 	Index     int       `json:"index"`
-	CreatedAt time.Time `json:"created_at"`
-	UpdatedAt time.Time `json:"updated_at"`
+	CreatedAt time.Time `json:"created_at,omitzero"`
+	UpdatedAt time.Time `json:"updated_at,omitzero"`
 }
 
 // ExerciseTemplate represents an exercise definition from the Hevy database
