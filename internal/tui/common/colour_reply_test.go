@@ -60,6 +60,14 @@ func TestNewProgramIgnoresSplitColourReply(t *testing.T) {
 		})
 	}
 
+	t.Run("escape with the second part", func(t *testing.T) {
+		var keys string
+		ttytest.Run(t, func() { keys = pressedKeys() },
+			ttytest.Step{Wait: "ready", Keys: reply[:1], Pause: 5 * time.Millisecond, Rest: reply[1:] + "\x1b"},
+			ttytest.Step{Wait: "1 keys", Keys: "k\r"})
+		assert.Equal(t, "esc k", keys)
+	})
+
 	t.Run("second part much later", func(t *testing.T) {
 		var keys string
 		ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{
