@@ -1,10 +1,12 @@
 package config
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 
 	"github.com/spf13/viper"
@@ -20,6 +22,11 @@ type Config struct {
 	// its mode lets group or others read it; otherwise it is empty. It is
 	// never saved.
 	ExposedFile string `mapstructure:"-" yaml:"-"`
+
+	// UnknownSettings names what the config file holds besides hevycli's own
+	// settings, sorted, such as "services" or "display.theme". SaveTo would
+	// lose them. It is never saved.
+	UnknownSettings []string `mapstructure:"-" yaml:"-"`
 
 	// outputFormatSource is where Load found Display.OutputFormat: the name
 	// of an environment variable, or the path of the config file.
@@ -127,8 +134,17 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 
 	// Read config file (ignore if not found)
 	exposedFile := ""
+	var unknown []string
 	if readFile {
-		if err := v.ReadInConfig(); err != nil && !os.IsNotExist(err) {
+		data, err := os.ReadFile(cfgFile)
+		if err != nil && !os.IsNotExist(err) {
+			return nil, fmt.Errorf("failed to read config: %w", err)
+		}
+		settings := append(v.AllKeys(), "api.key") // the only one without a default
+		if err := v.ReadConfig(bytes.NewReader(data)); err != nil {
+			return nil, fmt.Errorf("failed to read config: %w", err)
+		}
+		if unknown, err = unknownSettings(data, settings); err != nil {
 			return nil, fmt.Errorf("failed to read config: %w", err)
 		}
 		// Before the environment is bound, so this is the key in the file
@@ -153,7 +169,7 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 	}
 
 	// Unmarshal into Config struct
-	cfg := &Config{ExposedFile: exposedFile, outputFormatSource: formatSource}
+	cfg := &Config{ExposedFile: exposedFile, UnknownSettings: unknown, outputFormatSource: formatSource}
 	if err := v.Unmarshal(cfg); err != nil {
 		return nil, fmt.Errorf("failed to parse config: %w", err)
 	}
@@ -169,6 +185,43 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// unknownSettings returns the sorted names of what the YAML in data holds that
+// is not in settings. Like viper, it ignores case and reads "api.key: x" as
+// key in the api section. An unknown section is named once, not per setting.
+func unknownSettings(data []byte, settings []string) ([]string, error) {
+	var root map[string]any
+	if err := yaml.Unmarshal(data, &root); err != nil {
+		return nil, err
+	}
+
+	known := map[string]bool{}
+	sections := map[string]bool{}
+	for _, name := range settings {
+		known[name] = true
+		section, _, _ := strings.Cut(name, ".")
+		sections[section] = true
+	}
+
+	var unknown []string
+	for name, value := range root {
+		lower := strings.ToLower(name)
+		section, isSection := value.(map[string]any)
+		switch {
+		case known[lower], sections[lower] && value == nil:
+		case sections[lower] && isSection:
+			for key := range section {
+				if !known[lower+"."+strings.ToLower(key)] {
+					unknown = append(unknown, name+"."+key)
+				}
+			}
+		default:
+			unknown = append(unknown, name)
+		}
+	}
+	sort.Strings(unknown)
+	return unknown, nil
 }
 
 // outputFormatSource returns the environment variable that sets the output
