@@ -116,8 +116,8 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	if m.searchFocus {
 		msg = common.AsText(msg)
-	} else {
-		msg = common.WordAsText(msg)
+	} else if key, ok := msg.(tea.KeyMsg); ok && key.Type == tea.KeyRunes && len(key.Runes) > 1 && !key.Alt {
+		return m.handleLetters(key)
 	}
 
 	switch msg := msg.(type) {
@@ -201,6 +201,36 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	}
 
 	return m, tea.Batch(cmds...)
+}
+
+// handleLetters processes several letters that arrived as one message while the
+// search box is closed: keys pressed quickly, or one held down. Each letter acts
+// as its own key press, so those after "/" are typed into the search box. Pasted
+// text does nothing, and neither does text that spells a key's name.
+func (m TableModel) handleLetters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
+	if msg.Paste || isKeyName(string(msg.Runes)) {
+		return m, nil
+	}
+
+	var model tea.Model = m
+	var cmds []tea.Cmd
+	for _, r := range msg.Runes {
+		var cmd tea.Cmd
+		model, cmd = model.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{r}})
+		cmds = append(cmds, cmd)
+	}
+	return model, tea.Batch(cmds...)
+}
+
+// isKeyName reports whether text is the name of a key, such as "esc" or "ctrl+c".
+func isKeyName(text string) bool {
+	// Bubble Tea numbers its keys from KeyF20, the lowest, to KeyBackspace.
+	for t := tea.KeyF20; t <= tea.KeyBackspace; t++ {
+		if t != tea.KeyRunes && text == (tea.Key{Type: t}).String() {
+			return true
+		}
+	}
+	return false
 }
 
 // filterExercises filters exercises based on search input and puts the cursor on
