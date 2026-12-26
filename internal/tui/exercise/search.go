@@ -175,36 +175,10 @@ var errorLayouts = []searchLayout{
 }
 
 // fitError returns the highest layout that fits in the terminal with the load
-// error, and the error's text. Where no layout fits all of its lines, the text
-// ends in "…" and has the lines that fit: Run returns the whole error.
+// error, and the lines of the error that fit.
 func (m SearchModel) fitError() (searchLayout, string) {
-	text := "Error: " + output.SanitizeLines(strings.TrimSpace(m.err.Error()))
-	if m.height <= 0 {
-		return errorLayouts[0], text
-	}
-
-	lines := strings.Split(text, "\n")
 	helpLines := lipgloss.Height(common.JoinHelp(m.helpKeys(false), m.width))
-	var layout searchLayout
-	for _, layout = range errorLayouts {
-		if layout.around(helpLines)+len(lines) <= m.height {
-			return layout, text
-		}
-	}
-
-	if layout.around(helpLines) >= m.height {
-		layout = searchLayout{} // the help leaves no line for the error
-	}
-	room := max(1, m.height-layout.around(helpLines))
-	if room >= len(lines) {
-		return layout, text
-	}
-	const more = " …"
-	last := lines[room-1]
-	if width := m.width - lipgloss.Width(more); width > 0 {
-		last = lipgloss.NewStyle().MaxWidth(width).Render(last)
-	}
-	return layout, strings.Join(append(lines[:room-1], last+more), "\n")
+	return fitLoadError(m.err, errorLayouts, helpLines, m.width, m.height)
 }
 
 // NewPickerModel creates a search over exercises that are already loaded, to run
