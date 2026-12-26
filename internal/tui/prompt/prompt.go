@@ -101,11 +101,26 @@ func (m textInputModel) boxed() bool {
 	return m.width <= 0 || m.width >= minBoxedWidth
 }
 
+// textBoxStyle is the box around the text prompt.
+var textBoxStyle = lipgloss.NewStyle().
+	Border(lipgloss.RoundedBorder()).
+	BorderForeground(common.PrimaryColor).
+	Padding(1, 2)
+
+// room is how many columns the terminal has for the prompt's own lines, inside the
+// box where there is one. A terminal with no size reports 0 columns, and so does room.
+func (m textInputModel) room() int {
+	if m.width > 0 && m.boxed() {
+		return m.width - textBoxStyle.GetHorizontalFrameSize()
+	}
+	return m.width
+}
+
 // fitTextInput gives the typed text the columns the terminal has room for.
 func (m *textInputModel) fitTextInput() {
-	columns := m.width
+	columns := m.room()
 	if m.boxed() {
-		columns -= 7 // border, padding, and one spare
+		columns-- // one spare
 	}
 	common.FitTextInput(&m.textInput, columns, 60)
 }
@@ -118,7 +133,7 @@ func (m textInputModel) View() string {
 		Bold(true).
 		Foreground(common.PrimaryColor).
 		MarginBottom(1).
-		Render(m.title)
+		Render(common.CutLine(m.title, m.room()))
 
 	b.WriteString(titleBox)
 	b.WriteString("\n\n")
@@ -128,7 +143,7 @@ func (m textInputModel) View() string {
 	b.WriteString("\n\n")
 
 	// Help text
-	helpText := common.HelpStyle.Render(m.help + " • esc cancel")
+	helpText := common.HelpStyle.Render(common.JoinHelp([]string{m.help, "esc cancel"}, m.room()))
 	b.WriteString(helpText)
 
 	if !m.boxed() {
@@ -136,11 +151,7 @@ func (m textInputModel) View() string {
 	}
 
 	// Wrap in a box
-	return lipgloss.NewStyle().
-		Border(lipgloss.RoundedBorder()).
-		BorderForeground(common.PrimaryColor).
-		Padding(1, 2).
-		Render(b.String())
+	return textBoxStyle.Render(b.String())
 }
 
 // SelectOption represents an option in a selection list
