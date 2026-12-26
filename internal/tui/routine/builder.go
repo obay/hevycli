@@ -716,7 +716,13 @@ func (m BuilderModel) renderAddExerciseMode() string {
 		b.WriteString("\n")
 	}
 
-	b.WriteString(common.HelpStyle.Render("↑/↓ navigate • enter select • esc cancel"))
+	help := "esc cancel"
+	if len(m.filteredTempls) > 0 {
+		// While loading, after a load error and without a match there is no row
+		// to move to or select.
+		help = "↑/↓ navigate • enter select • " + help
+	}
+	b.WriteString(common.HelpStyle.Render(help))
 
 	return b.String()
 }
