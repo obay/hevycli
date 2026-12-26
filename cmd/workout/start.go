@@ -141,6 +141,10 @@ func runRoutineSession(client *api.Client, routineID string, opts ...tea.Program
 	if err != nil {
 		return nil, fmt.Errorf("failed to load routine: %w", err)
 	}
+	// The session cannot add an exercise, so it would have nothing to log.
+	if len(routine.Exercises) == 0 {
+		return nil, cmdutil.InvalidInputf("routine %q has no exercises to log; add one to it in Hevy, or start a blank workout without --routine", routine.Title)
+	}
 	types, err := loadExerciseTypes(client, routine)
 	if err != nil {
 		return nil, err
