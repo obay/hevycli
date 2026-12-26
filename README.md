@@ -171,6 +171,8 @@ hevycli stats records             # View personal records
 hevycli stats records --exercise "Bench"  # Filter by exercise
 ```
 
+Every `stats` command fetches your whole workout history first. A workout saved in the app meanwhile never makes another one count twice, but one deleted meanwhile can make another one go missing. If the number of pages changes during the fetch, it starts again once; if it changes again, the command fails and prints no numbers, so run it again.
+
 ### Configuration
 
 ```bash
