@@ -1,10 +1,12 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -105,6 +107,53 @@ func TestInteractiveConfigSetSavesTheAnswers(t *testing.T) {
 	saved, err := os.ReadFile(filepath.Join(home, ".hevycli", "config.yaml"))
 	require.NoError(t, err)
 	assert.Contains(t, string(saved), "units: imperial")
+}
+
+// keysInHelp returns the keys that the help of config set lists, in order.
+func keysInHelp(t *testing.T) []string {
+	t.Helper()
+	_, list, found := strings.Cut(setCmd.Long, "Available keys:\n")
+	require.True(t, found, "the help has no list of keys")
+	list, _, found = strings.Cut(list, "\n\n")
+	require.True(t, found, "the list of keys in the help has no end")
+	var keys []string
+	for _, line := range strings.Split(list, "\n") {
+		fields := strings.Fields(line)
+		require.NotEmpty(t, fields)
+		keys = append(keys, fields[0])
+	}
+	return keys
+}
+
+// HEV-123: the list of keys did not offer base-url, which the help lists.
+func TestInteractiveConfigSetOffersEveryKeyInTheHelp(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+	answerPrompts(t, "")
+	var offered []string
+	cancelled := errors.New("cancelled")
+	selectPrompt = func(_ string, options []prompt.SelectOption, _ string) (*prompt.SelectOption, error) {
+		for _, o := range options {
+			offered = append(offered, o.ID)
+		}
+		return nil, cancelled
+	}
+
+	require.ErrorIs(t, setCmd.RunE(setCmd, nil), cancelled)
+
+	assert.Equal(t, keysInHelp(t), offered)
+}
+
+func TestInteractiveConfigSetSavesABaseURLPickedInTheList(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	shown := answerPrompts(t, "http://localhost:8080", "base-url")
+
+	require.NoError(t, setCmd.RunE(setCmd, nil))
+
+	assert.Equal(t, []string{"Select configuration key", "Enter base-url"}, *shown)
+	saved, err := os.ReadFile(filepath.Join(home, ".hevycli", "config.yaml"))
+	require.NoError(t, err)
+	assert.Contains(t, string(saved), "base_url: http://localhost:8080\n")
 }
 
 // HEV-120: config set with only a key ignored the key and asked for it again.
