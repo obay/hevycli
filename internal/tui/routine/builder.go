@@ -719,7 +719,8 @@ func (m BuilderModel) View() string {
 //
 // Nothing that comes back in a higher terminal takes rows from the exercises: a
 // text returns when the screen with it shows as many as the highest screen that
-// has no room for it. Until then the rows it needs more stay empty.
+// has no room for it. Until then the rows it needs more stay empty. The blank lines
+// of the add-exercise screen wait a little longer: see leaveOut.
 func (m BuilderModel) fitted() BuilderModel {
 	m.omit = omitNothing
 	m.wrapped = map[wrapKey]string{}
@@ -742,7 +743,14 @@ func (m BuilderModel) leaveOut() BuilderModel {
 	lowest.height = 1
 	lower := m
 	lower.omit++
-	lower.height = min(m.height, lipgloss.Height(lowest.renderScreen())-1)
+	lower.height = lipgloss.Height(lowest.renderScreen()) - 1
+	if m.mode == ModeAddExercise && m.omit == omitNothing {
+		// The blank lines of this screen wait for the rows of one more exercise.
+		// Where they only just fit, they would take the place of an exercise.
+		delegate := exerciseDelegate()
+		lower.height += delegate.Height() + delegate.Spacing()
+	}
+	lower.height = min(m.height, lower.height)
 	if room >= lower.height {
 		return m // each exercise takes at least a row
 	}
