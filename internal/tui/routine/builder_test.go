@@ -1103,3 +1103,113 @@ func TestBuilderScreensPrintNoControlCharacters(t *testing.T) {
 		})
 	}
 }
+
+// confirmingBuilder returns a builder on the confirm screen of a routine named
+// "Push" with total exercises, titled "Exercise 1" and so on.
+func confirmingBuilder(t *testing.T, total, width, height int) tea.Model {
+	t.Helper()
+	titles := make([]string, total)
+	for i := range titles {
+		titles[i] = fmt.Sprintf("Exercise %d", i+1)
+	}
+	m := builderWithExercises(t, titles...)
+	m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+	m = typeText(m, "s")
+	require.Contains(t, m.View(), "Save Routine?")
+	return m
+}
+
+// assertConfirmScreenFits checks that Bubble Tea has no line to drop, and that
+// everything around the exercises is there.
+func assertConfirmScreenFits(t *testing.T, m tea.Model, total, height int) {
+	t.Helper()
+	view := m.View()
+	assert.LessOrEqual(t, lipgloss.Height(view), height, "the screen must not be higher than the terminal:\n%s", view)
+	for _, text := range []string{"Create Routine", "Save Routine?", "Push", fmt.Sprintf("Exercises: %d", total), "enter confirm", "esc cancel"} {
+		assert.Contains(t, view, text)
+	}
+}
+
+// HEV-493: Bubble Tea drops the top lines of a screen higher than the terminal,
+// so the confirm screen must shorten its exercises, and let the user reach all
+// of them.
+func TestBuilderConfirmScreenFitsTerminal(t *testing.T) {
+	for _, tc := range []struct{ total, width, height int }{
+		{13, 80, 24},
+		{20, 80, 24},
+		{50, 80, 24},
+		{20, 14, 30}, // every exercise takes two lines
+	} {
+		t.Run(fmt.Sprintf("%d exercises at %dx%d", tc.total, tc.width, tc.height), func(t *testing.T) {
+			m := confirmingBuilder(t, tc.total, tc.width, tc.height)
+			assertConfirmScreenFits(t, m, tc.total, tc.height)
+			assert.Contains(t, m.View(), " 1. ", "the list starts at the first exercise")
+			assert.Contains(t, m.View(), "↓ more")
+			assert.NotContains(t, m.View(), "↑ more")
+
+			seen := map[int]bool{}
+			for range 2 * tc.total {
+				for i := 1; i <= tc.total; i++ {
+					if strings.Contains(m.View(), fmt.Sprintf(" %d. ", i)) {
+						seen[i] = true
+					}
+				}
+				m = press(m, tea.KeyDown, 1)
+				assertConfirmScreenFits(t, m, tc.total, tc.height)
+			}
+			assert.Len(t, seen, tc.total, "↓ must reach every exercise")
+			assert.Contains(t, m.View(), "↑ more")
+			assert.NotContains(t, m.View(), "↓ more")
+
+			// Presses past the end are not counted: one ↑ scrolls back at once.
+			end := m.View()
+			m = press(m, tea.KeyUp, 1)
+			assert.NotEqual(t, end, m.View())
+			m = press(m, tea.KeyUp, 2*tc.total)
+			assert.Contains(t, m.View(), " 1. ")
+			assert.NotContains(t, m.View(), "↑ more")
+		})
+	}
+}
+
+// Exercises that all fit are shown as they are, without an offer to scroll. A
+// terminal with no size cuts nothing, so there all of them show.
+func TestBuilderConfirmScreenDoesNotScrollWhenAllFits(t *testing.T) {
+	for _, tc := range []struct{ total, width, height int }{{12, 80, 24}, {50, 0, 0}} {
+		m := confirmingBuilder(t, tc.total, tc.width, tc.height)
+		before := m.View()
+		assert.Contains(t, before, " 1. Exercise 1 ")
+		assert.Contains(t, before, fmt.Sprintf("%d. Exercise %d ", tc.total, tc.total))
+		assert.NotContains(t, before, "more")
+		assert.NotContains(t, before, "scroll")
+		assert.Equal(t, before, press(m, tea.KeyDown, 1).View())
+	}
+}
+
+// The error of a failed save takes room too, and a resize changes the room.
+func TestBuilderConfirmScreenFitsAfterFailedSaveAndResize(t *testing.T) {
+	m := confirmingBuilder(t, 20, 80, 24)
+	m = press(m, tea.KeyDown, 40)
+	m = press(m, tea.KeyEnter, 1)
+	m, _ = m.Update(errMsg{err: fmt.Errorf("no network")})
+	assert.Contains(t, m.View(), "Error: no network")
+	assertConfirmScreenFits(t, m, 20, 24)
+
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+	assertConfirmScreenFits(t, m, 20, 30)
+	assert.Contains(t, m.View(), "20. Exercise 20 ", "a higher terminal leaves no gap below the last exercise")
+
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 60})
+	assert.Contains(t, m.View(), " 1. Exercise 1 ")
+	assert.NotContains(t, m.View(), "more")
+}
+
+// A confirm screen opened again starts at the first exercise.
+func TestBuilderConfirmScreenOpensAtFirstExercise(t *testing.T) {
+	m := confirmingBuilder(t, 20, 80, 24)
+	m = press(m, tea.KeyDown, 40)
+	require.NotContains(t, m.View(), " 1. Exercise 1 ")
+	m = press(m, tea.KeyEsc, 1)
+	m = typeText(m, "s")
+	assert.Contains(t, m.View(), " 1. Exercise 1 ")
+}
