@@ -128,7 +128,8 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	ni.Width = 40
 	ni.PromptStyle = common.FocusedStyle
 
-	// Exercise list for routine
+	// Exercise list for routine. Both lists hide their own help line: it names
+	// keys the builder does not pass on, and each screen has a help line.
 	delegate := list.NewDefaultDelegate()
 	delegate.Styles.SelectedTitle = common.SelectedItemStyle
 	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
@@ -137,6 +138,7 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	el.Title = "Exercises"
 	el.SetShowStatusBar(false)
 	el.SetFilteringEnabled(false)
+	el.SetShowHelp(false)
 	el.Styles.Title = common.SubtitleStyle
 
 	// Template list for adding exercises
@@ -144,6 +146,7 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	tl.Title = "Select Exercise"
 	tl.SetShowStatusBar(true)
 	tl.SetFilteringEnabled(false)
+	tl.SetShowHelp(false)
 	tl.Styles.Title = common.TitleStyle
 
 	return BuilderModel{
