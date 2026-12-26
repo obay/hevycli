@@ -37,7 +37,8 @@ Available keys:
 
 In a terminal, hevycli asks for the key or value that you leave out.
 
-A config file with settings that hevycli does not know is left unchanged.
+A config file with settings that hevycli does not know, or with more
+than one YAML document, is left unchanged.
 
 Examples:
   hevycli config set api-key your-api-key-here
@@ -69,11 +70,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to load config: %w", err)
 	}
 
-	// Saving would lose these. They also mean that the file may belong to
-	// another program, because --config can name any file.
-	if len(cfg.UnknownSettings) > 0 {
-		err := fmt.Errorf("%s was not changed: it has settings that hevycli does not know and would remove: %s\n\nIf it is a hevycli config, delete them from it first; otherwise name another file with --config",
-			cfgPath, strings.Join(cfg.UnknownSettings, ", "))
+	if err := checkNothingLost(cfg, cfgPath); err != nil {
 		if cmdutil.ConfigPath(cmd) != "" {
 			return cmdutil.InvalidInput(err)
 		}
@@ -163,6 +160,20 @@ func runSet(cmd *cobra.Command, args []string) error {
 	}
 
 	fmt.Printf("Set %s successfully\n", key)
+	return nil
+}
+
+// checkNothingLost returns an error if saving cfg would remove something from
+// the file at path that hevycli does not read. Such a file may belong to another
+// program, because --config can name any file.
+func checkNothingLost(cfg *config.Config, path string) error {
+	if cfg.MultipleDocuments {
+		return fmt.Errorf("%s was not changed: it has more than one YAML document, and hevycli reads only the first and would remove the others\n\nIf it is a hevycli config, delete the others from it first; otherwise name another file with --config", path)
+	}
+	if len(cfg.UnknownSettings) > 0 {
+		return fmt.Errorf("%s was not changed: it has settings that hevycli does not know and would remove: %s\n\nIf it is a hevycli config, delete them from it first; otherwise name another file with --config",
+			path, strings.Join(cfg.UnknownSettings, ", "))
+	}
 	return nil
 }
 
