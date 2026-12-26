@@ -132,6 +132,41 @@ func TestBaseURLFromEnvironmentWins(t *testing.T) {
 	assert.Equal(t, []string{testAPIKey}, fromEnv.requestKeys())
 }
 
+// HEV-365: request paths start with a slash, so a base URL that ends in one
+// must not lead to /v1//workouts/count, which the Hevy API answers with 404.
+// Today resty trims the slash; this test keeps that true.
+func TestBaseURLMayEndInASlash(t *testing.T) {
+	for source, setUp := range map[string]func(t *testing.T, address string) *cli{
+		"config file": newCLI,
+		"environment": func(t *testing.T, address string) *cli {
+			c := newCLI(t, "https://file.example.invalid/v1")
+			c.env = []string{"HEVYCLI_API_BASE_URL=" + address}
+			return c
+		},
+		"config set": func(t *testing.T, address string) *cli {
+			c := newCLI(t, "https://file.example.invalid/v1")
+			res := c.run("config", "set", "base-url", address)
+			require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+			return c
+		},
+	} {
+		t.Run(source, func(t *testing.T) {
+			t.Parallel()
+			server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != "/v1/workouts/count" {
+					t.Errorf("path = %q, want /v1/workouts/count", r.URL.Path)
+				}
+				respond(http.StatusOK, `{"workout_count":7}`)(w, r)
+			})
+
+			res := setUp(t, server.URL+"/v1/").run("workout", "count", "-o", "json")
+
+			assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+			assert.Contains(t, res.stdout, "7")
+		})
+	}
+}
+
 // An empty base_url means the default API, not a request without a host.
 func TestEmptyBaseURLMeansDefault(t *testing.T) {
 	res := newCLI(t, `""`).run("config", "show")
