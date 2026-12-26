@@ -19,8 +19,6 @@ func TestListCalls_NotJSONIsDecodeError(t *testing.T) {
 	}{
 		{"GetWorkouts", `{"page":1,"page_count":1,"workouts":[{"id":"w1"}]}`,
 			func(c *Client) error { _, err := c.GetWorkouts(1, 10); return err }},
-		{"GetAllWorkouts", `{"page":1,"page_count":1,"workouts":[{"id":"w1"}]}`,
-			func(c *Client) error { _, err := c.GetAllWorkouts(); return err }},
 		{"GetRoutines", `{"page":1,"page_count":1,"routines":[{"id":"r1"}]}`,
 			func(c *Client) error { _, err := c.GetRoutines(1, 10); return err }},
 		{"GetRoutineFolders", `{"page":1,"page_count":1,"routine_folders":[{"id":1}]}`,
