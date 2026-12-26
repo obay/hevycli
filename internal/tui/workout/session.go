@@ -531,17 +531,13 @@ func (m SessionModel) View() string {
 	b.WriteString(common.HeaderStyle.Width(m.width - 2).Render(header))
 	b.WriteString("\n\n")
 
-	// Exercise list (left panel)
-	exerciseList := m.renderExerciseList()
-
-	// Current exercise detail (right panel)
-	exerciseDetail := m.renderExerciseDetail()
-
-	// Layout
-	leftPanel := lipgloss.NewStyle().Width(25).Render(exerciseList)
-	rightPanel := lipgloss.NewStyle().Width(m.detailWidth()).Render(exerciseDetail)
-
-	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top, leftPanel, rightPanel))
+	// Current exercise detail, right of the exercise list if there is room for both
+	panel := lipgloss.NewStyle().Width(m.detailWidth()).Render(m.renderExerciseDetail())
+	if m.showsExerciseList() {
+		exerciseList := lipgloss.NewStyle().Width(exerciseListWidth).Render(m.renderExerciseList())
+		panel = lipgloss.JoinHorizontal(lipgloss.Top, exerciseList, panel)
+	}
+	b.WriteString(panel)
 
 	// Help bar
 	b.WriteString("\n\n")
@@ -585,9 +581,29 @@ func (m SessionModel) renderExerciseList() string {
 	return b.String()
 }
 
-// detailWidth is the width of the exercise detail beside the exercise list
+const (
+	exerciseListWidth = 25
+	// minDetailWidth holds the sets table with two measurements, and the longest
+	// field with its label and value on one line.
+	minDetailWidth = 45
+)
+
+// showsExerciseList says whether the exercise list fits beside the detail. A
+// terminal with no size reports 0 columns, and Bubble Tea does not cut its lines.
+func (m SessionModel) showsExerciseList() bool {
+	return m.width <= 0 || m.width >= exerciseListWidth+minDetailWidth
+}
+
+// detailWidth is the width of the exercise detail: beside the exercise list, or
+// the whole terminal without it. 0 means that the terminal has no known size.
 func (m SessionModel) detailWidth() int {
-	return m.width - 30
+	if m.width <= 0 {
+		return 0
+	}
+	if !m.showsExerciseList() {
+		return m.width
+	}
+	return max(minDetailWidth, m.width-exerciseListWidth-5)
 }
 
 // renderExerciseDetail renders the current exercise detail
