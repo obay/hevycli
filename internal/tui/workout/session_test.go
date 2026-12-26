@@ -701,7 +701,8 @@ func TestSessionHelpShowsAKeyWiderThanTheTerminal(t *testing.T) {
 
 	for width := 8; width < 14; width++ { // the longest word takes 8 columns
 		t.Run(fmt.Sprintf("%d columns", width), func(t *testing.T) {
-			m, _ := session.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+			// High enough for the blank line above the help bar.
+			m, _ := session.Update(tea.WindowSizeMsg{Width: width, Height: 60})
 			screen := m.View()
 			help := screen[strings.LastIndex(screen, "\n\n")+2:]
 			for _, line := range strings.Split(help, "\n") {
