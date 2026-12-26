@@ -168,10 +168,14 @@ const (
 	searchListHeight = 15
 )
 
-// selectHeight is that height for the select list: it grows with the number of
-// options, up to 20 lines.
+// selectHeight is that height for the select list: it has room for all options,
+// up to 5. With more, the prompt would not fit a terminal of 24 rows.
 func selectHeight(options int) int {
-	return min(options*3+4, 20)
+	const (
+		optionLines = 3 // name, description and a blank line
+		otherLines  = 6 // title, page dots and key help, with their blank lines
+	)
+	return min(options, 5)*optionLines + otherLines
 }
 
 // Select prompts the user to select from a list of options
