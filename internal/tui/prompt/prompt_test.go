@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -169,6 +170,45 @@ func TestSearchSelectShowsNoHelpForDeadKeys(t *testing.T) {
 	assert.Contains(t, view, "Pick one • ↑/↓ navigate • enter select • esc cancel")
 	for _, dead := range []string{"q quit", "? more", "↑/k up", "↓/j down"} {
 		assert.NotContains(t, view, dead)
+	}
+}
+
+// HEV-441: without an option on screen, the arrows and enter do nothing, so the
+// help line offers them only while the list has rows.
+func TestSearchSelectHelpOffersRowKeysOnlyWithRows(t *testing.T) {
+	loaded := optionsLoadedMsg{options: []SelectOption{{ID: "1", Title: "Legs"}}}
+	backspace := tea.KeyMsg{Type: tea.KeyBackspace}
+	const (
+		noRows   = "Pick one • esc cancel"
+		withRows = "Pick one • ↑/↓ navigate • enter select • esc cancel"
+	)
+	tests := []struct {
+		name string
+		msgs []tea.Msg
+		want string
+	}{
+		{"loading", nil, noRows},
+		{"text typed while loading", []tea.Msg{typed("legs")}, noRows},
+		{"load error", []tea.Msg{loadErrMsg{err: errors.New("no network")}}, noRows},
+		{"nothing to pick", []tea.Msg{optionsLoadedMsg{}}, noRows},
+		{"no match", []tea.Msg{loaded, typed("x")}, noRows},
+		{"loaded", []tea.Msg{loaded}, withRows},
+		{"search without a match deleted", []tea.Msg{loaded, typed("x"), backspace}, withRows},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = newSearchSelectModel(SearchSelectConfig{Help: "Pick one"})
+			for _, msg := range tt.msgs {
+				m, _ = m.Update(msg)
+			}
+
+			lines := strings.Split(strings.TrimSpace(m.View()), "\n")
+			assert.Equal(t, tt.want, strings.TrimSpace(lines[len(lines)-1]))
+
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			assert.Equal(t, tt.want == withRows, m.(searchSelectModel).selected != nil,
+				"enter selects exactly when the help line offers it")
+		})
 	}
 }
 
