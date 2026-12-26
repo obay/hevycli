@@ -8,6 +8,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
@@ -136,7 +137,7 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 	exposedFile := ""
 	var unknown []string
 	if readFile {
-		data, err := os.ReadFile(cfgFile)
+		data, err := readOnce(cfgFile)
 		if err != nil && !os.IsNotExist(err) {
 			return nil, fmt.Errorf("failed to read config: %w", err)
 		}
@@ -185,6 +186,25 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 	}
 
 	return cfg, nil
+}
+
+// filesRead holds the content of each config file read so far, by path.
+var filesRead sync.Map
+
+// readOnce returns the content of the file at path, and reads it only the first
+// time. A command loads its config more than once, but a pipe, such as
+// --config <(op inject ...), gives its content only once and is empty after
+// that. SaveTo makes the next call read the file again.
+func readOnce(path string) ([]byte, error) {
+	if data, ok := filesRead.Load(path); ok {
+		return data.([]byte), nil
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	filesRead.Store(path, data)
+	return data, nil
 }
 
 // unknownSettings returns the sorted names of what the YAML in data holds that
@@ -244,12 +264,14 @@ func isFile(path string) bool {
 
 // readableByOthers reports whether the mode of the file at path lets group or
 // others read it. Windows has no such mode bits, so there it is always false.
+// It is also false for anything but a regular file: a pipe does not keep the
+// key, and its mode is not the user's to change.
 func readableByOthers(path string) bool {
 	if runtime.GOOS == "windows" {
 		return false
 	}
 	info, err := os.Stat(path)
-	return err == nil && info.Mode().Perm()&0o044 != 0
+	return err == nil && info.Mode().IsRegular() && info.Mode().Perm()&0o044 != 0
 }
 
 // LoadFrom loads configuration from a specific file path
@@ -282,6 +304,7 @@ func SaveTo(cfg *Config, path string) error {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}
 
+	filesRead.Delete(path)
 	if err := writePrivate(path, data); err != nil {
 		return fmt.Errorf("failed to write config file: %w", err)
 	}

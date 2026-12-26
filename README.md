@@ -224,7 +224,7 @@ hevycli workout list --output plain
 
 ## Configuration
 
-Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass `--config <file>` to any command. The file is read as YAML, whatever its extension. It must exist, except for `config init` and `config set`, which create it. `config init` asks before it replaces an existing file. `config set` leaves a file unchanged, with an error, if it holds settings that hevycli does not know. An empty value, such as `--config "$UNSET"`, is an error.
+Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass `--config <file>` to any command. The file is read as YAML, whatever its extension. It can be a pipe, such as `--config <(op inject -i config.tpl.yaml)`, which keeps the API key out of files on disk. It must exist, except for `config init` and `config set`, which create it. `config init` asks before it replaces an existing file. `config set` leaves a file unchanged, with an error, if it holds settings that hevycli does not know. An empty value, such as `--config "$UNSET"`, is an error.
 
 ```yaml
 api:
