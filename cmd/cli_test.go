@@ -13,6 +13,8 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 	"github.com/stretchr/testify/require"
 )
 
@@ -27,7 +29,10 @@ import (
 // flags in package variables, so each run needs its own process.
 const cliArgsEnv = "HEVYCLI_TEST_CLI_ARGS"
 
+// TestMain turns colour off, here and in the re-run binary: the tests compare
+// plain text, and with CLICOLOR_FORCE set lipgloss would add escape sequences.
 func TestMain(m *testing.M) {
+	lipgloss.SetColorProfile(termenv.Ascii)
 	if raw, ok := os.LookupEnv(cliArgsEnv); ok {
 		var args []string
 		if err := json.Unmarshal([]byte(raw), &args); err != nil {
