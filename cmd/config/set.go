@@ -59,7 +59,7 @@ func init() {
 func runSet(cmd *cobra.Command, args []string) error {
 	// Locate and load the file before prompting, so a failure does not cost
 	// the user the answers they typed.
-	cfgPath, err := configFile(cmd)
+	cfgPath, err := writableConfigFile(cmd)
 	if err != nil {
 		return err
 	}

@@ -1,6 +1,9 @@
 package config
 
 import (
+	"fmt"
+	"os"
+
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/cmdutil"
@@ -36,4 +39,22 @@ func configFile(cmd *cobra.Command) (string, error) {
 		return path, nil
 	}
 	return config.ConfigPath()
+}
+
+// writableConfigFile is configFile for a command that saves settings. It
+// refuses a pipe, such as --config <(op inject ...): what is written into one
+// is lost, and on Linux writing succeeds, so nobody would notice.
+func writableConfigFile(cmd *cobra.Command) (string, error) {
+	path, err := configFile(cmd)
+	if err != nil {
+		return "", err
+	}
+	if info, err := os.Stat(path); err == nil && info.Mode()&os.ModeNamedPipe != 0 {
+		err := fmt.Errorf("%s is a pipe, so settings cannot be saved in it: name a file with --config", path)
+		if cmdutil.ConfigPath(cmd) != "" {
+			return "", cmdutil.InvalidInput(err)
+		}
+		return "", err
+	}
+	return path, nil
 }
