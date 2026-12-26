@@ -20,9 +20,18 @@ const testTimeout = 3 * time.Second
 // answer the rest. It returns the server and the number of requests it got.
 func hangingServer(t *testing.T, hangs int32, reply http.HandlerFunc) (*httptest.Server, *atomic.Int32) {
 	t.Helper()
+	server, requests := unstartedHangingServer(t, hangs, reply)
+	server.Start()
+	return server, requests
+}
+
+// unstartedHangingServer is hangingServer before it listens, for a test that
+// picks the protocol.
+func unstartedHangingServer(t *testing.T, hangs int32, reply http.HandlerFunc) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
 	var requests atomic.Int32
 	done := make(chan struct{})
-	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if requests.Add(1) <= hangs {
 			_, _ = io.Copy(io.Discard, r.Body)
 			select {
@@ -38,6 +47,19 @@ func hangingServer(t *testing.T, hangs int32, reply http.HandlerFunc) (*httptest
 		server.Close()
 	})
 	return server, &requests
+}
+
+// startHTTP2 starts server with HTTP/2, which the Hevy API speaks, and returns a
+// client that trusts its certificate.
+func startHTTP2(server *httptest.Server) *Client {
+	server.EnableHTTP2 = true
+	server.StartTLS()
+	client := NewClient("key", WithBaseURL(server.URL), WithTimeout(testTimeout))
+	client.httpClient.SetTransport(&readRetry{
+		base: server.Client().Transport.(*http.Transport),
+		wait: testTimeout / 3,
+	})
+	return client
 }
 
 func replyCount(w http.ResponseWriter, _ *http.Request) {
@@ -93,6 +115,9 @@ func TestDroppedRead_IsSentAgain(t *testing.T) {
 
 // A write that got no answer may still have been carried out, so sending it
 // again could create the workout twice.
+//
+// This needs HTTP/2. Over HTTP/1 a second try fails on the used-up body before it
+// reaches the server, so the server would see one request even if writes were retried.
 func TestHungWrite_IsNotSentAgain(t *testing.T) {
 	t.Parallel()
 	writes := map[string]func(*Client) error{
@@ -102,12 +127,19 @@ func TestHungWrite_IsNotSentAgain(t *testing.T) {
 	for method, write := range writes {
 		t.Run(method, func(t *testing.T) {
 			t.Parallel()
-			server, requests := hangingServer(t, 100, replyCount)
+			var protoMajor atomic.Int32
+			server, requests := unstartedHangingServer(t, 100, replyCount)
+			hang := server.Config.Handler
+			server.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				protoMajor.Store(int32(r.ProtoMajor))
+				hang.ServeHTTP(w, r)
+			})
 
-			err := write(NewClient("key", WithBaseURL(server.URL), WithTimeout(testTimeout)))
+			err := write(startHTTP2(server))
 
 			requireNetworkError(t, err)
-			assert.EqualValues(t, 1, requests.Load())
+			assert.EqualValues(t, 1, requests.Load(), "a write is sent once")
+			assert.EqualValues(t, 2, protoMajor.Load())
 		})
 	}
 }
@@ -161,16 +193,9 @@ func TestHungRead_IsSentAgainOnANewConnection(t *testing.T) {
 		}
 		replyCount(w, r)
 	}))
-	server.EnableHTTP2 = true
-	server.StartTLS()
+	client := startHTTP2(server)
 	defer server.Close()
 	defer close(done)
-
-	client := NewClient("key", WithBaseURL(server.URL), WithTimeout(testTimeout))
-	client.httpClient.SetTransport(&readRetry{
-		base: server.Client().Transport.(*http.Transport),
-		wait: testTimeout / 3,
-	})
 
 	count, err := client.GetWorkoutCount()
 	require.NoError(t, err)
