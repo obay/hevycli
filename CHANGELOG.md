@@ -2,6 +2,70 @@
 
 Changes that people and scripts using hevycli need to know about. The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
+## v0.4.2
+
+### Security
+
+- **Your API key is no longer sent to another host.** When the API address redirected to another host, or from `https` to `http`, hevycli followed the redirect and sent the API key along. Now the command stops with the error code `REDIRECTED` and exit code 1, and names both addresses. Redirects on the same host name, to another port or from `http` to `https`, are still followed, except as described for creates and updates below.
+- **IDs cannot change which address is called.** Workout and routine IDs are escaped in the request, so an ID that contains `/`, `?`, `#` or `%` can no longer reach a different part of the API.
+- **Control characters in text from Hevy no longer reach the terminal.** Table and plain output and the interactive screens show them as spaces, in titles, notes, descriptions and error messages. Notes and descriptions keep their line breaks. JSON output is unchanged.
+
+### Changes scripts may notice
+
+- **An empty or blank ID is an error.** `get` and `update` for workouts and routines, and `exercise get`, stop with exit code 1 and `INVALID_INPUT` and send nothing. The same goes for an ID of `.` or `..`.
+- **An empty `--routine` value is an error in `workout start`.** `--routine "$UNSET"`, with the variable not set, now stops with exit code 1 and `INVALID_INPUT`. Before, the empty value was ignored, and the command started a blank workout. A routine without exercises is the same error; before, it opened a session that could crash.
+- **A create or update that is redirected with 301, 302 or 303 stops with `REDIRECTED`** and exit code 1, and says that the change was not sent on. Before, the change was lost without a clear error.
+- **A wrong API address is a configuration error.** When `HEVYCLI_API_BASE_URL` or `api.base_url` cannot work, commands that call the API stop with exit code 1 before they send anything, and the error names the variable or file. Before, it was a `NETWORK_ERROR` with exit code 5. An address with a `?`, `#` or space is refused too.
+- **`config set base-url` and `config set color` reject values that cannot work,** with exit code 1 and `INVALID_INPUT`. `base-url` needs `http://` or `https://` and a host; an empty value still means the default. `color` takes `true`, `1`, `yes` or `on`, and `false`, `0`, `no` or `off`. Before, a wrong address was saved and broke every command, and an unknown color value was saved as `false`.
+- **`config set` leaves a file alone that it could damage.** It stops with an error when the file holds settings hevycli does not know, or more than one YAML document. If your config file has a mistyped or extra setting, remove it first.
+- **`config init` asks before it replaces any existing file,** also one without an API key. A script that pipes answers to it must answer that question first.
+- **`config init` and `config set` check first that the file can be saved.** They report a file that cannot be written before they ask for anything. They also refuse a `--config` that is a pipe, with exit code 1 and `INVALID_INPUT`.
+- **`--config` works with a pipe,** such as `--config <(op inject ...)`, and with `/dev/stdin`, for commands that only read the settings. Before, the API key and settings in it were ignored without an error.
+- **A `--config` file that is missing or not valid has the error code `INVALID_INPUT`** in JSON output, not `GENERAL_ERROR`. The exit code is still 1.
+- **An empty date or time format means the default.** `config set date-format ""` and `config set time-format ""` restore it. Before, dates or times were blank in table and plain output.
+- **JSON output leaves out a time that Hevy did not send.** This covers `start_time`, `end_time`, `created_at` and `updated_at`, and `date` in `stats records`. Before, they held a false date, such as `0001-01-01T00:00:00Z`. Scripts must not expect these fields to be always there.
+- **Table and plain output show `-` for a time or workout duration that is unknown.** v0.4.1 did this only for the dates in lists. Before, a duration could be `2562047h 47m`, negative or `0m`.
+- **`stats` commands handle workouts without a start or end time.** `stats summary` leaves them out of the average and total duration, and one without a start time does not count in a streak or set the start of `--period all`. `stats progress` leaves out workouts without a start time, so its starting value and trend can change.
+- **`stats progress --metric reps` reports the most reps at the heaviest weight of each day,** as its help says. Before, it reported the most reps of any set, so a light warmup could beat the top set. Values can be lower than before.
+- **`stats progress` checks `--period` first.** An invalid value is reported before the exercise picker opens and before a missing API key.
+- **`stats` commands and `exercise search` count each item once** when you save a workout or add an exercise while they fetch. If the number of pages changes on the way, they start again once. If it changes again, they stop with an error instead of printing results that may be wrong.
+- **A read that gets no answer is sent once more.** This happens after 10 seconds without an answer or when the connection fails, within the same 30-second timeout. Creates and updates are never sent twice.
+- **Errors say when a create or update may have been saved.** After a lost connection, a 5xx answer or a reply that cannot be read, `error.details` says so and names the command to check with, so that you do not create a duplicate by trying again.
+- **Network and decode errors say what failed once,** not twice. Error codes and exit codes are unchanged.
+- **`exercise create` describes the new exercise** when Hevy returns only its ID. Before, the title, type, muscle and equipment were empty, and `is_custom` was `false` in JSON.
+- **`hevycli --version` works** and prints the same as `hevycli version`. `-v` is still short for `--verbose`.
+- **`routine builder` reports a failed load or save.** It prints the error when you leave and exits with the code of that error, such as 3 for a rejected API key. Before, it printed "Routine creation cancelled." and exited with 0.
+
+### Workout sessions (`workout start`)
+
+- **A blank session lets you choose real exercises.** It starts with a search for the first exercise, and `a` adds another during the workout. Before, it had one placeholder exercise without an ID. It now loads the exercises from Hevy first, also with `--no-save`, and stops with an error if that fails.
+- **`--routine` logs time, distance, floors and steps** for exercises measured that way, instead of weight 0 and reps 0. A field left empty is no longer saved as 0, and a value that cannot be read is refused.
+- **`--routine` keeps supersets and separate notes.** Before, supersets were dropped without a warning, and the notes of an exercise were joined into one.
+- **Typed values are no longer lost.** `f`, `n`, `a` and the arrow keys save the values of the set first, as Enter does. If a value cannot be read, the session stays on the set and says why. Values typed for an exercise without sets are saved as its first set.
+- **The current set is always shown,** also when an exercise has 8 or more sets, with the number of sets above and below the ones on screen.
+
+### Routine builder (`routine builder`)
+
+- **Exercises can be reordered.** `K` moves the selected exercise up and `J` moves it down.
+- **The up and down keys move the selection,** so any exercise can be edited or deleted, not only the first.
+- **Esc while editing an exercise returns to the exercise list** without saving the edit. Before, it opened the screen that adds an exercise.
+- **Invalid sets or rest are refused with a message.** Before, they were silently replaced, for example with 3 sets or 90 seconds.
+- **The exercise list uses the height of the terminal.** Before, it showed 2 exercises at a time in every terminal.
+
+### Other interactive screens
+
+- **Screens and prompts fit narrow and short terminals.** Titles, typed text, names and key help stay readable or end in "…" when they are cut, and prompts no longer crash in a very small terminal. Lists also work in a terminal that reports no size.
+- **Text that arrives all at once is not taken for keys.** Pasted or quickly typed text such as "esc" or "enter" no longer closes a screen or selects an item, a letter such as é or 語 is not lost, and a late answer from the terminal about its colors is ignored. Esc pressed on its own now acts 0.1 seconds later.
+- **Shortcut keys pressed quickly or held down all act,** in `workout start`, `routine builder`, the exercise table and the selection prompts.
+- **The help line offers only keys that work,** and names all of them.
+- **The interactive table of `exercise list` selects the first match after a search,** also for a search typed while the exercises load. Before, Enter could select nothing or a different exercise. Ctrl+C now quits while the search box is in use.
+- **`config set` asks for less.** `config set <key>` asks for the value of that key; before, it ignored the key and asked which setting to change. The list of settings now includes `base-url`. Enter at an empty prompt for `api-key`, `date-format` or `time-format` no longer erases the saved value; to remove the saved key, run `hevycli config set api-key ""`.
+- **Leaving the picker of `completion` or `config set` with `q` no longer crashes.** It ends with "Error: cancelled" and exit code 1, as Esc does.
+
+### Known issues
+
+- **`--since` and `--until` use UTC days, but lists show local dates.** A workout near midnight can be missing from the day it is listed under, or show up on the day before or after. To be safe, ask for one day more on each side.
+
 ## v0.4.1
 
 ### Changes scripts may notice
