@@ -75,6 +75,10 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 		routineID = selected.ID
 	}
 
+	if err := cmdutil.CheckID("routine", routineID); err != nil {
+		return err
+	}
+
 	// Determine output format
 	outputFmt := cfg.Display.OutputFormat
 	if cmd.Flags().Changed("output") {
