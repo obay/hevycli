@@ -60,7 +60,25 @@ type SessionModel struct {
 	finished        bool
 	width           int
 	height          int
+	omit            omission // what the screen leaves out to fit; set by View
 }
+
+// omission says what the screen leaves out in a short terminal. Each step also
+// leaves out everything before it: the parts that matter least go first.
+type omission int
+
+const (
+	omitNothing    omission = iota
+	omitBlankLines          // the ones between the parts
+	omitLongName            // the end of an exercise name that takes several lines
+	omitCounts              // how many sets are above and below the ones in the table
+	omitSets                // the sets table
+	omitLongHeader          // the end of a header that takes several lines
+	omitHelp
+	omitHeader    // the title and duration
+	omitName      // the exercise name, and the title of the exercise list
+	omitAllButOne // all but an input error and the field that has focus
+)
 
 // NewSessionModel creates a new workout session
 func NewSessionModel(title string, exercises []ExerciseData) SessionModel {
@@ -524,26 +542,36 @@ func (m SessionModel) View() string {
 		return m.picker.View()
 	}
 
-	// Header
-	duration := time.Since(m.startTime)
-	header := fmt.Sprintf(" %s    Duration: %s    %d/%d exercises ",
-		output.Sanitize(m.title),
-		formatDuration(duration),
-		m.countCompleteExercises(),
-		len(m.exercises))
+	// Bubble Tea drops the top lines of a screen higher than the terminal. A terminal
+	// with no size reports 0 lines, and gets everything.
+	m.omit = omitNothing
+	screen := m.renderScreen()
+	for m.height > 0 && m.omit < omitAllButOne && lipgloss.Height(screen) > m.height {
+		m.omit++
+		screen = m.renderScreen()
+	}
+	return screen
+}
 
-	top := common.HeaderStyle.Width(m.width-2).Render(header) + "\n\n"
+// renderScreen renders the workout without the parts that m.omit names.
+func (m SessionModel) renderScreen() string {
+	if m.omit >= omitAllButOne {
+		return m.renderFocusedField()
+	}
+
+	top := m.renderHeader()
 
 	// Help bar
-	keys := []string{"tab field", "enter save", "↑↓ set", "←→ exercise", "n new set", "f finish", "esc quit"}
-	if m.templates != nil {
-		keys = append([]string{"a add exercise"}, keys...)
+	bottom := ""
+	if m.omit < omitHelp {
+		keys := []string{"tab field", "enter save", "↑↓ set", "←→ exercise", "n new set", "f finish", "esc quit"}
+		if m.templates != nil {
+			keys = append([]string{"a add exercise"}, keys...)
+		}
+		bottom = m.gap() + m.withoutMargins(common.HelpStyle).Render(common.JoinHelp(keys, m.width))
 	}
-	bottom := "\n\n" + common.HelpStyle.Render(common.JoinHelp(keys, m.width))
 
-	// Bubble Tea drops the top lines of a screen higher than the terminal, so the
-	// exercises and the notes get only the lines that the rest leaves. A terminal
-	// with no size reports 0 lines, and Bubble Tea does not drop any.
+	// The exercises, the sets and the notes get only the lines that the rest leaves.
 	room := math.MaxInt
 	if m.height > 0 {
 		room = m.height - strings.Count(top+bottom, "\n")
@@ -559,12 +587,75 @@ func (m SessionModel) View() string {
 	return top + panel + bottom
 }
 
+// gap ends a part of the screen and leaves a blank line below it, if there is room.
+func (m SessionModel) gap() string {
+	if m.omit >= omitBlankLines {
+		return "\n"
+	}
+	return "\n\n"
+}
+
+// withoutMargins returns style without its margins, which are blank lines, if there
+// is no room for those.
+func (m SessionModel) withoutMargins(style lipgloss.Style) lipgloss.Style {
+	if m.omit >= omitBlankLines {
+		return style.UnsetMargins()
+	}
+	return style
+}
+
+// renderHeader renders the title of the workout, its duration and how many exercises
+// are done, if there is room for it.
+func (m SessionModel) renderHeader() string {
+	if m.omit >= omitHeader {
+		return ""
+	}
+	header := fmt.Sprintf(" %s    Duration: %s    %d/%d exercises ",
+		output.Sanitize(m.title),
+		formatDuration(time.Since(m.startTime)),
+		m.countCompleteExercises(),
+		len(m.exercises))
+	style := common.HeaderStyle.Width(m.width - 2)
+	if m.omit >= omitLongHeader {
+		style = style.Width(m.width).MaxHeight(1)
+	}
+	return style.Render(header) + m.gap()
+}
+
+// renderFocusedField renders the input that has focus on one line, without its label
+// if that does not fit, below as much of an input error as there is room for.
+func (m SessionModel) renderFocusedField() string {
+	field := m.fields[m.currentField]
+	input := m.inputs[m.currentField] // a copy: the session keeps its input at the full width
+	label := fieldLabel(field)
+	if m.width > 0 {
+		cursor := 1
+		room := m.width - lipgloss.Width(input.Prompt) - cursor
+		if lipgloss.Width(label)+field.limit > room {
+			label = ""
+		}
+		input.Width = max(1, min(field.limit, room))
+		input.SetCursor(input.Position()) // scrolls to the cursor in the new width
+	}
+	line := lipgloss.NewStyle().MaxWidth(m.width).Render(label + input.View())
+
+	if m.inputError == "" || m.height < 2 {
+		return line
+	}
+	failure := common.WarningStyle.Width(m.width).MaxHeight(m.height - 1).Render(m.inputError)
+	return failure + "\n" + line
+}
+
 // renderExerciseList renders the exercise sidebar in at most room lines. Of a list
 // that does not fit it shows the part around the current exercise, and counts the
 // exercises above and below.
 func (m SessionModel) renderExerciseList(room int) string {
-	lines := []string{common.SubtitleStyle.Render("Exercises")}
-	room = max(1, room-lipgloss.Height(lines[0]))
+	var lines []string
+	if m.omit < omitName {
+		lines = append(lines, m.withoutMargins(common.SubtitleStyle).Render("Exercises"))
+		room -= lipgloss.Height(lines[0])
+	}
+	room = max(1, room)
 
 	total := len(m.exercises)
 	first, last := 0, total // the exercises to show, without last
@@ -642,8 +733,8 @@ func (m SessionModel) detailWidth() int {
 }
 
 // renderExerciseDetail renders the current exercise detail in at most room lines, if
-// its title and fields fit in them. The sets table gives up lines when the rest needs
-// them, and the notes get only the lines that are left.
+// what m.omit leaves of it fits in them. The sets table gives up lines when the rest
+// needs them, and the notes get only the lines that are left.
 func (m SessionModel) renderExerciseDetail(room int) string {
 	if m.currentExercise >= len(m.exercises) {
 		return ""
@@ -651,13 +742,23 @@ func (m SessionModel) renderExerciseDetail(room int) string {
 
 	ex := m.exercises[m.currentExercise]
 	panel := lipgloss.NewStyle().Width(m.detailWidth())
-	title := panel.Render(common.TitleStyle.Render(output.Sanitize(ex.Template.Title))) + "\n"
+	title := ""
+	if m.omit < omitName {
+		name := output.Sanitize(ex.Template.Title)
+		if m.omit >= omitLongName {
+			name = output.Truncate(name, m.detailWidth())
+		}
+		title = panel.Render(m.withoutMargins(common.TitleStyle).Render(name)) + "\n"
+	}
 
 	// Measured and not calculated, because a narrow panel wraps the rows of the table.
 	fields := m.renderFields()
 	sets := m.setsTable.Height()
+	if m.omit >= omitSets {
+		sets = 0
+	}
 	rest := panel.Render(m.renderSets(sets) + fields)
-	for sets > 0 && lipgloss.Height(title+rest) > room {
+	for sets > 1 && lipgloss.Height(title+rest) > room {
 		sets--
 		rest = panel.Render(m.renderSets(sets) + fields)
 	}
@@ -670,8 +771,8 @@ func (m SessionModel) renderExerciseDetail(room int) string {
 }
 
 // renderSets renders the sets table with room for the given number of sets, the current
-// one among them, and the empty lines around it. Those lines count the sets above and
-// below that are not shown. Without room for a set it is empty.
+// one among them, and the lines around it. Those lines count the sets above and below
+// that are not shown, and are blank without such sets. With a height of 0 it is empty.
 func (m SessionModel) renderSets(height int) string {
 	if height <= 0 {
 		return ""
@@ -686,7 +787,7 @@ func (m SessionModel) renderSets(height int) string {
 	sets.SetRows(rows[first:min(first+height, len(rows))])
 
 	above, below := "", ""
-	if shown := len(sets.Rows()); shown > 0 {
+	if shown := len(sets.Rows()); shown > 0 && m.omit < omitCounts {
 		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
 		// The table itself has only some of the sets, so its cursor says where they start.
 		before := m.currentSet - (cursor - first)
@@ -697,7 +798,24 @@ func (m SessionModel) renderSets(height int) string {
 			below = muted.Render(fmt.Sprintf("  ↓ %d more", after))
 		}
 	}
-	return above + "\n" + sets.View() + "\n" + below + "\n"
+	if m.omit < omitBlankLines {
+		return above + "\n" + sets.View() + "\n" + below + "\n"
+	}
+	text := ""
+	for _, part := range []string{above, sets.View(), below} {
+		if part != "" {
+			text += part + "\n"
+		}
+	}
+	return text
+}
+
+// fieldLabel is what the screen shows before the input of a field.
+func fieldLabel(field setField) string {
+	if field.hint != "" {
+		return field.label + " (" + field.hint + "): "
+	}
+	return field.label + ": "
 }
 
 // renderFields renders the input fields for the current set, and the input error.
@@ -708,11 +826,7 @@ func (m SessionModel) renderFields() string {
 	// would wrap it in the middle of its label.
 	lineWidth := 0
 	for i, field := range m.fields {
-		label := field.label
-		if field.hint != "" {
-			label += " (" + field.hint + ")"
-		}
-		input := "  " + label + ": " + m.inputs[i].View()
+		input := "  " + fieldLabel(field) + m.inputs[i].View()
 		width := lipgloss.Width(input)
 		if i > 0 && lineWidth+width > m.detailWidth() {
 			b.WriteString("\n")
