@@ -7,9 +7,9 @@ import (
 )
 
 // ListMargin is how many columns narrower than the terminal a list with a
-// WideDelegate is. Its title and key help are indented after they are cut to the
-// list's width, so without a margin the terminal would cut off the "…" at their
-// end.
+// WideDelegate is. Its title, page dots and key help are indented after they are
+// fitted to the list's width, so without a margin the terminal would cut off their
+// end: the "…" of a cut text, or the dot of the last page.
 const ListMargin = 4
 
 // WideDelegate draws the rows of a list across the whole terminal. They need no

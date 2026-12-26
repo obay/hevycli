@@ -209,8 +209,8 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 }
 
 // exerciseDelegate draws the exercises of both lists.
-func exerciseDelegate() list.DefaultDelegate {
-	delegate := list.NewDefaultDelegate()
+func exerciseDelegate() common.WideDelegate {
+	delegate := common.WideDelegate{DefaultDelegate: list.NewDefaultDelegate()}
 	delegate.Styles.SelectedTitle = common.SelectedItemStyle
 	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
 	return delegate
@@ -299,7 +299,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		width := common.ListRoom(msg.Width, 0, listWidth)
+		width := common.ListRoom(msg.Width, common.ListMargin, listWidth)
 		m.exerciseList.SetWidth(width)                                                    // exerciseListParts sets its height
 		m.templateList.SetSize(width, common.ListRoom(msg.Height, 0, templateListHeight)) // renderList cuts it to its room
 		m.fitInputs()
