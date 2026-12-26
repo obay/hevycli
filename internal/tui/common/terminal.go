@@ -56,6 +56,9 @@ var (
 	// maybeReply matches input that ends in what is either the start of a reply or
 	// a key: Escape, or Alt+] and digits.
 	maybeReply = regexp.MustCompile(`\x1b(?:\]|\]1[01]?)?$`)
+	// cutKey matches the end of a full read that can be the start of a longer key, such
+	// as an arrow key, or of a reply.
+	cutKey = regexp.MustCompile(`\x1b(?:\[|O|\]|\]1[01]?)?$`)
 )
 
 // replyGap is how long the rest of a reply may take after a start that can also be a
@@ -75,12 +78,17 @@ type keyboard struct {
 	mu    sync.Mutex
 	held  []byte      // the part of a reply or of a letter that has arrived so far
 	keys  [][]byte    // held as it was read, while it can still be keys
+	cut   bool        // keys end where a full read ended, so the next Read continues them
 	timer *time.Timer // sends keys when no more of the reply arrives
 	paste pasteTracker
 }
 
 // Read can return 0 bytes without an error, when all it read was a reply, or a part of
 // one or of a letter. p must have room for a whole reply; Bubble Tea's has 256 bytes.
+//
+// It never fills p. After a full p, Bubble Tea expects more input and keeps the text at
+// the end to itself until the next key press. So what a full read may have cut is held
+// here instead: a letter, or the start of a key.
 //
 // Bubble Tea drops a letter that is cut between two Reads, so its first bytes wait for
 // the next Read. They are no key on their own, so they need no timer.
@@ -91,9 +99,9 @@ type keyboard struct {
 // can start the end marker, and without it Bubble Tea takes every later key as pasted.
 func (k *keyboard) Read(p []byte) (int, error) {
 	k.mu.Lock()
-	room := p
-	if len(k.keys) == 0 {
-		room = p[len(k.held):]
+	room := p[:len(p)-1]
+	if len(k.keys) == 0 || k.cut {
+		room = room[len(k.held):]
 	} // else the held bytes need no room: they go to send, or a reply is left out
 	k.mu.Unlock()
 
@@ -101,7 +109,7 @@ func (k *keyboard) Read(p []byte) (int, error) {
 	if n <= 0 {
 		return 0, err
 	}
-	// A full buffer can end inside a key. Bubble Tea then waits for the rest of it.
+	// The end of a full read can be inside a key, with the rest of it still to be read.
 	full := n == len(room)
 
 	k.mu.Lock()
@@ -110,16 +118,22 @@ func (k *keyboard) Read(p []byte) (int, error) {
 		k.timer.Stop()
 	}
 	input := append(k.held, room[:n]...)
-	if len(k.keys) > 0 && !startsReply(input) {
+	if k.cut {
+		k.keys, n = nil, len(input) // one key, as if this Read had read all of it
+	} else if len(k.keys) > 0 && !startsReply(input) {
 		k.sendKeys()
 		input = append([]byte(nil), room[:n]...)
 	}
-	k.held = nil
+	k.held, k.cut = nil, false
 
+	start := maybeReply
+	if full {
+		start = cutKey
+	}
 	end, maybe := len(input), false
 	if part := partOfReply.FindIndex(input); part != nil {
 		end = part[0]
-	} else if part := maybeReply.FindIndex(input); part != nil && !full && !bytes.HasSuffix(input[:part[0]], []byte("\x1b")) {
+	} else if part := start.FindIndex(input); part != nil && !bytes.HasSuffix(input[:part[0]], []byte("\x1b")) {
 		// After another Escape it is not held: Bubble Tea reads the two as Alt+Escape.
 		end, maybe = part[0], true
 	} else {
@@ -139,6 +153,7 @@ func (k *keyboard) Read(p []byte) (int, error) {
 	if maybe {
 		// The part that this Read added; the rest is in keys already.
 		k.keys = append(k.keys, input[max(end, len(input)-n):])
+		k.cut = full
 		k.waitForReply()
 	}
 	k.held = append(k.held, input[end:]...)
@@ -200,7 +215,8 @@ func startsReply(input []byte) bool {
 	return false
 }
 
-// waitForReply sends the held keys when replyGap is over. The caller holds mu.
+// waitForReply sends the held keys when replyGap is over without more input. The caller
+// holds mu.
 func (k *keyboard) waitForReply() {
 	var timer *time.Timer
 	timer = time.AfterFunc(replyGap, func() {
