@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -117,4 +118,27 @@ func TestTableGetsItsColumnsBackInWiderTerminal(t *testing.T) {
 
 	want := openTable(manyExercises(), wide).View()
 	assert.Equal(t, want, openTable(manyExercises(), wide, narrow, wide).View())
+}
+
+// HEV-590: the heading, the number of exercises and the loading line were cut at the
+// edge of a narrow terminal, with nothing to say so: "2 exercis" at 9 columns.
+func TestTableMarksCutLinesInNarrowTerminals(t *testing.T) {
+	exercises := []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}, {ID: "T2", Title: "Lunge"}}
+	screens := []struct {
+		name  string
+		msg   tea.Msg // nil while loading
+		lines []string
+	}{
+		{"loading", nil, []string{"Exercise Templates", "Loading exercises..."}},
+		{"loaded", tableExercisesLoadedMsg{exercises: exercises}, []string{"Exercise Templates", "2 exercise(s)"}},
+		{"load error", tableLoadErrorMsg{err: errors.New("no network")}, []string{"Exercise Templates"}},
+	}
+	for _, screen := range screens {
+		for width := range 25 { // 0 columns: a terminal with no size, which cuts nothing
+			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
+				m, _ := NewTableModel(nil).Update(screen.msg)
+				assertMarksCutLines(t, m, width, screen.lines)
+			})
+		}
+	}
 }
