@@ -3,6 +3,7 @@ package routine
 import (
 	"errors"
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/bubbles/list"
@@ -79,8 +80,9 @@ type BuilderModel struct {
 	restInput      textinput.Model
 	notesInput     textinput.Model
 	editingIndex   int
-	loading        bool // the exercise templates are being fetched
-	saving         bool // the create request is running
+	editErr        error // why the edit screen refused its input
+	loading        bool  // the exercise templates are being fetched
+	saving         bool  // the create request is running
 	err            error
 	saved          bool
 	createdRoutine *api.Routine
@@ -343,6 +345,7 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.templateSearch.SetValue("")
 			m.filterTemplates()
 		case ModeEditSets:
+			m.editErr = nil
 			m.mode = ModeAddExercise
 			m.templateSearch.Focus()
 		case ModeConfirm:
@@ -455,18 +458,10 @@ func (m BuilderModel) handleEnter() (tea.Model, tea.Cmd) {
 	case ModeEditSets:
 		// Save exercise settings
 		if m.editingIndex >= 0 && m.editingIndex < len(m.exercises) {
-			sets := 3
-			rest := 90
-			fmt.Sscanf(m.setsInput.Value(), "%d", &sets)
-			fmt.Sscanf(m.restInput.Value(), "%d", &rest)
-			if sets < 1 {
-				sets = 1
-			}
-			if sets > 20 {
-				sets = 20
-			}
-			if rest < 0 {
-				rest = 0
+			sets, rest, err := m.parseSetsAndRest()
+			m.editErr = err
+			if err != nil {
+				return m, nil
 			}
 			m.exercises[m.editingIndex].Sets = sets
 			m.exercises[m.editingIndex].RestSeconds = rest
@@ -486,6 +481,30 @@ func (m BuilderModel) handleEnter() (tea.Model, tea.Cmd) {
 	}
 
 	return m, nil
+}
+
+// maxSets is the most sets the builder accepts for one exercise.
+const maxSets = 20
+
+// parseSetsAndRest reads the sets and rest fields of the edit screen. If one is
+// invalid, it moves the focus there and returns an error that says what is
+// accepted.
+func (m *BuilderModel) parseSetsAndRest() (sets, rest int, err error) {
+	sets, err = strconv.Atoi(strings.TrimSpace(m.setsInput.Value()))
+	if err != nil || sets < 1 || sets > maxSets {
+		m.restInput.Blur()
+		m.notesInput.Blur()
+		m.setsInput.Focus()
+		return 0, 0, fmt.Errorf("sets must be a whole number from 1 to %d", maxSets)
+	}
+	rest, err = strconv.Atoi(strings.TrimSpace(m.restInput.Value()))
+	if err != nil || rest < 0 {
+		m.setsInput.Blur()
+		m.notesInput.Blur()
+		m.restInput.Focus()
+		return 0, 0, errors.New("rest must be a whole number of seconds, 0 or more")
+	}
+	return sets, rest, nil
 }
 
 // filterTemplates filters templates based on search input and selects the first
@@ -653,6 +672,11 @@ func (m BuilderModel) renderEditSetsMode() string {
 	b.WriteString("Notes: ")
 	b.WriteString(m.notesInput.View())
 	b.WriteString("\n\n")
+
+	if m.editErr != nil {
+		b.WriteString(common.ErrorStyle.Render(fmt.Sprintf("Error: %v", m.editErr)))
+		b.WriteString("\n\n")
+	}
 
 	b.WriteString(common.HelpStyle.Render("tab next field • enter save • esc cancel"))
 
