@@ -38,6 +38,13 @@ type TableModel struct {
 	height       int
 }
 
+// The size of the table before the terminal's size is known, and in a terminal
+// that has none.
+const (
+	tableWidth = 0  // no limit: the rows are as wide as the columns
+	tableRows  = 19 // without the headings
+)
+
 // NewTableModel creates a new exercise table model
 func NewTableModel(client *api.Client) TableModel {
 	// Search input
@@ -59,7 +66,6 @@ func NewTableModel(client *api.Client) TableModel {
 	t := table.New(
 		table.WithColumns(columns),
 		table.WithFocused(true),
-		table.WithHeight(20),
 	)
 
 	// Style the table
@@ -75,6 +81,8 @@ func NewTableModel(client *api.Client) TableModel {
 		Background(common.PrimaryColor).
 		Bold(true)
 	t.SetStyles(s)
+	t.SetWidth(tableWidth)
+	t.SetHeight(headingLines + tableRows) // after the styles, which set the height of the headings
 
 	return TableModel{
 		client:      client,
@@ -135,7 +143,8 @@ func (l tableLayout) Around(helpLines int) int {
 
 // fitTerminal picks the highest layout that fits in the terminal and gives the
 // exercises the lines that it leaves: Bubble Tea drops the top lines of a screen
-// that is higher. A terminal with no size reports 0 rows, and gets every part.
+// that is higher. A terminal with no size reports 0 columns and rows, and gets
+// every part and the table in its initial size.
 func (m *TableModel) fitTerminal() {
 	helpLines := max(
 		lipgloss.Height(common.JoinHelp(tableRowKeys, m.width)),
@@ -152,10 +161,10 @@ func (m *TableModel) fitTerminal() {
 		}
 	}
 
-	m.table.SetWidth(m.width - 4)
+	m.table.SetWidth(common.ListRoom(m.width, 4, tableWidth))
 	// At least one exercise: the table panics on a negative number of rows. Its
 	// height includes the headings, also where View leaves them out.
-	m.table.SetHeight(headingLines + max(1, m.height-m.layout.Around(helpLines)))
+	m.table.SetHeight(headingLines + max(1, common.ListRoom(m.height, m.layout.Around(helpLines), tableRows)))
 
 	// The table does not scroll to the chosen exercise when its height changes,
 	// only when the cursor moves.
