@@ -86,7 +86,7 @@ func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Fo
 	fmt.Printf("Workout: %s\n", w.Title)
 	fmt.Printf("ID: %s\n", w.ID)
 	fmt.Printf("Date: %s\n", w.StartTime.Local().Format(cfg.Display.DateFormat+" "+cfg.Display.TimeFormat))
-	fmt.Printf("Duration: %s\n", formatDuration(w.Duration()))
+	fmt.Printf("Duration: %s\n", workoutDuration(w))
 
 	if w.Description != "" {
 		fmt.Printf("Description: %s\n", w.Description)
