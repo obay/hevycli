@@ -166,6 +166,47 @@ func (m *SearchModel) fitTerminal() {
 	m.list.SetSize(m.width-4, max(m.layout.minList(), m.height-m.layout.around(helpLines)))
 }
 
+// errorLayouts are the layouts of the screen with a load error, from the highest
+// to the lowest. It has no list and no number of exercises.
+var errorLayouts = []searchLayout{
+	{gaps: true, title: true, help: true},
+	{title: true, help: true},
+	{help: true},
+}
+
+// fitError returns the highest layout that fits in the terminal with the load
+// error, and the error's text. Where no layout fits all of its lines, the text
+// ends in "…" and has the lines that fit: Run returns the whole error.
+func (m SearchModel) fitError() (searchLayout, string) {
+	text := "Error: " + output.SanitizeLines(strings.TrimSpace(m.err.Error()))
+	if m.height <= 0 {
+		return errorLayouts[0], text
+	}
+
+	lines := strings.Split(text, "\n")
+	helpLines := lipgloss.Height(common.JoinHelp(m.helpKeys(false), m.width))
+	var layout searchLayout
+	for _, layout = range errorLayouts {
+		if layout.around(helpLines)+len(lines) <= m.height {
+			return layout, text
+		}
+	}
+
+	if layout.around(helpLines) >= m.height {
+		layout = searchLayout{} // the help leaves no line for the error
+	}
+	room := max(1, m.height-layout.around(helpLines))
+	if room >= len(lines) {
+		return layout, text
+	}
+	const more = " …"
+	last := lines[room-1]
+	if width := m.width - lipgloss.Width(more); width > 0 {
+		last = lipgloss.NewStyle().MaxWidth(width).Render(last)
+	}
+	return layout, strings.Join(append(lines[:room-1], last+more), "\n")
+}
+
 // NewPickerModel creates a search over exercises that are already loaded, to run
 // inside another model. escHelp says what esc does there. The outer model passes
 // messages on until Done, and must not run the command that comes with it: that
@@ -306,6 +347,11 @@ func (m SearchModel) View() string {
 		return ""
 	}
 
+	var loadError string
+	if m.err != nil {
+		m.layout, loadError = m.fitError()
+	}
+
 	gap := ""
 	if m.layout.gaps {
 		gap = "\n"
@@ -329,7 +375,7 @@ func (m SearchModel) View() string {
 		b.WriteString(muted.Render("Loading exercises..."))
 		b.WriteString(gap)
 	} else if m.err != nil {
-		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.err.Error())))
+		b.WriteString(common.ErrorStyle.Render(loadError))
 		b.WriteString(gap)
 	} else {
 		// Results count
