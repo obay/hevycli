@@ -379,7 +379,7 @@ func (c *Client) CreateWorkout(req *CreateWorkoutRequest) (*Workout, error) {
 		return nil, write.failed(err)
 	}
 
-	if err := c.handleResponse(resp); err != nil {
+	if err := write.handleResponse(resp); err != nil {
 		return nil, err
 	}
 
@@ -404,7 +404,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 		return nil, write.failed(err)
 	}
 
-	if err := c.handleResponse(resp); err != nil {
+	if err := write.handleResponse(resp); err != nil {
 		return nil, err
 	}
 
@@ -429,7 +429,7 @@ func (c *Client) CreateRoutine(req *CreateRoutineRequest) (*Routine, error) {
 		return nil, write.failed(err)
 	}
 
-	if err := c.handleResponse(resp); err != nil {
+	if err := write.handleResponse(resp); err != nil {
 		return nil, err
 	}
 
@@ -454,7 +454,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 		return nil, write.failed(err)
 	}
 
-	if err := c.handleResponse(resp); err != nil {
+	if err := write.handleResponse(resp); err != nil {
 		return nil, err
 	}
 
@@ -479,7 +479,7 @@ func (c *Client) CreateRoutineFolder(req *CreateRoutineFolderRequest) (*RoutineF
 		return nil, write.failed(err)
 	}
 
-	if err := c.handleResponse(resp); err != nil {
+	if err := write.handleResponse(resp); err != nil {
 		return nil, err
 	}
 
@@ -529,7 +529,7 @@ func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*Exerci
 		return nil, write.failed(err)
 	}
 
-	if err := c.handleResponse(resp); err != nil {
+	if err := write.handleResponse(resp); err != nil {
 		return nil, err
 	}
 
@@ -646,13 +646,14 @@ func requestError(err error) *APIError {
 // may have been saved all the same, and sending it again could save it twice.
 type write struct {
 	*resty.Request
+	client       *Client
 	checkCommand string      // shows whether the change was saved
 	connected    atomic.Bool // set just before the request is sent
 }
 
 // newWrite returns a write whose outcome checkCommand shows.
 func (c *Client) newWrite(checkCommand string) *write {
-	w := &write{checkCommand: checkCommand}
+	w := &write{client: c, checkCommand: checkCommand}
 	// The error does not tell whether the request was sent: http.Client replaces
 	// the cause of a timeout with its own. A connection is handed over only once
 	// it is ready for use, so without one nothing was sent.
@@ -667,15 +668,32 @@ func (c *Client) newWrite(checkCommand string) *write {
 // request; without a whole reply, that is unknown.
 func (w *write) failed(err error) *APIError {
 	apiErr := requestError(err)
-	var outcome string
 	switch {
 	case apiErr.ErrorCode == "DECODE_ERROR":
-		outcome = "Hevy accepted the request, so the change was probably saved"
+		apiErr.ErrorDetails = w.details("Hevy accepted the request, so the change was probably saved")
 	case w.connected.Load():
-		outcome = "Hevy may have received the request, so the change may have been saved"
-	default:
-		return apiErr
+		apiErr.ErrorDetails = w.details(mayBeSavedOutcome)
 	}
-	apiErr.ErrorDetails = fmt.Sprintf("%s. Check with '%s' before you try again", outcome, w.checkCommand)
 	return apiErr
+}
+
+// handleResponse is Client.handleResponse for a write. A 5xx does not tell
+// whether the change was saved: a gateway in front of Hevy can give up on a
+// request that Hevy completes, and Hevy can fail after the save. A 4xx is a
+// refusal, so nothing was saved.
+func (w *write) handleResponse(resp *resty.Response) error {
+	err := w.client.handleResponse(resp)
+	var apiErr *APIError
+	if resp.StatusCode() < 500 || !errors.As(err, &apiErr) {
+		return err
+	}
+	return NewAPIErrorWithDetails(apiErr.ErrorCode, apiErr.ErrorMessage, w.details(mayBeSavedOutcome))
+}
+
+// mayBeSavedOutcome is what is known about a write without a clear answer.
+const mayBeSavedOutcome = "Hevy may have received the request, so the change may have been saved"
+
+// details adds to outcome how to find out whether the change was saved.
+func (w *write) details(outcome string) string {
+	return fmt.Sprintf("%s. Check with '%s' before you try again", outcome, w.checkCommand)
 }
