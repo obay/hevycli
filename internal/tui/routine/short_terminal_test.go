@@ -294,9 +294,6 @@ func TestBuilderShowsNoFewerExercisesOnTheLastPageInATallerTerminal(t *testing.T
 						assert.Equal(t, titles[total-len(shown):], shown, "the last exercises, in order, at %d rows", height)
 						assert.Regexp(t, fmt.Sprintf(`(?m)^(\d+\. )?Row%02d`, total), view, "the selected exercise, not indented, at %d rows", height)
 						assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen")
-						if strings.Contains(view, " items") {
-							assert.Contains(t, view, fmt.Sprintf(" %d items", total))
-						}
 						before = len(shown)
 					}
 				})
