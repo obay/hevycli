@@ -66,6 +66,9 @@ func (m textInputModel) Init() tea.Cmd {
 }
 
 func (m textInputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	// The text box always has focus.
+	msg = common.AsText(msg)
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
@@ -210,6 +213,10 @@ func (m selectModel) Init() tea.Cmd {
 }
 
 func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if m.list.FilterState() == list.Filtering {
+		msg = common.AsText(msg)
+	}
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		// Don't handle keys if filtering
@@ -356,6 +363,9 @@ func (m searchSelectModel) Init() tea.Cmd {
 
 func (m searchSelectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
+
+	// The search box always has focus.
+	msg = common.AsText(msg)
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:

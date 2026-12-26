@@ -1,0 +1,18 @@
+package common
+
+import tea "github.com/charmbracelet/bubbletea"
+
+// AsText marks typed text as pasted, so that a text box inserts it as it is and
+// nothing takes it for a key. Several letters can arrive as one message, and
+// String() of the text "esc" equals the esc key's; String() of pasted text is in
+// brackets and equals no key's. Every other message is returned unchanged,
+// alt+letter included: that is an editing key of the text box.
+//
+// Call it only while a text box has focus: shortcuts such as "q" are text too.
+func AsText(msg tea.Msg) tea.Msg {
+	if key, ok := msg.(tea.KeyMsg); ok && key.Type == tea.KeyRunes && !key.Alt {
+		key.Paste = true
+		return key
+	}
+	return msg
+}

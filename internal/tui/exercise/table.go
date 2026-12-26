@@ -114,6 +114,10 @@ func (m TableModel) Init() tea.Cmd {
 func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
+	if m.searchFocus {
+		msg = common.AsText(msg)
+	}
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		// By type, not by name: the typed text "ctrl+c" has the same name as the key.
