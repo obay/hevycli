@@ -183,9 +183,11 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.table.SetHeight(msg.Height - 10)
+		// At least 3, the header and one row: the table panics on a negative
+		// number of rows, and the text input on a negative width.
+		m.table.SetHeight(max(3, msg.Height-10))
 		m.table.SetWidth(msg.Width - 4)
-		m.textInput.Width = min(msg.Width-20, 60)
+		m.textInput.Width = max(1, min(msg.Width-20, 60))
 
 	case tableExercisesLoadedMsg:
 		m.allExercises = msg.exercises
