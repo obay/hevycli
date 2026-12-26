@@ -6,14 +6,17 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+	"testing/iotest"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
+	tuiWorkout "github.com/obay/hevycli/internal/tui/workout"
 )
 
 // HEV-291: the API's notes field joins an exercise's notes into one string and
@@ -165,19 +168,115 @@ func TestStartFromRoutineRefusesARoutineWithoutExercises(t *testing.T) {
 	}
 }
 
-// HEV-361: only a --routine that was given is checked; without it the workout is blank.
+// HEV-361, HEV-366: only a --routine that was given is checked; without it the
+// workout is blank and starts with the choice of an exercise.
 func TestStartWithoutRoutineOpensABlankWorkout(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
+	result, sent := runBlankWorkout(t, "squat\rf")
+
+	assert.True(t, result.Finished)
+	assert.Equal(t, "New Workout", result.Title)
+	require.Len(t, result.Exercises, 1)
+	assert.Equal(t, "SQUAT", result.Exercises[0].Template.ID)
+	assert.Empty(t, sent, "no set was completed")
+}
+
+// HEV-366: a blank workout had one placeholder exercise without a template ID, so
+// everything logged in it was sent with an empty exercise_template_id. Now nothing
+// can be logged before an exercise is chosen: these keys end in the search box.
+func TestStartBlankNeverSendsAnEmptyExerciseTemplateID(t *testing.T) {
+	_, sent := runBlankWorkout(t, "60\t8\rf\x1b")
+
+	for _, ex := range sent {
+		assert.NotEmpty(t, ex["exercise_template_id"])
+	}
+}
+
+// HEV-366: the exercises chosen in a blank workout are saved with their template
+// IDs, and each asks for what its type measures.
+func TestStartBlankSavesTheChosenExercises(t *testing.T) {
+	_, sent := runBlankWorkout(t, "squat\r"+"100\t5\r"+"a"+"plank\r"+"1:30\r"+"f")
+
+	assert.Equal(t, []map[string]any{
+		{"exercise_template_id": "SQUAT", "sets": []any{map[string]any{"type": "normal", "weight_kg": 100.0, "reps": 5.0}}},
+		{"exercise_template_id": "PLANK", "sets": []any{map[string]any{"type": "normal", "duration_seconds": 90.0}}},
+	}, sent)
+}
+
+// HEV-366: leaving the choice of a further exercise goes back to the set being
+// entered, with what was typed so far.
+func TestStartBlankKeepsTheEnteredSetWhenNoExerciseIsAdded(t *testing.T) {
+	_, sent := runBlankWorkout(t, "squat\r"+"100"+"a"+"plank\x1b"+"\t5\r"+"f")
+
+	assert.Equal(t, []map[string]any{
+		{"exercise_template_id": "SQUAT", "sets": []any{map[string]any{"type": "normal", "weight_kg": 100.0, "reps": 5.0}}},
+	}, sent)
+}
+
+// HEV-366: leaving the first choice of an exercise cancels the workout, because
+// there is nothing to log.
+func TestStartBlankIsCancelledWithoutAnExercise(t *testing.T) {
+	result, sent := runBlankWorkout(t, "\x1b")
+
+	assert.False(t, result.Finished)
+	assert.Empty(t, result.Exercises)
+	assert.Empty(t, sent)
+}
+
+// HEV-366: without the exercises there is nothing to choose from, so a failed
+// fetch stops the command before the session opens.
+func TestStartBlankFailsWhenExercisesCannotBeLoaded(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusUnauthorized)
 	}))
 	defer srv.Close()
 
-	result, err := startSession(startCmd, api.NewClient("k", api.WithBaseURL(srv.URL)),
-		tea.WithInput(strings.NewReader("f")), tea.WithOutput(io.Discard))
+	var screen bytes.Buffer
+	_, err := startSession(startCmd, api.NewClient("k", api.WithBaseURL(srv.URL)),
+		tea.WithInput(strings.NewReader("f")), tea.WithOutput(&screen))
 
+	require.ErrorIs(t, err, api.ErrInvalidAPIKey)
+	assert.ErrorContains(t, err, "failed to fetch exercises")
+	assert.Empty(t, screen.String(), "the session must not open")
+}
+
+// runBlankWorkout starts a blank workout with a squat and a plank to choose from
+// and types keys into the session, one key at a time. If a set was completed in a
+// finished workout, it saves the workout, as the command does. It returns the
+// session's result and the exercises that were sent.
+func runBlankWorkout(t *testing.T, keys string) (*tuiWorkout.SessionResult, []map[string]any) {
+	t.Helper()
+	var sent struct {
+		Workout struct {
+			Exercises []map[string]any `json:"exercises"`
+		} `json:"workout"`
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodPost {
+			assert.NoError(t, json.NewDecoder(r.Body).Decode(&sent))
+			w.WriteHeader(http.StatusCreated)
+			_, _ = io.WriteString(w, `{"id":"w1","title":"New Workout"}`)
+			return
+		}
+		assert.Equal(t, "/exercise_templates", r.URL.Path)
+		_, _ = io.WriteString(w, `{"page":1,"page_count":1,"exercise_templates":[
+			{"id":"PLANK","title":"Plank","type":"duration","primary_muscle_group":"abdominals","equipment":"none"},
+			{"id":"SQUAT","title":"Squat (Barbell)","type":"weight_reps","primary_muscle_group":"quadriceps","equipment":"barbell"}]}`)
+	}))
+	defer srv.Close()
+	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+
+	result, err := startSession(startCmd, client,
+		tea.WithInput(iotest.OneByteReader(strings.NewReader(keys))), tea.WithOutput(io.Discard))
 	require.NoError(t, err)
-	assert.True(t, result.Finished)
-	assert.Equal(t, "New Workout", result.Title)
+	for _, ex := range result.Exercises {
+		if result.Finished && slices.ContainsFunc(ex.Sets, func(s tuiWorkout.SetData) bool { return s.Complete }) {
+			_, err = saveWorkoutToHevy(client, result)
+			require.NoError(t, err)
+			break
+		}
+	}
+	return result, sent.Workout.Exercises
 }
 
 // saveWorkoutFromRoutine starts a workout from a routine with the given exercises
