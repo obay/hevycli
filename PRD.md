@@ -758,8 +758,8 @@ display:
   output_format: table # table, json, plain
   color: true
   units: metric # metric, imperial
-  date_format: "2006-01-02" # Go date format
-  time_format: "15:04" # Go time format
+  date_format: "2006-01-02" # Go date format; empty means this default
+  time_format: "15:04" # Go time format; empty means this default
 ```
 
 These are all the settings hevycli has. TUI preferences and command aliases are not implemented, so a config file must not have a `tui` or `aliases` section.

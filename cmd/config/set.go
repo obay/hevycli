@@ -31,8 +31,8 @@ Available keys:
   default-output   Default output format (json, table, plain)
   units            Measurement units (metric, imperial)
   color            Enable/disable colored output (true, false)
-  date-format      Date format (Go format string, e.g., "2006-01-02")
-  time-format      Time format (Go format string, e.g., "15:04")
+  date-format      Date format (Go format string, e.g., "2006-01-02"; "" for the default)
+  time-format      Time format (Go format string, e.g., "15:04"; "" for the default)
   base-url         Hevy API base URL (empty for the default)
 
 In a terminal, hevycli asks for the key or value that you leave out.

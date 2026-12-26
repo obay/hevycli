@@ -200,6 +200,14 @@ func load(cfgFile string, useEnv bool) (*Config, error) {
 		cfg.Display.OutputFormat = DefaultConfig().Display.OutputFormat
 	}
 
+	// And a blank date or time format, which would print no date or time
+	if strings.TrimSpace(cfg.Display.DateFormat) == "" {
+		cfg.Display.DateFormat = DefaultConfig().Display.DateFormat
+	}
+	if strings.TrimSpace(cfg.Display.TimeFormat) == "" {
+		cfg.Display.TimeFormat = DefaultConfig().Display.TimeFormat
+	}
+
 	return cfg, nil
 }
 
