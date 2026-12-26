@@ -363,25 +363,32 @@ func (m *SessionModel) saveTypedValues() bool {
 	return true
 }
 
-// saveCurrentSet saves the current input to the set data and completes the set. When
-// a value cannot be read, it says so, focuses that field, leaves the set as it was
-// and returns false.
+// saveCurrentSet saves the current input to the set data and completes the set. In an
+// exercise without sets, entered values become its first set. When a value cannot be
+// read, it says so, focuses that field, leaves the sets as they were and returns false.
 func (m *SessionModel) saveCurrentSet() bool {
 	if m.currentExercise >= len(m.exercises) {
 		return true
 	}
 	ex := &m.exercises[m.currentExercise]
-	if m.currentSet >= len(ex.Sets) {
-		return true
-	}
 
-	set := ex.Sets[m.currentSet]
+	isNew := m.currentSet >= len(ex.Sets)
+	set := SetData{SetType: api.SetTypeNormal}
+	if !isNew {
+		set = ex.Sets[m.currentSet]
+	}
 	for i, field := range m.fields {
 		if err := field.set(&set, m.inputs[i].Value()); err != nil {
 			m.inputError = fmt.Sprintf("Cannot read %s: %v", strings.ToLower(field.label), err)
 			m.focusField(i)
 			return false
 		}
+	}
+	if isNew {
+		if !slices.ContainsFunc(m.fields, func(f setField) bool { return f.get(set) != "" }) {
+			return true // nothing was entered, so there is no set to add
+		}
+		ex.Sets = append(ex.Sets, SetData{})
 	}
 	set.Complete = true
 	ex.Sets[m.currentSet] = set
