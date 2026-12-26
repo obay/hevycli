@@ -61,3 +61,29 @@ func TestConfigFromRedirectedFileIsUsed(t *testing.T) {
 	assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
 	assert.Equal(t, []string{"other-key"}, server.requestKeys())
 }
+
+// HEV-388: nothing can be saved in a pipe. On Linux config set wrote the
+// settings, API key included, into the pipe, where they were lost, and said it
+// had succeeded.
+func TestConfigSetRefusesPipe(t *testing.T) {
+	c := newPipeCLI(t, "api:\n  key: pipe-key\n")
+
+	res := c.run("config", "set", "units", "imperial", "--config", "/dev/stdin", "-o", "json")
+
+	assertRefusesPipe(t, res)
+}
+
+func TestConfigInitRefusesPipeBeforeAsking(t *testing.T) {
+	c := newPipeCLI(t, "api:\n  key: pipe-key\n")
+
+	res := c.run("config", "init", "--config", "/dev/stdin", "-o", "json")
+
+	assertRefusesPipe(t, res)
+}
+
+func assertRefusesPipe(t *testing.T, res cliResult) {
+	t.Helper()
+	assert.Empty(t, res.stdout)
+	assertErrorCode(t, res, "INVALID_INPUT")
+	assert.Contains(t, res.stderr, "/dev/stdin is a pipe")
+}

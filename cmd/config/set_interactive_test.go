@@ -1,8 +1,10 @@
 package config
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -64,6 +66,31 @@ func TestInteractiveConfigSetWithUnreadableConfigFailsBeforePrompting(t *testing
 	err := setCmd.RunE(setCmd, nil)
 
 	assert.ErrorContains(t, err, "failed to load config")
+	assert.Empty(t, *shown, "config set should not prompt before failing")
+}
+
+// HEV-388: nothing can be saved in a pipe. The default file can be one too,
+// here through a link to it.
+func TestInteractiveConfigSetWithPipeFailsBeforePrompting(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows has no /dev/fd")
+	}
+	r, w, err := os.Pipe()
+	require.NoError(t, err)
+	defer r.Close()
+	_, err = w.WriteString("api:\n  key: pipe-key\n")
+	require.NoError(t, err)
+	require.NoError(t, w.Close())
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".hevycli", "config.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	require.NoError(t, os.Symlink(fmt.Sprintf("/dev/fd/%d", r.Fd()), path))
+	shown := answerPrompts(t, "2006-01-02", "date-format")
+
+	err = setCmd.RunE(setCmd, nil)
+
+	assert.ErrorContains(t, err, path+" is a pipe")
 	assert.Empty(t, *shown, "config set should not prompt before failing")
 }
 
