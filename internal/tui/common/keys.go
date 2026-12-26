@@ -1,8 +1,8 @@
 package common
 
 import (
+	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 )
@@ -33,42 +33,38 @@ func WordAsText(msg tea.Msg) tea.Msg {
 	return msg
 }
 
-// modifierNames are the names of the keys held down together with another key.
-var modifierNames = map[string]bool{
-	"ctrl": true, "control": true, "alt": true, "option": true, "shift": true,
-	"cmd": true, "command": true, "meta": true, "super": true,
-}
+// modifiers are the names of the keys held down together with another key. "fn" is
+// left out here: on its own it is two shortcuts of a workout session.
+const modifiers = `ctrl|control|ctl|alt|option|opt|shift|cmd|command|meta|super|win|windows|hyper`
 
-// otherKeyNames are common names of keys that Bubble Tea spells differently: it
-// prints the space bar as " " and escape as "esc", for example.
-var otherKeyNames = map[string]bool{
-	"space": true, "escape": true, "return": true, "del": true, "ins": true,
-	"pageup": true, "pagedown": true, "pgdn": true,
-}
+// otherKeyNames are common names of keys that Bubble Tea does not print: it prints
+// the space bar as " " and escape as "esc", for example. A space in a name can also
+// be typed as "-" or "_", or be left out.
+const otherKeyNames = `space|space bar|escape|return|del|ins|back space|bksp|back tab|` +
+	`page up|page down|pg up|pg down|pg dn|` +
+	`(?:up|down|left|right) arrow|arrow (?:up|down|left|right)|` +
+	`caps lock|num lock|scroll lock|print screen|prt sc|prt scn|pause|break|menu`
 
-// IsKeyName reports whether text spells the name of a key, such as "esc",
-// "backspace" or "ctrl+c", in upper or lower case. Common spellings that Bubble Tea
-// does not print count too, such as "escape", "space" or "cmd+s". A single
-// character is a key's name only with a modifier in front.
-func IsKeyName(text string) bool {
-	name := strings.ToLower(text)
-	modified := false
-	for {
-		modifier, rest, found := strings.Cut(name, "+")
-		if !found || !modifierNames[modifier] {
-			break
-		}
-		name, modified = rest, true
-	}
-	if modified && utf8.RuneCountInString(name) == 1 || otherKeyNames[name] {
-		return true
-	}
+// keyName matches the name of a key, with any modifiers in front, as in "ctrl+c",
+// "ctrl-c", "ctrl + c" or "ctrl c".
+var keyName = func() *regexp.Regexp {
+	names := []string{modifiers, strings.ReplaceAll(otherKeyNames, " ", "[ _-]?")}
 	// Bubble Tea numbers its keys from KeyF20, the lowest, to KeyBackspace.
 	// KeyRunes stands for typed text and is no key.
 	for t := tea.KeyF20; t <= tea.KeyBackspace; t++ {
-		if t != tea.KeyRunes && t.String() != "" && name == t.String() {
-			return true
+		if t != tea.KeyRunes && t.String() != "" {
+			names = append(names, regexp.QuoteMeta(t.String()))
 		}
 	}
-	return false
+	modifier := `(?:(?:fn|` + modifiers + `)(?: *[+_-] *| +))`
+	return regexp.MustCompile(`(?is)^(?:` + modifier + `+.|` + modifier + `*(?:` + strings.Join(names, "|") + `))$`)
+}()
+
+// IsKeyName reports whether text spells the name of a key, such as "esc",
+// "backspace" or "ctrl+c", in upper or lower case. Common spellings that Bubble Tea
+// does not print count too, such as "escape", "page down", "win+d" or "ctrl-d", and
+// so does a modifier on its own, such as "shift". A single character is a key's name
+// only with a modifier in front.
+func IsKeyName(text string) bool {
+	return keyName.MatchString(text)
 }
