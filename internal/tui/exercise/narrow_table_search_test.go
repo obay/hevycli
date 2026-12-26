@@ -75,3 +75,13 @@ func searchTable(size tea.WindowSizeMsg, text string) tea.Model {
 func tableOnScreen(m tea.Model, width int) string {
 	return lipgloss.NewStyle().MaxWidth(width).Render(m.View())
 }
+
+// The search box shows at most 60 columns of text, however wide the terminal
+// is. A terminal with no size gets the full width too.
+func TestTableSearchIsAtMost60ColumnsWide(t *testing.T) {
+	shown := tableSearch[len(tableSearch)-60:]
+	for _, width := range []int{0, 71, 80, 200} {
+		view := searchTable(tea.WindowSizeMsg{Width: width, Height: 24}, tableSearch).View()
+		assert.Contains(t, view, "Search: > "+shown, "%d columns", width)
+	}
+}
