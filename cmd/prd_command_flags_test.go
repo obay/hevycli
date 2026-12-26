@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -18,15 +19,7 @@ var flagLine = regexp.MustCompile(`^\s+(?:-\w, )?(--[a-z][a-z-]*)(?: (\w+))?(?:\
 // help of hevycli, and a flag must take the same type of value.
 func TestPRDCommandReferenceListsOnlyRealFlags(t *testing.T) {
 	c := newCLI(t, defaultURL)
-	for _, heading := range []string{
-		"### 6.1 Global Flags",
-		"### 6.2 Configuration Commands",
-		"### 6.3 Workout Commands",
-		"### 6.4 Routine Commands",
-		"### 6.5 Exercise Commands",
-		"### 6.6 Folder Commands",
-		"### 6.7 Stats/Analytics Commands",
-	} {
+	for _, heading := range prdCommandHeadings(t) {
 		t.Run(heading, func(t *testing.T) {
 			var command string
 			var flags map[string]string // of command, to their types
@@ -52,6 +45,83 @@ func TestPRDCommandReferenceListsOnlyRealFlags(t *testing.T) {
 			assert.NotZero(t, commands, "no command in the section")
 		})
 	}
+}
+
+// HEV-423: section 6 of the PRD left out commands and flags that exist, such as
+// exercise create and config show --show-secrets. Every command and flag in the
+// help of hevycli must be in it, except --help, which every command has.
+func TestPRDCommandReferenceListsEveryCommandAndFlag(t *testing.T) {
+	c := newCLI(t, defaultURL)
+	listed := map[string]map[string]bool{} // command to its flags
+	for _, heading := range prdCommandHeadings(t) {
+		command := ""
+		for _, line := range strings.Split(prdBlock(t, heading, "bash"), "\n") {
+			if usage, ok := strings.CutPrefix(line, "hevycli "); ok {
+				command = commandPath(usage)
+				if listed[command] == nil {
+					listed[command] = map[string]bool{}
+				}
+			} else if m := flagLine.FindStringSubmatch(line); m != nil {
+				require.NotNil(t, listed[command], "no command above %q", line)
+				listed[command][m[1]] = true
+			}
+		}
+	}
+
+	checked := 0
+	var check func(command string)
+	check = func(command string) {
+		help := c.run(append(strings.Fields(command), "--help")...)
+		require.Zero(t, help.exitCode, help.stderr)
+		subcommands := helpSubcommands(help.stdout)
+		for _, name := range subcommands {
+			check(strings.TrimSpace(command + " " + name))
+		}
+		// A group such as config only holds commands; hevycli itself has flags.
+		if command != "" && len(subcommands) > 0 {
+			return
+		}
+		checked++
+		if !assert.Contains(t, listed, command, "the PRD does not list hevycli %s", command) {
+			return
+		}
+		own, _, _ := strings.Cut(help.stdout, "\nGlobal Flags:\n")
+		_, own, _ = strings.Cut(own, "\nFlags:\n")
+		for _, line := range strings.Split(own, "\n") {
+			if m := flagLine.FindStringSubmatch(line); m != nil && m[1] != "--help" {
+				assert.True(t, listed[command][m[1]], "the PRD does not list hevycli %s %s", command, m[1])
+			}
+		}
+	}
+	check("")
+	assert.Greater(t, checked, 20, "too few commands found in the help")
+}
+
+// prdCommandHeadings returns the headings of the subsections of section 6.
+func prdCommandHeadings(t *testing.T) []string {
+	t.Helper()
+	raw, err := os.ReadFile("../PRD.md")
+	require.NoError(t, err)
+	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
+	headings := regexp.MustCompile(`(?m)^### 6\.\d+ .+$`).FindAllString(doc, -1)
+	require.NotEmpty(t, headings, "PRD.md has no section 6")
+	return headings
+}
+
+// helpSubcommands returns the commands that a help text lists, without help.
+func helpSubcommands(help string) []string {
+	_, list, found := strings.Cut(help, "\nAvailable Commands:\n")
+	if !found {
+		return nil
+	}
+	list, _, _ = strings.Cut(list, "\n\n")
+	var names []string
+	for _, line := range strings.Split(list, "\n") {
+		if name := strings.Fields(line)[0]; name != "help" {
+			names = append(names, name)
+		}
+	}
+	return names
 }
 
 // commandPath returns the command names at the start of a usage line, such as
