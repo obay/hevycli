@@ -34,6 +34,10 @@ on March 31, month starts on February 28 or 29.
 A streak counts in full when any of its days is in the period, even if it
 started earlier.
 
+A workout without a start or an end time counts as a workout, but not in the
+average duration or the total time. Without a start time its day is unknown: it
+counts only with --period all, and never in a streak.
+
 Examples:
   hevycli stats summary                # Since this date last month
   hevycli stats summary --period week  # Today and the 7 days before it
@@ -56,6 +60,10 @@ type SummaryStats struct {
 		Total                  int     `json:"total"`
 		AverageDurationMinutes float64 `json:"average_duration_minutes"`
 		TotalDurationHours     float64 `json:"total_duration_hours"`
+
+		// unknownDuration is set when there are workouts, but none has a known
+		// duration. JSON then has 0 for the average and the total.
+		unknownDuration bool
 	} `json:"workouts"`
 	Volume struct {
 		TotalKg           float64 `json:"total_kg"`
@@ -131,6 +139,9 @@ func runSummary(cmd *cobra.Command, args []string) error {
 // up to end. A zero start means the day of the first workout, or end's day when
 // there is none. It takes the whole history, because a streak in the period can
 // start before it.
+//
+// A workout without a start time has no known day: it counts only when start is
+// zero, and moves neither the first day nor a streak.
 func computeSummaryStats(history []api.Workout, start, end time.Time) SummaryStats {
 	var workouts []api.Workout
 	historyDates := make(map[string]bool)
@@ -138,7 +149,9 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 		if w.StartTime.After(end) {
 			continue
 		}
-		historyDates[localDay(w.StartTime)] = true
+		if !w.StartTime.IsZero() {
+			historyDates[localDay(w.StartTime)] = true
+		}
 		if inPeriod(w.StartTime, start, end) {
 			workouts = append(workouts, w)
 		}
@@ -147,7 +160,7 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 	if start.IsZero() {
 		start = end
 		for _, w := range workouts {
-			if w.StartTime.Before(start) {
+			if !w.StartTime.IsZero() && w.StartTime.Before(start) {
 				start = w.StartTime
 			}
 		}
@@ -165,17 +178,22 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 
 	// Calculate durations and volume
 	var totalDurationMinutes float64
+	var knownDurations int
 	var totalVolumeKg float64
 	exerciseCount := make(map[string]int)
 	periodDates := make(map[string]bool)
 
 	for _, w := range workouts {
-		// Calculate duration
-		duration := w.EndTime.Sub(w.StartTime).Minutes()
-		totalDurationMinutes += duration
+		// Without a start or an end time the duration is unknown
+		if !w.StartTime.IsZero() && !w.EndTime.IsZero() {
+			totalDurationMinutes += w.Duration().Minutes()
+			knownDurations++
+		}
 
 		// Track workout dates for streak calculation
-		periodDates[localDay(w.StartTime)] = true
+		if !w.StartTime.IsZero() {
+			periodDates[localDay(w.StartTime)] = true
+		}
 
 		// Process exercises
 		for _, ex := range w.Exercises {
@@ -192,8 +210,12 @@ func computeSummaryStats(history []api.Workout, start, end time.Time) SummarySta
 	}
 
 	// Workout stats
-	stats.Workouts.AverageDurationMinutes = totalDurationMinutes / float64(len(workouts))
-	stats.Workouts.TotalDurationHours = totalDurationMinutes / 60
+	if knownDurations > 0 {
+		stats.Workouts.AverageDurationMinutes = totalDurationMinutes / float64(knownDurations)
+		stats.Workouts.TotalDurationHours = totalDurationMinutes / 60
+	} else {
+		stats.Workouts.unknownDuration = true
+	}
 
 	// Volume stats
 	stats.Volume.TotalKg = totalVolumeKg
@@ -311,8 +333,13 @@ func printSummaryTable(stats SummaryStats, formatter output.Formatter) {
 	// Workouts section
 	fmt.Println("📅 Workouts")
 	fmt.Printf("   Total workouts:      %d\n", stats.Workouts.Total)
-	fmt.Printf("   Average duration:    %.0f min\n", stats.Workouts.AverageDurationMinutes)
-	fmt.Printf("   Total time:          %.1f hours\n", stats.Workouts.TotalDurationHours)
+	if stats.Workouts.unknownDuration {
+		fmt.Println("   Average duration:    -")
+		fmt.Println("   Total time:          -")
+	} else {
+		fmt.Printf("   Average duration:    %.0f min\n", stats.Workouts.AverageDurationMinutes)
+		fmt.Printf("   Total time:          %.1f hours\n", stats.Workouts.TotalDurationHours)
+	}
 
 	// Volume section
 	fmt.Println("\n💪 Volume")
