@@ -360,3 +360,40 @@ func TestSessionHelpFitsIn80Columns(t *testing.T) {
 		assert.Contains(t, help, key)
 	}
 }
+
+// HEV-405: beside the exercise list an 80-column terminal has 50 columns for the
+// fields, less than two long ones need. Each label stays on one line with its value,
+// empty or filled to its limit, and fields that fit together share a line.
+func TestSessionKeepsEachFieldOnOneLineIn80Columns(t *testing.T) {
+	const timeLabel = "Time (m:ss or seconds): > "
+	tests := []struct {
+		exerciseType string
+		keys         string
+		want         []string // each on a line of its own
+	}{
+		{"weight_reps", "", []string{"Weight (kg): > -          Reps: > -"}},
+		{"weight_reps", "123.25\t1234", []string{"Weight (kg): > 123.25     Reps: > 1234"}},
+		{"duration", "", []string{timeLabel + "-"}},
+		{"distance_duration", "", []string{"Distance (m): > -", timeLabel + "-"}},
+		{"distance_duration", "123456\t99:59:59", []string{"Distance (m): > 123456", timeLabel + "99:59:59"}},
+		{"weight_duration", "123.25\t99:59:59", []string{"Weight (kg): > 123.25", timeLabel + "99:59:59"}},
+		{"short_distance_weight", "123.25\t123456", []string{"Weight (kg): > 123.25", "Distance (m): > 123456"}},
+		{"floors_duration", "123456\t99:59:59", []string{"Floors: > 123456", timeLabel + "99:59:59"}},
+		{"steps_duration", "123456\t99:59:59", []string{"Steps: > 123456", timeLabel + "99:59:59"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.exerciseType+" "+tt.keys, func(t *testing.T) {
+			m, _ := newTestSession(tt.exerciseType).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+			screen := typeKeys(m, tt.keys).View()
+
+			var fields []string
+			for _, line := range strings.Split(screen, "\n") {
+				if strings.Contains(line, ": > ") {
+					fields = append(fields, strings.TrimSpace(line))
+				}
+			}
+			assert.Equal(t, tt.want, fields)
+			assert.LessOrEqual(t, lipgloss.Height(screen), 24)
+		})
+	}
+}
