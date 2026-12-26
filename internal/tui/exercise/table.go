@@ -280,6 +280,9 @@ func (m TableModel) View() string {
 	// Help
 	b.WriteString("\n")
 	helpText := "↑/↓ navigate • enter select • / search • esc clear/quit • q quit"
+	if m.searchFocus {
+		helpText = "type to search • enter/esc back to table • ctrl+c quit"
+	}
 	b.WriteString(common.HelpStyle.Render(helpText))
 
 	return b.String()
