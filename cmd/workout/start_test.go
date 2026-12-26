@@ -1,6 +1,7 @@
 package workout
 
 import (
+	"bytes"
 	"encoding/json"
 	"io"
 	"net/http"
@@ -137,6 +138,31 @@ func TestStartFromRoutineFailsWhenAnExerciseCannotBeLoaded(t *testing.T) {
 
 	require.ErrorIs(t, err, api.ErrInvalidAPIKey)
 	assert.ErrorContains(t, err, `failed to load exercise "Plank"`)
+}
+
+// HEV-351: a session has no way to add an exercise, so nothing can be logged from a
+// routine without any. The command says so instead of opening a session, where
+// enter, down and n crashed.
+func TestStartFromRoutineRefusesARoutineWithoutExercises(t *testing.T) {
+	for name, exercises := range map[string]string{"empty list": `[]`, "null": `null`} {
+		t.Run(name, func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, `{"routine":{"id":"r1","title":"Empty","exercises":`+exercises+`}}`)
+			}))
+			defer srv.Close()
+
+			var screen bytes.Buffer
+			_, err := runRoutineSession(api.NewClient("k", api.WithBaseURL(srv.URL)), "r1",
+				tea.WithInput(strings.NewReader("\rf")), tea.WithOutput(&screen))
+
+			var coded interface{ Code() string }
+			require.ErrorAs(t, err, &coded)
+			assert.Equal(t, "INVALID_INPUT", coded.Code())
+			assert.ErrorContains(t, err, `routine "Empty" has no exercises`)
+			assert.Empty(t, screen.String(), "the session must not open")
+		})
+	}
 }
 
 // saveWorkoutFromRoutine starts a workout from a routine with the given exercises
