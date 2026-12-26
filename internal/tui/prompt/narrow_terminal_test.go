@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -53,4 +54,50 @@ func answer(t *testing.T, m tea.Model, size tea.WindowSizeMsg, text string) tea.
 		require.NotPanics(t, func() { _ = m.View() }, "drawing after %v", msg)
 	}
 	return m
+}
+
+// HEV-452: the end of the typed text, where the next letter goes, must be
+// visible at any terminal width. The border, padding and "> " took the first
+// five columns, so a terminal of five columns or fewer showed none of it.
+func TestTextInputShowsTypedTextInNarrowTerminals(t *testing.T) {
+	for width := 1; width < 25; width++ {
+		// Two letters need two columns and one more for the cursor.
+		want := "79"
+		if width < 3 {
+			want = "9"
+		}
+		size := tea.WindowSizeMsg{Width: width, Height: 24}
+
+		t.Run(fmt.Sprintf("typed at %d columns", width), func(t *testing.T) {
+			m := answer(t, newTextInputModel("Date format", "2006-01-02", "enter save"), size, "13579")
+			assert.Contains(t, onScreen(m, width), want)
+		})
+		t.Run(fmt.Sprintf("resized to %d columns", width), func(t *testing.T) {
+			wide := tea.WindowSizeMsg{Width: 80, Height: 24}
+			m := answer(t, newTextInputModel("Date format", "2006-01-02", "enter save"), wide, "13579")
+			m, _ = m.Update(size)
+			assert.Contains(t, onScreen(m, width), want)
+		})
+	}
+}
+
+// The box goes away only where there is no room for it, and comes back when
+// the terminal is made wider.
+func TestTextInputKeepsItsBoxWhereItFits(t *testing.T) {
+	var m tea.Model = newTextInputModel("Date format", "2006-01-02", "enter save")
+	for _, width := range []int{80, 5, 20} {
+		m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+		if width == 5 {
+			assert.NotContains(t, m.View(), "╭")
+			continue
+		}
+		assert.Contains(t, m.View(), "╭", "%d columns", width)
+		assert.Contains(t, m.View(), "> ", "%d columns", width)
+	}
+}
+
+// onScreen is what a terminal of this width shows: Bubble Tea cuts each line
+// off at the last column.
+func onScreen(m tea.Model, width int) string {
+	return lipgloss.NewStyle().MaxWidth(width).Render(m.View())
 }
