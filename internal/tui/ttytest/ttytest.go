@@ -32,7 +32,7 @@ type Step struct {
 
 // Run makes a new terminal standard input and output, calls screen, and does steps
 // while it runs. If screen has not returned after 10 seconds, the test fails and
-// Ctrl+C is typed to end it. Where a sandbox forbids terminals the test is skipped,
+// Ctrl+C is typed to end it; a screen that no longer reads keys gets SIGTERM. Where a sandbox forbids terminals the test is skipped,
 // but never in CI.
 func Run(t *testing.T, screen func(), steps ...Step) {
 	t.Helper()
@@ -42,7 +42,9 @@ func Run(t *testing.T, screen func(), steps ...Step) {
 	os.Stdin, os.Stdout = device, device
 	defer func() { os.Stdin, os.Stdout = stdin, stdout }()
 
-	defer typeSteps(t, keyboard, steps)()
+	// Bubble Tea ends the screen on SIGTERM. A test cannot stop its own goroutine.
+	kill := func() { _ = syscall.Kill(os.Getpid(), syscall.SIGTERM) }
+	defer typeSteps(t, keyboard, steps, kill)()
 	screen()
 }
 
@@ -67,16 +69,19 @@ func RunWithoutStdin(t *testing.T, screen func() string, steps ...Step) string {
 	cmd.Env = append(os.Environ(), childEnv+"=1", "TERM=screen")
 	cmd.Stdout, cmd.Stderr = device, &result
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true, Ctty: 1}
-	defer typeSteps(t, keyboard, steps)()
-	if err := cmd.Run(); err != nil {
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start a new process: %v", err)
+	}
+	defer typeSteps(t, keyboard, steps, func() { _ = cmd.Process.Kill() })()
+	if err := cmd.Wait(); err != nil {
 		t.Fatalf("run the screen in a new process: %v\n%s", err, result.String())
 	}
 	return result.String()
 }
 
 // typeSteps does steps on the terminal in the background. The caller calls stop once
-// the screen has returned.
-func typeSteps(t *testing.T, keyboard *os.File, steps []Step) (stop func()) {
+// the screen has returned. If that takes too long, Ctrl+C is typed, then kill is called.
+func typeSteps(t *testing.T, keyboard *os.File, steps []Step, kill func()) (stop func()) {
 	go func() {
 		var shown strings.Builder
 		buf := make([]byte, 4096)
@@ -102,7 +107,11 @@ func typeSteps(t *testing.T, keyboard *os.File, steps []Step) (stop func()) {
 		t.Error("the screen did not end after the last key; typing Ctrl+C")
 		_, _ = keyboard.WriteString("\x03")
 	})
-	return func() { stuck.Stop() }
+	frozen := time.AfterFunc(12*time.Second, func() {
+		t.Error("Ctrl+C did not end the screen; killing it")
+		kill()
+	})
+	return func() { stuck.Stop(); frozen.Stop() }
 }
 
 // open returns both ends of a new pseudo-terminal of 100 columns and 40 rows.
