@@ -16,7 +16,7 @@ import (
 // TextInput prompts the user for text input with a beautiful TUI
 func TextInput(title, placeholder, help string) (string, error) {
 	model := newTextInputModel(title, placeholder, help)
-	p := tea.NewProgram(model)
+	p := common.NewProgram(model)
 
 	finalModel, err := p.Run()
 	if err != nil {
@@ -168,7 +168,7 @@ func Select(title string, options []SelectOption, help string) (*SelectOption, e
 	}
 
 	model := newSelectModel(title, options, help)
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	p := common.NewProgram(model, tea.WithAltScreen())
 
 	finalModel, err := p.Run()
 	if err != nil {
@@ -320,7 +320,7 @@ type SearchSelectConfig struct {
 // SearchSelect prompts with search functionality and async loading
 func SearchSelect(config SearchSelectConfig) (*SelectOption, error) {
 	model := newSearchSelectModel(config)
-	p := tea.NewProgram(model, tea.WithAltScreen())
+	p := common.NewProgram(model, tea.WithAltScreen())
 
 	finalModel, err := p.Run()
 	if err != nil {
