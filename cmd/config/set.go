@@ -17,7 +17,7 @@ import (
 
 var validateKey bool
 
-// The prompts config set shows when it is run without arguments. Tests
+// The prompts config set shows for a missing key or value. Tests
 // replace them, because the real ones need a terminal.
 var (
 	selectPrompt = prompt.Select
@@ -37,6 +37,8 @@ Available keys:
   date-format      Date format (Go format string, e.g., "2006-01-02")
   time-format      Time format (Go format string, e.g., "15:04")
   base-url         Hevy API base URL (empty for the default)
+
+In a terminal, hevycli asks for the key or value that you leave out.
 
 A config file with settings that hevycli does not know is left unchanged.
 
@@ -83,77 +85,21 @@ func runSet(cmd *cobra.Command, args []string) error {
 
 	var key, value string
 
-	if len(args) >= 2 {
+	if len(args) > 0 {
 		key = strings.ToLower(args[0])
-		value = args[1]
 	} else {
-		// Interactive mode - let user select key and enter value
-		keyOptions := []prompt.SelectOption{
-			{ID: "api-key", Title: "API Key", Description: "Your Hevy API key"},
-			{ID: "default-output", Title: "Default Output", Description: "Output format (json, table, plain)"},
-			{ID: "units", Title: "Units", Description: "Measurement units (metric, imperial)"},
-			{ID: "color", Title: "Color", Description: "Enable/disable colored output"},
-			{ID: "date-format", Title: "Date Format", Description: "Date format (Go format string)"},
-			{ID: "time-format", Title: "Time Format", Description: "Time format (Go format string)"},
-		}
-
-		selected, err := selectPrompt("Select configuration key", keyOptions, "Choose a setting to configure...")
+		key, err = askKey()
 		if err != nil {
 			return err
 		}
-		key = selected.ID
+	}
 
-		// Get value based on key type
-		switch key {
-		case "default-output":
-			outputOptions := []prompt.SelectOption{
-				{ID: "table", Title: "Table", Description: "Formatted table output (default)"},
-				{ID: "json", Title: "JSON", Description: "Raw JSON output"},
-				{ID: "plain", Title: "Plain", Description: "Plain text output"},
-			}
-			selectedOutput, err := selectPrompt("Select output format", outputOptions, "Choose a format...")
-			if err != nil {
-				return err
-			}
-			value = selectedOutput.ID
-
-		case "units":
-			unitsOptions := []prompt.SelectOption{
-				{ID: "metric", Title: "Metric", Description: "Kilograms and kilometers"},
-				{ID: "imperial", Title: "Imperial", Description: "Pounds and miles"},
-			}
-			selectedUnits, err := selectPrompt("Select measurement units", unitsOptions, "Choose units...")
-			if err != nil {
-				return err
-			}
-			value = selectedUnits.ID
-
-		case "color":
-			colorOptions := []prompt.SelectOption{
-				{ID: "true", Title: "Enabled", Description: "Show colored output"},
-				{ID: "false", Title: "Disabled", Description: "Plain monochrome output"},
-			}
-			selectedColor, err := selectPrompt("Enable colored output?", colorOptions, "Choose...")
-			if err != nil {
-				return err
-			}
-			value = selectedColor.ID
-
-		default:
-			// Text input for other keys
-			placeholder := "Enter value..."
-			if key == "api-key" {
-				placeholder = "Enter your Hevy API key..."
-			} else if key == "date-format" {
-				placeholder = "e.g., 2006-01-02"
-			} else if key == "time-format" {
-				placeholder = "e.g., 15:04"
-			}
-
-			value, err = textPrompt("Enter "+key, placeholder, "enter to confirm")
-			if err != nil {
-				return err
-			}
+	if len(args) > 1 {
+		value = args[1]
+	} else {
+		value, err = askValue(key)
+		if err != nil {
+			return err
 		}
 	}
 
@@ -208,7 +154,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		cfg.API.BaseURL = value
 
 	default:
-		return cmdutil.InvalidInputf("unknown configuration key: %s\n\nAvailable keys: api-key, default-output, units, color, date-format, time-format, base-url", key)
+		return unknownKeyError(key)
 	}
 
 	// Save configuration
@@ -218,6 +164,78 @@ func runSet(cmd *cobra.Command, args []string) error {
 
 	fmt.Printf("Set %s successfully\n", key)
 	return nil
+}
+
+// askKey lets the user pick the setting to change.
+func askKey() (string, error) {
+	selected, err := selectPrompt("Select configuration key", []prompt.SelectOption{
+		{ID: "api-key", Title: "API Key", Description: "Your Hevy API key"},
+		{ID: "default-output", Title: "Default Output", Description: "Output format (json, table, plain)"},
+		{ID: "units", Title: "Units", Description: "Measurement units (metric, imperial)"},
+		{ID: "color", Title: "Color", Description: "Enable/disable colored output"},
+		{ID: "date-format", Title: "Date Format", Description: "Date format (Go format string)"},
+		{ID: "time-format", Title: "Time Format", Description: "Time format (Go format string)"},
+	}, "Choose a setting to configure...")
+	if err != nil {
+		return "", err
+	}
+	return selected.ID, nil
+}
+
+// askValue asks for the value of key, which can be any name that config set
+// accepts. An unknown key is an error before anything is asked.
+func askValue(key string) (string, error) {
+	var title, help string
+	var options []prompt.SelectOption
+
+	switch key {
+	case "default-output", "output-format", "output":
+		title, help = "Select output format", "Choose a format..."
+		options = []prompt.SelectOption{
+			{ID: "table", Title: "Table", Description: "Formatted table output (default)"},
+			{ID: "json", Title: "JSON", Description: "Raw JSON output"},
+			{ID: "plain", Title: "Plain", Description: "Plain text output"},
+		}
+
+	case "units":
+		title, help = "Select measurement units", "Choose units..."
+		options = []prompt.SelectOption{
+			{ID: "metric", Title: "Metric", Description: "Kilograms and kilometers"},
+			{ID: "imperial", Title: "Imperial", Description: "Pounds and miles"},
+		}
+
+	case "color":
+		title, help = "Enable colored output?", "Choose..."
+		options = []prompt.SelectOption{
+			{ID: "true", Title: "Enabled", Description: "Show colored output"},
+			{ID: "false", Title: "Disabled", Description: "Plain monochrome output"},
+		}
+
+	case "api-key", "apikey", "key":
+		return textPrompt("Enter api-key", "Enter your Hevy API key...", "enter to confirm")
+
+	case "date-format":
+		return textPrompt("Enter date-format", "e.g., 2006-01-02", "enter to confirm")
+
+	case "time-format":
+		return textPrompt("Enter time-format", "e.g., 15:04", "enter to confirm")
+
+	case "base-url", "baseurl":
+		return textPrompt("Enter base-url", "empty for the default", "enter to confirm")
+
+	default:
+		return "", unknownKeyError(key)
+	}
+
+	selected, err := selectPrompt(title, options, help)
+	if err != nil {
+		return "", err
+	}
+	return selected.ID, nil
+}
+
+func unknownKeyError(key string) error {
+	return cmdutil.InvalidInputf("unknown configuration key: %s\n\nAvailable keys: api-key, default-output, units, color, date-format, time-format, base-url", key)
 }
 
 // isBaseURL reports whether API requests can be sent to value. Request paths
