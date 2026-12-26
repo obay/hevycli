@@ -46,7 +46,7 @@ func TestWrites_NoRecordIsDecodeError(t *testing.T) {
 				var apiErr *APIError
 				require.ErrorAs(t, err, &apiErr)
 				assert.Equal(t, "DECODE_ERROR", apiErr.Code())
-				assert.Contains(t, apiErr.Error(), "failed to "+name[:6])
+				assert.NotContains(t, apiErr.Error(), "failed to", "the caller says what failed")
 			})
 		}
 	}
