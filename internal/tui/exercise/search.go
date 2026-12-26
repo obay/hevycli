@@ -37,7 +37,7 @@ type SearchModel struct {
 	err       error
 	selected  *api.ExerciseTemplate
 	quitting  bool
-	help      string // what the keys do, shown at the bottom
+	escHelp   string // what esc does, for the help line
 	width     int
 	height    int
 }
@@ -69,7 +69,7 @@ func NewSearchModel(client *api.Client) SearchModel {
 		textInput: ti,
 		list:      l,
 		loading:   true,
-		help:      "↑/↓ navigate • enter select • esc quit",
+		escHelp:   "quit",
 	}
 }
 
@@ -81,7 +81,7 @@ func NewPickerModel(exercises []api.ExerciseTemplate, escHelp string) SearchMode
 	m := NewSearchModel(nil)
 	m.exercises = exercises
 	m.loading = false
-	m.help = "↑/↓ navigate • enter select • esc " + escHelp
+	m.escHelp = escHelp
 	m.filterExercises()
 	return m
 }
@@ -241,7 +241,13 @@ func (m SearchModel) View() string {
 
 	// Help
 	b.WriteString("\n")
-	b.WriteString(common.HelpStyle.Render(m.help))
+	helpText := "esc " + m.escHelp
+	if len(m.filtered) > 0 {
+		// While loading, after a load error and without a match there is no row
+		// to move to or select.
+		helpText = "↑/↓ navigate • enter select • " + helpText
+	}
+	b.WriteString(common.HelpStyle.Render(helpText))
 
 	return b.String()
 }
