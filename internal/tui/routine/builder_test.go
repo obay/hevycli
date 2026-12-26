@@ -542,3 +542,29 @@ func TestRunReturnsSavedRoutine(t *testing.T) {
 	require.NotNil(t, routine)
 	assert.Equal(t, "R1", routine.ID)
 }
+
+// The lists come with a help line of their own, for keys the builder does not
+// pass on to them. Each screen must name only the keys that work on it.
+func TestBuilderListsShowNoHelpForDeadKeys(t *testing.T) {
+	m := newBuilder("Bench Press", "Squat")
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m = typeText(m, "Push day")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	addScreen := m.View()
+	m = press(m, tea.KeyEnter, 1)
+	exerciseScreen := m.View()
+
+	for _, tt := range []struct{ name, view, item, help string }{
+		{"add exercise", addScreen, "Squat", "↑/↓ navigate • enter select • esc cancel"},
+		{"exercise list", exerciseScreen, "1. Bench Press", "[a] add exercise • [enter] edit • [d] delete • [s] save routine • [esc] back"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			assert.Contains(t, tt.view, tt.item)
+			assert.Contains(t, tt.view, tt.help)
+			for _, dead := range []string{"q quit", "? more", "↑/k up", "↓/j down"} {
+				assert.NotContains(t, tt.view, dead)
+			}
+		})
+	}
+}
