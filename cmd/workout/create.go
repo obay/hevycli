@@ -22,7 +22,7 @@ var (
 var createCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a new workout",
-	Long: `Create a new workout from a JSON file or with basic parameters.
+	Long: `Create a new workout from a JSON file.
 
 The JSON file should contain the workout data in the following format:
 {
