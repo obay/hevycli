@@ -27,7 +27,7 @@ var setCmd = &cobra.Command{
 	Long: `Set a configuration value.
 
 Available keys:
-  api-key          Your Hevy API key
+  api-key          Your Hevy API key ("" removes the saved key)
   default-output   Default output format (json, table, plain)
   units            Measurement units (metric, imperial)
   color            Enable/disable colored output (true, false)
@@ -223,13 +223,13 @@ func askValue(key string) (string, error) {
 		}
 
 	case "api-key", "apikey", "key":
-		return textPrompt("Enter api-key", "Enter your Hevy API key...", "enter to confirm")
+		return askNonEmpty("api-key", "Enter your Hevy API key...")
 
 	case "date-format":
-		return textPrompt("Enter date-format", "e.g., 2006-01-02", "enter to confirm")
+		return askNonEmpty("date-format", "e.g., 2006-01-02")
 
 	case "time-format":
-		return textPrompt("Enter time-format", "e.g., 15:04", "enter to confirm")
+		return askNonEmpty("time-format", "e.g., 15:04")
 
 	case "base-url", "baseurl":
 		return textPrompt("Enter base-url", "empty for the default", "enter to confirm")
@@ -243,6 +243,19 @@ func askValue(key string) (string, error) {
 		return "", err
 	}
 	return selected.ID, nil
+}
+
+// askNonEmpty asks for a typed value for key. An empty answer is an error, so
+// that Enter at an empty prompt does not erase the saved value.
+func askNonEmpty(key, placeholder string) (string, error) {
+	value, err := textPrompt("Enter "+key, placeholder, "enter to confirm")
+	if err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(value) == "" {
+		return "", cmdutil.InvalidInputf("no value entered for %s; nothing was changed", key)
+	}
+	return value, nil
 }
 
 func unknownKeyError(key string) error {
