@@ -469,8 +469,9 @@ func newSearchSelectModel(config SearchSelectConfig) searchSelectModel {
 	ti.TextStyle = common.NormalItemStyle
 
 	l := list.New([]list.Item{}, searchDelegate(searchLayouts[0]), listWidth, searchListHeight)
-	l.Title = ""
-	l.SetShowStatusBar(true)
+	// The prompt draws its own title and number of options above the list.
+	l.SetShowTitle(false)
+	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(false)
 	// The list's own help line names keys that type into the search field here.
 	l.SetShowHelp(false)
@@ -499,18 +500,16 @@ func searchDelegate(layout searchLayout) common.WideDelegate {
 // searchLayout says which parts of the search-and-select screen show. The search
 // box and one option always do.
 type searchLayout struct {
-	listHeader bool // the list's own title bar and number of items
-	gaps       bool // the empty lines, and the list's page marker
-	count      bool // the number of options found
-	title      bool
-	details    bool // the description below each option
-	help       bool
+	gaps    bool // the empty lines, and the list's page marker
+	count   bool // the number of options found
+	title   bool
+	details bool // the description below each option
+	help    bool
 }
 
 // searchLayouts are the layouts from the highest to the lowest. Each leaves out
 // one more part, those that matter least first.
 var searchLayouts = []searchLayout{
-	{listHeader: true, gaps: true, count: true, title: true, details: true, help: true},
 	{gaps: true, count: true, title: true, details: true, help: true},
 	{count: true, title: true, details: true, help: true},
 	{title: true, details: true, help: true},
@@ -555,9 +554,6 @@ func (l searchLayout) minList() int {
 	if l.gaps {
 		lines++ // the page marker
 	}
-	if l.listHeader {
-		lines += 4 // the title bar and the number of items, with an empty line below each
-	}
 	return lines
 }
 
@@ -577,8 +573,6 @@ func (m *searchSelectModel) fitTerminal() {
 		}
 	}
 
-	m.list.SetShowTitle(m.layout.listHeader)
-	m.list.SetShowStatusBar(m.layout.listHeader)
 	m.list.SetShowPagination(m.layout.gaps)
 	m.list.SetDelegate(searchDelegate(m.layout))
 	m.list.SetSize(
