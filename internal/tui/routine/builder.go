@@ -267,8 +267,8 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.exerciseList.SetSize(msg.Width-4, 10)
-		m.templateList.SetSize(msg.Width-4, msg.Height-15)
+		m.exerciseList.SetSize(msg.Width, 10)
+		m.templateList.SetSize(msg.Width, msg.Height-15)
 		m.fitInputs()
 
 	case templatesLoadedMsg:
