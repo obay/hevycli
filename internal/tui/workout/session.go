@@ -60,7 +60,47 @@ type SessionModel struct {
 	finished        bool
 	width           int
 	height          int
-	omit            omission // what the screen leaves out to fit; set by leaveOut
+	omit            omission           // what the screen leaves out to fit; set by leaveOut
+	drawn           map[partKey]string // the parts of the screen drawn so far; set by renderFitted
+}
+
+// partKey names a part of the screen that is the same each time one drawing needs it.
+type partKey struct {
+	part string
+	size int    // its width or height, if it comes in several
+	text string // what it shows, if it comes with several texts
+}
+
+// once returns a part of the screen, and renders it only the first time in a drawing:
+// renderFitted lays the screen out many times, and wrapping texts and drawing the sets
+// table are the slowest parts of that.
+func (m SessionModel) once(key partKey, render func() string) string {
+	if done, ok := m.drawn[key]; ok {
+		return done
+	}
+	done := render()
+	if m.drawn != nil {
+		m.drawn[key] = done
+	}
+	return done
+}
+
+// wrap renders a text in width columns. A width of 0 means no limit. It wraps only the
+// lines that are too long, and each of those once in a drawing.
+func (m SessionModel) wrap(text string, width int) string {
+	style := lipgloss.NewStyle().Width(width)
+	if width <= 0 {
+		return style.Render(text)
+	}
+	lines := strings.Split(text, "\n")
+	for i, line := range lines {
+		if free := width - lipgloss.Width(line); free >= 0 {
+			lines[i] = line + strings.Repeat(" ", free)
+			continue
+		}
+		lines[i] = m.once(partKey{part: "line", size: width, text: line}, func() string { return style.Render(line) })
+	}
+	return strings.Join(lines, "\n")
 }
 
 // omission says what the screen leaves out in a short terminal. Each step also
@@ -571,6 +611,7 @@ func (p shownParts) moreThan(other shownParts) bool {
 // does, it stays the screen of that terminal, and the lines below it stay empty.
 func (m SessionModel) renderFitted() string {
 	m.omit = omitNothing
+	m.drawn = map[partKey]string{}
 	unlimited := m
 	unlimited.height = 0
 	_, all := unlimited.renderScreen()
@@ -637,7 +678,7 @@ func (m SessionModel) renderScreen() (string, shownParts) {
 	if m.showsExerciseList() {
 		list, exercises := m.renderExerciseList(room)
 		shown.exercises = exercises
-		panel = lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.NewStyle().Width(exerciseListWidth).Render(list), panel)
+		panel = lipgloss.JoinHorizontal(lipgloss.Top, m.wrap(list, exerciseListWidth), panel)
 	}
 
 	return top + panel + bottom, shown
@@ -671,11 +712,13 @@ func (m SessionModel) renderHeader() string {
 		formatDuration(time.Since(m.startTime)),
 		m.countCompleteExercises(),
 		len(m.exercises))
+	part := "header"
 	style := common.HeaderStyle.Width(m.width - 2)
 	if m.omit >= omitLongHeader {
+		part = "short header"
 		style = style.Width(m.width).MaxHeight(1)
 	}
-	return style.Render(header) + m.gap()
+	return m.once(partKey{part: part}, func() string { return style.Render(header) }) + m.gap()
 }
 
 // renderFocusedField renders the input that has focus on one line, without its label
@@ -804,23 +847,23 @@ func (m SessionModel) renderExerciseDetail(room int) (string, shownParts) {
 	}
 
 	ex := m.exercises[m.currentExercise]
-	panel := lipgloss.NewStyle().Width(m.detailWidth())
+	width := m.detailWidth()
 	title := ""
 	if m.omit < omitName {
 		name := output.Sanitize(ex.Template.Title)
 		if m.omit >= omitLongName {
-			name = output.Truncate(name, m.detailWidth())
+			name = output.Truncate(name, width)
 		}
-		title = panel.Render(m.withoutMargins(common.TitleStyle).Render(name)) + "\n"
+		title = m.wrap(m.withoutMargins(common.TitleStyle).Render(name), width) + "\n"
 	}
 
 	// Measured and not calculated, because a narrow panel wraps the rows of the table.
-	fields := m.renderFields()
+	fields := m.once(partKey{part: "fields"}, m.renderFields)
 	sets := m.setsTable.Height()
 	if m.omit >= omitSets {
 		sets = 0
 	}
-	render := func(sets int) string { return panel.Render(m.renderSets(sets) + fields) }
+	render := func(sets int) string { return m.wrap(m.renderSets(sets)+fields, width) }
 	rest := render(sets)
 	if sets > 1 && lipgloss.Height(title+rest) > room {
 		// Often not even one set fits: then the numbers between need no try.
@@ -854,13 +897,17 @@ func (m SessionModel) renderSets(height int) string {
 	rows, cursor := sets.Rows(), sets.Cursor()
 	first := max(0, min(cursor-height/2, len(rows)-height))
 
-	header := lipgloss.Height(sets.View()) - sets.Height()
-	sets.SetHeight(header + height)
-	sets.SetCursor(cursor - first)
-	sets.SetRows(rows[first:min(first+height, len(rows))])
+	shown := min(height, len(rows)-first)
+	view := m.once(partKey{part: "sets", size: height}, func() string {
+		header := lipgloss.Height(sets.View()) - sets.Height()
+		sets.SetHeight(header + height)
+		sets.SetCursor(cursor - first)
+		sets.SetRows(rows[first : first+shown])
+		return sets.View()
+	})
 
 	above, below := "", ""
-	if shown := len(sets.Rows()); shown > 0 && m.omit < omitCounts {
+	if shown > 0 && m.omit < omitCounts {
 		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
 		// The table itself has only some of the sets, so its cursor says where they start.
 		before := m.currentSet - (cursor - first)
@@ -872,10 +919,10 @@ func (m SessionModel) renderSets(height int) string {
 		}
 	}
 	if m.omit < omitBlankLines {
-		return above + "\n" + sets.View() + "\n" + below + "\n"
+		return above + "\n" + view + "\n" + below + "\n"
 	}
 	text := ""
-	for _, part := range []string{above, sets.View(), below} {
+	for _, part := range []string{above, view, below} {
 		if part != "" {
 			text += part + "\n"
 		}
@@ -926,7 +973,7 @@ func (m SessionModel) renderNotes(notes string, room int) string {
 	}
 	// Wrapped before they are cut, because a long line takes several on the screen.
 	width := m.detailWidth()
-	lines := strings.Split(lipgloss.NewStyle().Width(width).Render(output.SanitizeLines(notes)), "\n")
+	lines := strings.Split(m.wrap(output.SanitizeLines(notes), width), "\n")
 	if len(lines) > room {
 		lines = lines[:room]
 		end := strings.TrimRight(lines[room-1], " ")
@@ -935,7 +982,9 @@ func (m SessionModel) renderNotes(notes string, room int) string {
 		}
 		lines[room-1] = end + more
 	}
-	return lipgloss.NewStyle().Foreground(common.MutedColor).Width(width).Render(strings.Join(lines, "\n")) + "\n"
+	return m.once(partKey{part: "notes", text: strings.Join(lines, "\n")}, func() string {
+		return lipgloss.NewStyle().Foreground(common.MutedColor).Width(width).Render(strings.Join(lines, "\n"))
+	}) + "\n"
 }
 
 // renderSummary renders the workout summary
