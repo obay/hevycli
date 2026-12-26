@@ -75,8 +75,8 @@ func NewSearchModel(client *api.Client) SearchModel {
 }
 
 // exerciseDelegate draws the exercises of the list.
-func exerciseDelegate(layout searchLayout) list.DefaultDelegate {
-	delegate := list.NewDefaultDelegate()
+func exerciseDelegate(layout searchLayout) common.WideDelegate {
+	delegate := common.WideDelegate{DefaultDelegate: list.NewDefaultDelegate()}
 	delegate.Styles.SelectedTitle = common.SelectedItemStyle
 	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
 	delegate.ShowDescription = layout.details
@@ -163,7 +163,7 @@ func (m *SearchModel) fitTerminal() {
 	m.list.SetShowStatusBar(m.layout.listHeader)
 	m.list.SetShowPagination(m.layout.gaps)
 	m.list.SetDelegate(exerciseDelegate(m.layout))
-	m.list.SetSize(m.width-4, max(m.layout.minList(), m.height-m.layout.Around(helpLines)))
+	m.list.SetSize(m.width-common.ListMargin, max(m.layout.minList(), m.height-m.layout.Around(helpLines)))
 }
 
 // errorLayouts are the layouts of the screen with a load error, from the highest
