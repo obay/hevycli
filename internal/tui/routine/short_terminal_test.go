@@ -317,3 +317,26 @@ func TestBuilderExerciseListIsNoHigherThanItsExercisesNeed(t *testing.T) {
 		})
 	}
 }
+
+// HEV-598: to find what fits, the builder wrapped every exercise again at each step,
+// so the confirm screen of a short terminal took up to 29 times the work of the same
+// screen without a height to fit. It counts allocations, because time depends on
+// the machine.
+func TestBuilderFitsTheConfirmScreenWithLittleWork(t *testing.T) {
+	confirm := typeText(builderWithExercises(t, manyTitles...), "s")
+	failed, _ := confirm.Update(errMsg{err: errors.New("no network")})
+	for name, m := range map[string]tea.Model{"confirm": confirm, "failed save": failed} {
+		for _, width := range []int{14, 20} {
+			t.Run(fmt.Sprintf("%s at %d columns", name, width), func(t *testing.T) {
+				work := func(height int) float64 {
+					sized := resized(m, tea.WindowSizeMsg{Width: width, Height: height})
+					return testing.AllocsPerRun(1, func() { _ = sized.View() })
+				}
+				whole := work(0)
+				for height := 1; height <= 30; height++ {
+					assert.LessOrEqual(t, work(height), 15*whole, "allocations at %d rows, %v without a height", height, whole)
+				}
+			})
+		}
+	}
+}
