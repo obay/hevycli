@@ -312,6 +312,8 @@ func newSearchSelectModel(config SearchSelectConfig) searchSelectModel {
 	l.Title = ""
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(false)
+	// The list's own help line names keys that type into the search field here.
+	l.SetShowHelp(false)
 
 	return searchSelectModel{
 		config:    config,

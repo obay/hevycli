@@ -59,6 +59,8 @@ func NewSearchModel(client *api.Client) SearchModel {
 	l.Title = "Exercise Templates"
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(false)
+	// The list's own help line names keys that type into the search field here.
+	l.SetShowHelp(false)
 	l.Styles.Title = common.TitleStyle
 
 	return SearchModel{
