@@ -13,11 +13,10 @@ import (
 	"github.com/obay/hevycli/internal/api"
 )
 
-// HEV-534: an API error carries the body of the reply, which can have several
-// lines. The search must fit the terminal with them too, and keep the search box
-// and the start of the error on screen.
-func TestSearchFitsShortTerminalsWithLongLoadError(t *testing.T) {
-	const lines = 8 // of the error
+// longErrorClient returns a client whose every request fails with an API error of
+// several lines, "line 1" and on.
+func longErrorClient(t *testing.T, lines int) *api.Client {
+	t.Helper()
 	body := "line 1"
 	for i := 2; i <= lines; i++ {
 		body += fmt.Sprintf("\nline %d", i)
@@ -27,7 +26,15 @@ func TestSearchFitsShortTerminalsWithLongLoadError(t *testing.T) {
 		_, _ = w.Write([]byte(body + "\n"))
 	}))
 	t.Cleanup(srv.Close)
-	client := api.NewClient("k", api.WithBaseURL(srv.URL))
+	return api.NewClient("k", api.WithBaseURL(srv.URL))
+}
+
+// HEV-534: an API error carries the body of the reply, which can have several
+// lines. The search must fit the terminal with them too, and keep the search box
+// and the start of the error on screen.
+func TestSearchFitsShortTerminalsWithLongLoadError(t *testing.T) {
+	const lines = 8 // of the error
+	client := longErrorClient(t, lines)
 	loadError := loadExercises(client)()
 
 	for _, width := range []int{120, 80, 20} {
@@ -59,6 +66,74 @@ func TestSearchFitsShortTerminalsWithLongLoadError(t *testing.T) {
 						{fmt.Sprintf("line %d", lines), height >= lines+2},
 						{"…", height < lines+2},
 						{"Exercise Search", height >= lines+3},
+					}
+					for _, part := range shows {
+						if got := strings.Contains(view, part.text); got != part.want {
+							t.Errorf("shows %q = %v, want %v:\n%s", part.text, got, part.want, view)
+						}
+					}
+				})
+			}
+		}
+	}
+}
+
+// HEV-540: the table must fit the terminal with an error of several lines too,
+// with the search box open and closed.
+func TestTableFitsShortTerminalsWithLongLoadError(t *testing.T) {
+	const lines = 8 // of the error
+	client := longErrorClient(t, lines)
+	loadError := tableLoadExercises(client)()
+
+	for _, width := range []int{120, 80, 20} {
+		for height := 2; height <= 30; height++ {
+			size := tea.WindowSizeMsg{Width: width, Height: height}
+			states := map[string]struct {
+				open func() tea.Model
+				help string
+			}{
+				"search box open": {func() tea.Model {
+					m, _ := searchTable(size, "lift").Update(loadError)
+					return m
+				}, "ctrl+c quit"},
+				"search box closed": {func() tea.Model {
+					m, _ := searchTable(size, "lift").Update(loadError)
+					return pressTimes(m, tea.KeyEnter, 1)
+				}, "q quit"},
+				"resized": {func() tea.Model {
+					m, _ := searchTable(tea.WindowSizeMsg{Width: 80, Height: 40}, "lift").Update(loadError)
+					m, _ = m.Update(size)
+					return m
+				}, "ctrl+c quit"},
+			}
+			for name, state := range states {
+				t.Run(fmt.Sprintf("%s %dx%d", name, width, height), func(t *testing.T) {
+					view := state.open().View()
+
+					if got := lipgloss.Height(view); got > height {
+						t.Fatalf("screen is %d lines high:\n%s", got, view)
+					}
+					for _, want := range []string{"> lift", "Error: failed"} {
+						if !strings.Contains(view, want) {
+							t.Errorf("screen does not show %q:\n%s", want, view)
+						}
+					}
+					lastLine := fmt.Sprintf("line %d", lines)
+					if strings.Contains(view, lastLine) == strings.Contains(view, "…") {
+						t.Errorf("screen must show either %q or that the error is cut:\n%s", lastLine, view)
+					}
+					if width < 80 {
+						return // the help bar takes several lines
+					}
+					shows := []struct {
+						text string
+						want bool
+					}{
+						{state.help, height >= 3},
+						// Below the search box, with the help bar below it.
+						{lastLine, height >= lines+2},
+						{"Exercise Templates", height >= lines+3},
+						{"\n\n", height >= lines+8},
 					}
 					for _, part := range shows {
 						if got := strings.Contains(view, part.text); got != part.want {
