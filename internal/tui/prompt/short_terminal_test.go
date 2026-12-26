@@ -137,8 +137,10 @@ func TestSearchSelectFitsShortTerminalsWithLongLoadError(t *testing.T) {
 
 	for _, width := range []int{120, 80, 20} {
 		rows := lines // that the error takes on screen
+		helpLines := 1
 		if width == 20 {
 			rows += 2 // its first line is wrapped
+			helpLines = 2
 		}
 		for height := 2; height <= 30; height++ {
 			size := tea.WindowSizeMsg{Width: width, Height: height}
@@ -156,15 +158,15 @@ func TestSearchSelectFitsShortTerminalsWithLongLoadError(t *testing.T) {
 					}{
 						{"> lift", true},
 						{"Error: API", true},
-						{"esc cancel", height >= 3},
+						{"esc cancel", height >= helpLines+2},
 						// Below the search box, with the help below it.
-						{fmt.Sprintf("line %d", lines), height >= rows+2},
-						{"Select a Lift", height >= rows+3},
+						{fmt.Sprintf("line %d", lines), height >= rows+helpLines+1},
+						{"Select a Lift", height >= rows+helpLines+2},
 					} {
 						assert.Equal(t, part.want, strings.Contains(view, part.text), "%q:\n%s", part.text, view)
 					}
 					// Bubble Tea cuts lines that are wider than the terminal.
-					assert.Equal(t, height < rows+2, strings.Contains(onScreen(m, width), "…"), "mark of a cut error:\n%s", view)
+					assert.Equal(t, height < rows+helpLines+1, strings.Contains(onScreen(m, width), "…"), "mark of a cut error:\n%s", view)
 				})
 			}
 		}
