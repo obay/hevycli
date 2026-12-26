@@ -471,7 +471,7 @@ func (m TableModel) View() string {
 
 	// Title
 	if m.layout.title {
-		b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(common.PrimaryColor).Render("Exercise Templates"))
+		b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(common.PrimaryColor).Render(common.CutLine("Exercise Templates", m.width)))
 		b.WriteString("\n" + gap + gap)
 	}
 
@@ -488,7 +488,7 @@ func (m TableModel) View() string {
 
 	// Loading or error state
 	if m.loading {
-		b.WriteString(muted.Render("Loading exercises..."))
+		b.WriteString(muted.Render(common.CutLine("Loading exercises...", m.width)))
 		b.WriteString(gap)
 	} else if m.err != nil {
 		b.WriteString(common.ErrorStyle.Render(loadError))
@@ -496,7 +496,8 @@ func (m TableModel) View() string {
 	} else {
 		// Count
 		if m.layout.count {
-			b.WriteString(muted.Render(fmt.Sprintf("%d exercise(s)", len(m.filtered))))
+			count := fmt.Sprintf("%d exercise(s)", len(m.filtered))
+			b.WriteString(muted.Render(common.CutLine(count, m.width)))
 			b.WriteString("\n" + gap)
 		}
 
