@@ -17,7 +17,8 @@ const (
 	// DefaultBaseURL is the default Hevy API base URL
 	DefaultBaseURL = "https://api.hevyapp.com/v1"
 
-	// DefaultTimeout is the default request timeout
+	// DefaultTimeout is the default request timeout. A read that is sent again
+	// (see readRetry) has to finish within it too.
 	DefaultTimeout = 30 * time.Second
 
 	// UserAgent is the user agent string for API requests
@@ -28,6 +29,7 @@ const (
 type Client struct {
 	baseURL    string
 	apiKey     string
+	timeout    time.Duration
 	httpClient *resty.Client
 }
 
@@ -39,6 +41,7 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 	c := &Client{
 		baseURL: DefaultBaseURL,
 		apiKey:  apiKey,
+		timeout: DefaultTimeout,
 	}
 
 	for _, opt := range opts {
@@ -51,8 +54,14 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 		SetHeader("User-Agent", UserAgent).
 		SetHeader("Content-Type", "application/json").
 		SetHeader("Accept", "application/json").
-		SetTimeout(DefaultTimeout).
+		SetTimeout(c.timeout).
 		SetJSONUnmarshaler(unmarshalJSON)
+	// The first try gets a third of the timeout, so the second, which is the
+	// last, has the larger part left.
+	c.httpClient.SetTransport(&readRetry{
+		base: c.httpClient.GetClient().Transport,
+		wait: c.timeout / 3,
+	})
 
 	return c
 }
@@ -67,9 +76,7 @@ func WithBaseURL(url string) ClientOption {
 // WithTimeout sets a custom timeout
 func WithTimeout(timeout time.Duration) ClientOption {
 	return func(c *Client) {
-		if c.httpClient != nil {
-			c.httpClient.SetTimeout(timeout)
-		}
+		c.timeout = timeout
 	}
 }
 
