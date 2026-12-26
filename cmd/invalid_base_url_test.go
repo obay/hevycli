@@ -51,7 +51,7 @@ func TestInvalidBaseURLInFileNamesTheFile(t *testing.T) {
 // A mistake in the file that --config names is one in what the user passed;
 // one in the default file or in the environment is not (see
 // TestOtherFailuresHaveGeneralErrorCode).
-func TestInvalidBaseURLErrorCode(t *testing.T) {
+func TestInvalidBaseURLErrorCodeAndSource(t *testing.T) {
 	commands := []string{"workout count", "config set api-key new-key", "config init"}
 	for _, args := range commands {
 		for _, tt := range []struct {
@@ -72,7 +72,15 @@ func TestInvalidBaseURLErrorCode(t *testing.T) {
 				if tt.flag {
 					line = append(line, "--config", c.defaultConfig())
 				}
-				assertErrorCode(t, c.run(line...), tt.wantCode)
+				source := c.defaultConfig()
+				if tt.env != nil {
+					source = "HEVYCLI_API_BASE_URL"
+				}
+
+				res := c.run(line...)
+
+				assertErrorCode(t, res, tt.wantCode)
+				assert.Contains(t, res.stderr, " in "+source+": must start with")
 			})
 		}
 	}
