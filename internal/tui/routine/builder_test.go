@@ -812,3 +812,35 @@ func TestBuilderSelectsPreviousExerciseAfterDeletingLast(t *testing.T) {
 	assert.Empty(t, exerciseTitles(m))
 	assert.Contains(t, m.View(), "No exercises added yet")
 }
+
+// HEV-390: on the screens without a text input, text that spells a key's name does
+// nothing: "enter" on the confirm screen would even create the routine.
+func TestBuilderTypedKeyNamesAreNotKeysOutsideInputs(t *testing.T) {
+	for _, word := range []string{"esc", "enter", "ctrl+c", "up", "down", "tab"} {
+		m := newBuilder("Bench Press")
+		m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+		m = typeText(m, "Push")
+		m = press(m, tea.KeyEnter, 1)
+		for range 3 {
+			m = typeText(m, "a")
+			m = press(m, tea.KeyEnter, 1)
+		}
+		m = press(m, tea.KeyUp, 3)
+		m = press(m, tea.KeyDown, 1) // the second of three exercises
+
+		for _, screen := range []string{"exercise list", "confirm"} {
+			t.Run(word+" on the "+screen+" screen", func(t *testing.T) {
+				screenModel := m
+				if screen == "confirm" {
+					screenModel = typeText(m, "s")
+					require.Contains(t, screenModel.View(), "Save Routine?")
+				}
+
+				after, cmd := screenModel.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(word)})
+
+				assert.Nil(t, cmd, "the text starts nothing")
+				assert.Equal(t, screenModel.View(), after.View(), "the text changes nothing on screen")
+			})
+		}
+	}
+}

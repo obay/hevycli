@@ -228,3 +228,27 @@ func TestSelectFilterTypesKeyNames(t *testing.T) {
 		})
 	}
 }
+
+// HEV-390: outside the filter box, text that spells a key's name does nothing in
+// the select picker either.
+func TestSelectTypedKeyNamesAreNotKeys(t *testing.T) {
+	for _, text := range []string{"esc", "enter", "ctrl+c", "up", "down", "home", "end"} {
+		t.Run(text, func(t *testing.T) {
+			var m tea.Model = newSelectModel("Pick", []SelectOption{
+				{ID: "1", Title: "Bash"}, {ID: "2", Title: "Zsh"}, {ID: "3", Title: "Fish"},
+			}, "")
+			m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+			before := m.View()
+
+			m, cmd := m.Update(typed(text))
+
+			assert.Nil(t, cmd, "the text starts nothing")
+			assert.Equal(t, before, m.View(), "the text changes nothing on screen")
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			sel, err := m.(selectModel).result()
+			require.NoError(t, err)
+			assert.Equal(t, "2", sel.ID, "the second option is still selected")
+		})
+	}
+}
