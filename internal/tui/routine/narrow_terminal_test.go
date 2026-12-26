@@ -1,0 +1,95 @@
+package routine
+
+import (
+	"fmt"
+	"testing"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
+	"github.com/stretchr/testify/assert"
+)
+
+// longText fills every text field: no other text on the screens contains its
+// last letters.
+const longText = "abcdefghijklmnopqrstuvwxyzabcdefghijklmnopQZ"
+
+// textFields opens the screen of each text field of the builder with the focus
+// in that field, and holds a text to type there.
+var textFields = []struct {
+	name, label string
+	open        func(t *testing.T) tea.Model
+	text        string
+}{
+	{"title", "Title:", func(*testing.T) tea.Model { return newBuilder("Squat") }, longText},
+	{"search", "Search:", func(*testing.T) tea.Model {
+		return typeText(press(typeText(newBuilder("Squat"), "Legs"), tea.KeyEnter, 1), "a")
+	}, longText},
+	{"sets", "Sets:", func(t *testing.T) tea.Model { return retype(editingBuilder(t), "") }, "17"},
+	{"rest", "Rest (seconds):", func(t *testing.T) tea.Model {
+		return retype(press(editingBuilder(t), tea.KeyTab, 1), "")
+	}, "1379"},
+	{"notes", "Notes:", func(t *testing.T) tea.Model { return press(editingBuilder(t), tea.KeyTab, 2) }, longText},
+}
+
+// HEV-471: the fields kept their full width beside their label in a narrower
+// terminal, which then cut off the end of the text, where the next letter goes.
+func TestBuilderShowsTypedTextInNarrowTerminals(t *testing.T) {
+	for _, field := range textFields {
+		for _, width := range []int{1, 2, 3, 4, 5, 6, 10, 15, 16, 17, 18, 20, 25, 26, 40, 45, 48, 49, 50, 51, 80} {
+			// Two letters need two columns and one more for the cursor.
+			want := field.text[len(field.text)-2:]
+			if width < 3 {
+				want = want[1:]
+			}
+			size := tea.WindowSizeMsg{Width: width, Height: 24}
+			wide := tea.WindowSizeMsg{Width: 80, Height: 24}
+
+			t.Run(fmt.Sprintf("%s typed at %d columns", field.name, width), func(t *testing.T) {
+				m, _ := field.open(t).Update(size)
+				assert.Contains(t, onScreen(typeText(m, field.text), width), want)
+			})
+			t.Run(fmt.Sprintf("%s resized to %d columns", field.name, width), func(t *testing.T) {
+				m, _ := field.open(t).Update(wide)
+				m, _ = typeText(m, field.text).Update(size)
+				assert.Contains(t, onScreen(m, width), want)
+			})
+		}
+	}
+}
+
+// A terminal too narrow for a label and its field side by side shows both.
+func TestBuilderShowsFieldLabelsInNarrowTerminals(t *testing.T) {
+	for _, field := range textFields {
+		for _, width := range []int{15, 20, 30, 80} {
+			t.Run(fmt.Sprintf("%s at %d columns", field.name, width), func(t *testing.T) {
+				m, _ := field.open(t).Update(tea.WindowSizeMsg{Width: width, Height: 24})
+				assert.Contains(t, onScreen(typeText(m, field.text), width), field.label)
+			})
+		}
+	}
+}
+
+// The size arrives once, at the start: a field opened later must have it too.
+func TestBuilderFitsFieldsOfScreensOpenedAfterTheSize(t *testing.T) {
+	m, _ := newBuilder("Squat").Update(tea.WindowSizeMsg{Width: 20, Height: 24})
+	m = typeText(press(typeText(m, "Legs"), tea.KeyEnter, 1), "a")
+	assert.Contains(t, onScreen(typeText(m, longText), 20), "QZ", "search")
+
+	m = typeText(press(m, tea.KeyEsc, 1), "a")
+	m = press(m, tea.KeyEnter, 2) // add the exercise, then edit it
+	m = typeText(press(m, tea.KeyTab, 2), longText)
+	assert.Contains(t, onScreen(m, 20), "QZ", "notes")
+}
+
+// A terminal with no size reports 0 columns, and Bubble Tea does not cut its
+// lines, so a field keeps its full width beside its label.
+func TestBuilderKeepsFieldWidthWithoutATerminalSize(t *testing.T) {
+	m, _ := newBuilder("Squat").Update(tea.WindowSizeMsg{})
+	assert.Contains(t, typeText(m, longText[:40]).View(), "Title: > "+longText[:40])
+}
+
+// onScreen is what a terminal of this width shows: Bubble Tea cuts each line
+// off at the last column.
+func onScreen(m tea.Model, width int) string {
+	return lipgloss.NewStyle().MaxWidth(width).Render(m.View())
+}
