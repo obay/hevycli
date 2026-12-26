@@ -84,31 +84,31 @@ Each requirement has an ID. [Where each requirement lands](#where-each-requireme
 
 ### Commands that stay
 
-| ID  | Command           | What has to change                                                                                                                                                                                                                                               |
-| --- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| K1  | `workout list`    | Print `pinned_notes` and `media`. Print `page` and `page_count`. `--since` and `--until` mean local days, and also accept an exact time                                                                                                                          |
-| K2  | `workout get`     | Print `pinned_notes` and `media`                                                                                                                                                                                                                                 |
-| K3  | `workout count`   | No API gap                                                                                                                                                                                                                                                       |
-| K4  | `workout events`  | `--since` accepts an exact time as well as a date. Print `pinned_notes` and `media`                                                                                                                                                                              |
-| K5  | `workout create`  | Accept a decimal `distance_meters`. Refuse a file without `start_time`, `end_time` or `exercises`, which today is sent as `""` or `null`                                                                                                                         |
-| K6  | `workout update`  | As K5. Add `--private` and `--private=false`; only `create` has the flag today. Keep refusing an update that does not state the privacy                                                                                                                          |
-| K7  | `routine list`    | Print `pinned_notes`, `page` and `page_count`                                                                                                                                                                                                                    |
-| K8  | `routine get`     | Print `pinned_notes`. Show weight and reps in the table                                                                                                                                                                                                          |
-| K9  | `routine create`  | Accept a decimal `distance_meters`. Refuse a file without `exercises`. Refuse `rpe` on a set, which the API does not allow and hevycli drops today                                                                                                               |
-| K10 | `routine update`  | As K9. Send `"folder_id": null` and `"notes": null` instead of dropping them. Add `--folder <id>` and `--folder none`. Do not lose the routine's own `notes` without saying so                                                                                   |
-| K11 | `exercise list`   | Print `thumbnail_url`, `page` and `page_count`. Never open a screen. Show 100 by default, which is still one request                                                                                                                                             |
-| K12 | `exercise get`    | Print `thumbnail_url`                                                                                                                                                                                                                                            |
-| K13 | `exercise create` | Add `--other-muscles`. Check type, equipment and muscle values before sending                                                                                                                                                                                    |
-| K14 | `folder list`     | Print `page` and `page_count`                                                                                                                                                                                                                                    |
-| K15 | `folder get`      | No API gap                                                                                                                                                                                                                                                       |
-| K16 | `folder create`   | No API gap                                                                                                                                                                                                                                                       |
-| K17 | `exercise search` | Stays local. Say when more matches exist than were printed. Match the words of the query in any order: today `incline press` misses `Incline Bench Press (Dumbbell)`, and an agent that finds nothing may create a duplicate exercise that the API cannot delete |
-| K18 | `stats` commands  | Stay local, with the same calculations. The help says that `exercise history` gives the exact sets of one exercise, while `stats` matches on part of the title                                                                                                   |
+| ID  | Command           | What has to change                                                                                                                                                                                                                                                                                         |
+| --- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| K1  | `workout list`    | Print `pinned_notes` and `media`. Print `page` and `page_count`. `--since` and `--until` mean local days, and also accept an exact time                                                                                                                                                                    |
+| K2  | `workout get`     | Print `pinned_notes` and `media`                                                                                                                                                                                                                                                                           |
+| K3  | `workout count`   | No API gap                                                                                                                                                                                                                                                                                                 |
+| K4  | `workout events`  | `--since` accepts an exact time as well as a date. Print `pinned_notes` and `media`                                                                                                                                                                                                                        |
+| K5  | `workout create`  | Accept a decimal `distance_meters`. Refuse a file without `start_time`, `end_time` or `exercises`, which today is sent as `""` or `null`. Refuse an `rpe` other than 6, 7, 7.5, 8, 8.5, 9, 9.5 or 10, and list those values in the error                                                                   |
+| K6  | `workout update`  | As K5. Add `--private` and `--private=false`; only `create` has the flag today. Keep refusing an update that does not state the privacy                                                                                                                                                                    |
+| K7  | `routine list`    | Print `pinned_notes`, `page` and `page_count`                                                                                                                                                                                                                                                              |
+| K8  | `routine get`     | Print `pinned_notes`. Show weight, reps, rest time, distance and duration in the table                                                                                                                                                                                                                     |
+| K9  | `routine create`  | Accept a decimal `distance_meters`. Refuse a file without `exercises`. Refuse `rpe` on a set, which the API does not allow and hevycli drops today                                                                                                                                                         |
+| K10 | `routine update`  | As K9. Send `"folder_id": null` and `"notes": null` instead of dropping them. Add `--folder <id>` and `--folder none`. Do not lose the routine's own `notes` without saying so                                                                                                                             |
+| K11 | `exercise list`   | Print `thumbnail_url`, `page` and `page_count`. Never open a screen. Show 100 by default, which is still one request. Add `--custom` for custom exercises only, filtered locally over every page                                                                                                           |
+| K12 | `exercise get`    | Print `thumbnail_url`                                                                                                                                                                                                                                                                                      |
+| K13 | `exercise create` | Add `--other-muscles`. Check type, equipment and muscle values before sending                                                                                                                                                                                                                              |
+| K14 | `folder list`     | Print `page` and `page_count`                                                                                                                                                                                                                                                                              |
+| K15 | `folder get`      | No API gap                                                                                                                                                                                                                                                                                                 |
+| K16 | `folder create`   | No API gap                                                                                                                                                                                                                                                                                                 |
+| K17 | `exercise search` | Stays local. Add `--custom` for custom exercises only. Say when more matches exist than were printed. Match the words of the query in any order: today `incline press` misses `Incline Bench Press (Dumbbell)`, and an agent that finds nothing may create a duplicate exercise that the API cannot delete |
+| K18 | `stats` commands  | Stay local, with the same calculations. The help says that `exercise history` gives the exact sets of one exercise, while `stats` matches on part of the title                                                                                                                                             |
 
 Two rules cover every write that takes a file:
 
 - **K19, unknown fields:** a field name hevycli does not know stops the command. Today it is dropped and the command reports success. The read-only fields that `get` prints, such as `index` and `id`, are accepted and not sent, so output from `get` can be edited and sent back.
-- **K20, notes that disagree:** once `get` prints `pinned_notes`, a file built from it holds both `notes` and `pinned_notes`, and the API ignores `notes`. An edit made only to `notes` would be lost. hevycli stops when the two disagree and says to edit `pinned_notes`.
+- **K20, notes that disagree:** once `get` prints `pinned_notes`, a file built from it holds both `notes` and `pinned_notes`, and the API ignores `notes`. An edit made only to `notes` would be lost. hevycli stops when the two disagree and says to edit `pinned_notes`, or to remove it from the exercise. They agree when `notes` holds the text of every pinned note, in order, with only white space between them. **This lands together with #145**, so no release prints `pinned_notes` without it. It needs no test account, because it only refuses a file and changes nothing that is sent.
 
 The API takes only whole metres in a request, although it can return a decimal. For K5 and K9 hevycli rounds to the nearest metre and says so in a `warnings` list in its output. If the test account shows that the API accepts decimals, it sends them unchanged instead.
 
@@ -149,7 +149,7 @@ These hold for **every** command, old and new. They were checked against the age
 | ID  | Requirement                                                                                                                                                                                                     | AXI principle              | hevycli today                                                                                                       |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | E1  | Never prompts, never opens a screen, never waits for input unless told to read stdin                                                                                                                            | Never prompt               | Fails in a terminal: 11 commands prompt, plus `config init` and 4 screens                                           |
-| E2  | JSON output for every command, `config set` and `version` included. Only `completion` prints a script                                                                                                           | One structured format      | `config set` and `version` print text only                                                                          |
+| E2  | JSON output for every command, `config set` and `version` included. Only `completion` prints a script. A field without a value is left out, not printed as `null`; README.md and `--help` say so                | One structured format      | `config set` and `version` print text only                                                                          |
 | E3  | Structured output without having to ask for it                                                                                                                                                                  | Structured by default      | A table by default; see the choices                                                                                 |
 | E4  | Lists are short by default, with `--full` for whole records                                                                                                                                                     | Short by default           | JSON lists print every set of every workout; see the choices                                                        |
 | E5  | Lists give `count`, `page`, `page_count`, and whether more exists                                                                                                                                               | Totals included            | Only `workout events` gives pages                                                                                   |
@@ -256,15 +256,15 @@ Why this order:
 
 ## Releases
 
-| Release | After increment | Holds                                                                                                                                           |
-| ------- | --------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| v0.4.2  | 0               | The security fix and everything merged since v0.4.1                                                                                             |
-| v0.5.0  | 3               | Contributions, screens removed, the agent contract. **All breaking changes of this plan that affect existing commands' output are in this one** |
-| v0.6.0  | 5               | Complete reads                                                                                                                                  |
-| v0.7.0  | 9               | Complete writes: all 28 operations                                                                                                              |
-| v0.8.0  | 10              | The agent skill                                                                                                                                 |
+| Release | After increments | Holds                                                                                                                                           |
+| ------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| v0.4.2  | 0                | The security fix and everything merged since v0.4.1                                                                                             |
+| v0.5.0  | 1, 2 and 3       | Contributions, screens removed, the agent contract. **All breaking changes of this plan that affect existing commands' output are in this one** |
+| v0.6.0  | 4 and 5          | Complete reads                                                                                                                                  |
+| v0.7.0  | 7 and 9          | Complete writes: all 28 operations                                                                                                              |
+| v0.8.0  | 10               | The agent skill                                                                                                                                 |
 
-Increment 7 makes some input files an error that were accepted before (K5, K9, K19, K20). The v0.7.0 notes list them.
+Increment 7 makes some input files an error that were accepted before (K5, K6, K9, K19). The v0.7.0 notes list them. K20 does the same in v0.5.0.
 
 ## Increments
 
@@ -281,22 +281,23 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 
 ### Increment 1: Outside contributions
 
-- **Scope:** merge #143 and #144, then #145 with its changes. Answer issue #142 and build the local times. Add the missing tests (HEV-23, HEV-318). Tell alewkinr on GitHub what this plan means for #146.
+- **Scope:** merge #143 and #144, then #145 with its changes. Build the check for notes that disagree (K20) before the next release. Answer issue #142 and build the local times. Add the missing tests (HEV-23, HEV-318). Tell alewkinr on GitHub what this plan means for #146.
 - **Out of scope:** `media`, `thumbnail_url`, exact times in `--since`, #146 itself.
 - **Depends on:** increment 0.
-- **Requirements touched:** K1, K2, K4, K7 and K8 (the `pinned_notes`, local day and table parts), F2, F3, F4, F6, F7, B2, B3, B4, B6 (`pinned_notes`), B9.
+- **Requirements touched:** K1, K2, K4, K7 and K8 (the `pinned_notes`, local day and table parts), K20, F2, F3, F4, F6, B2, B3, B4, B6 (`pinned_notes`), B9, D1.
 - **Exit evidence:**
   - Test method: tests with `TZ` set to Tokyo, Los Angeles and UTC, and raw JSON from a fake server. Each new test is shown to fail without its change.
+  - `get`, edit only `notes`, `update` stops with an error and sends nothing, for a workout and a routine. The same file without the edit is sent. The live suite checks, by reading only, that the notes the API returns agree by this rule.
   - `make e2e-live` passes completely, including `workout list` for one local day, which fails today.
   - #143, #144, #145 and #142 are closed, with alewkinr as author of the merged commits.
 - **Status:** not started. #143, #144 and #145 wait for alewkinr to rebase. If that has not happened when this increment starts, the commits are taken over into our own branch with their author kept, and alewkinr is told.
 
 ### Increment 2: Remove the screens
 
-- **Scope:** delete X1 to X6. Make lint block a merge. Update PRD.md (goal 4, section 8, roadmap phase 4 and the webhook lines), README.md and `e2e/guard.go`. Close the tasks and pull requests under [What the removal makes obsolete](#what-the-removal-makes-obsolete).
+- **Scope:** delete X1 to X6. Make lint block a merge. Update PRD.md (goal 4, section 8, roadmap phase 4 and the webhook lines), README.md, the lint row in AGENTS.md, `e2e/guard.go` and the `internal/tui` path in `ci.yaml`. Move the pseudo-terminal test helper `internal/tui/ttytest` out of `internal/tui` first, because the test below needs it. Close the tasks and pull requests under [What the removal makes obsolete](#what-the-removal-makes-obsolete).
 - **Out of scope:** new output formats or error codes.
 - **Depends on:** increment 1. Choice 5.
-- **Requirements touched:** X1 to X6, E1, K11 (no screen), B1, B4 (pickers obsolete), B5.
+- **Requirements touched:** X1 to X6, E1, K11 (no screen), B1, B4 (pickers obsolete), B5, D1.
 - **Exit evidence:**
   - Test method: one test runs every command in the tree in a pseudo-terminal without arguments and fails if it does not end by itself within a few seconds.
   - `internal/tui` is gone, and `go.mod` names neither `bubbletea` nor `bubbles`.
@@ -306,10 +307,10 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 
 ### Increment 3: Agent contract
 
-- **Scope:** E2 to E13 for all existing commands: output format, short lists, page counts, errors, exit codes, rate limit text, next steps, help, `--json-help`, stdin.
+- **Scope:** E2 to E13 for all existing commands: output format, short lists, page counts, errors, exit codes, rate limit text, next steps, help, `--json-help`, stdin. Also the local changes to `exercise list` and `exercise search`: `--custom` and matching words in any order.
 - **Out of scope:** new API fields, new commands, and refusing unknown file fields (increment 7, because it changes writes).
 - **Depends on:** increment 2. Choices 2 and 3.
-- **Requirements touched:** E2 to E13, and K1, K7, K11 and K14 (page counts), K3, K15, K16, K17, K18.
+- **Requirements touched:** E2 to E12, E13 (flags, arguments and values), D1, and K1, K7, K11 and K14 (page counts), K3, K15, K16, K17, K18.
 - **Exit evidence:**
   - Test method: one table-driven test walks the whole command tree and checks each command for JSON output, a structured error, the right exit code, help with examples, and no unexpected text on stdout. A command added later without meeting the contract fails it.
   - A fake server returns `400`, `401`, `403`, `404`, `409`, `413`, `415`, `429` and `500`; each gives the code and exit code in the table above.
@@ -320,10 +321,10 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 
 ### Increment 4: Complete the existing reads
 
-- **Scope:** print `media` and `thumbnail_url`. Accept an exact time in `--since` and `--until`. Correct api-parity.md (HEV-643).
+- **Scope:** print `media` and `thumbnail_url`. Add rest time, distance and duration to the `routine get` table. Accept an exact time in `--since` and `--until`. Correct api-parity.md (HEV-643).
 - **Out of scope:** new commands, writes.
 - **Depends on:** increment 3.
-- **Requirements touched:** K1, K2, K4, K11, K12, B6 (`media`, `thumbnail_url`), B11.
+- **Requirements touched:** K1, K2, K4, K11, K12, B6 (`media`, `thumbnail_url`), B11, K8 (rest time, distance and duration in the table), T1, D1.
 - **Exit evidence:**
   - Test method: raw JSON from a fake server, and the live read-only suite. The suite's list of fields that hevycli leaves out is empty, and from now on a left-out field fails it.
   - `workout events --since <time of the newest event>` returns nothing older than that time, on the fake server and live.
@@ -334,7 +335,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 - **Scope:** `user info`, `exercise history`, `exercise note list`, `measurement list`, `measurement get`, and what hevycli prints without a command.
 - **Out of scope:** adding or changing notes and measurements.
 - **Depends on:** increment 3.
-- **Requirements touched:** N2, N3, N7, N8, N12, E14.
+- **Requirements touched:** N2, N3, N7, N8, N12, E14, E2 to E13 for the new commands, T1, D1.
 - **Exit evidence:**
   - Test method: fake server for errors, paging and empty results; live read-only suite for real data. Each command is on the allowlist in `e2e/guard.go` and compared field by field with the API's answer.
   - Where the real account has no data, such as pinned notes, the pull request says so, and increment 8 covers it on the test account.
@@ -345,7 +346,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 - **Scope:** the write suite against the test account, with its guards, as described under [Testing strategy](#testing-strategy). Run the existing write commands in it. Answer the open questions and record the answers in api-parity.md. Add the rules for the suite to AGENTS.md.
 - **Out of scope:** fixing what it finds; that is increment 7.
 - **Depends on:** increment 3, and the maintainer's STEP.
-- **Requirements touched:** T2, T3, T4, B10.
+- **Requirements touched:** T2, T3, T4, B10, F7 (the two checks), D1.
 - **Exit evidence:**
   - Test method: the guards are unit tested against a fake server. A wrong user name, a workout without the test prefix, or the key of the read-only suite each stop the suite before any request other than `GET`.
   - `make e2e-write` runs every existing write command and reads the result back.
@@ -354,10 +355,10 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 
 ### Increment 7: Fix the existing writes
 
-- **Scope:** K5, K6, K9, K10, K13, K19 and K20.
+- **Scope:** K5, K6, K9, K10, K13 and K19.
 - **Out of scope:** new commands. Changing a single set without sending the whole workout, which the API does not offer.
 - **Depends on:** increments 4 and 6. The round trip from `get` to `update` needs complete reads, and the answers decide some behaviour.
-- **Requirements touched:** K5, K6, K8 (rep range, if B10 needs it), K9, K10, K13, K19, K20, B7, B8, B10.
+- **Requirements touched:** K5, K6, K8 (rep range, if B10 needs it), K9, K10, K13, K19, E13 (file fields), T2, D1, B7, B8, B10.
 - **Exit evidence:**
   - Test method: write suite on the test account, plus a fake server that records the exact request.
   - `get`, then `update` with the unchanged output (plus the privacy setting for a workout), changes nothing except timestamps and note IDs. Tested with several notes, a superset, a rep range, a decimal distance and a custom metric.
@@ -370,7 +371,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 - **Scope:** `exercise note add`, `update` and `delete`; `measurement add` and `update`.
 - **Out of scope:** images. Deleting a measurement, which the API does not offer.
 - **Depends on:** increments 5 and 6. Choice 4.
-- **Requirements touched:** N4, N5, N6, N9, N10.
+- **Requirements touched:** N4, N5, N6, N9, N10, E2 to E13 for the new commands, T2, D1.
 - **Exit evidence:**
   - Test method: write suite on the test account. Notes: add, list, update, delete, and list again to show it is gone. Measurements: add, add again and get `CONFLICT`, update one field, and read back that the others are unchanged.
   - Every measurement field is written and read back once.
@@ -381,7 +382,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 - **Scope:** `workout image add` and `measurement image add`. The client sends a content type other than JSON for the first time.
 - **Out of scope:** removing or reading back image files. Resizing before the upload.
 - **Depends on:** increment 8.
-- **Requirements touched:** N1, N11.
+- **Requirements touched:** N1, N11, E2 to E13 for the new commands, T2, D1.
 - **Exit evidence:**
   - Test method: write suite on the test account with small generated JPEG, PNG and WebP files, never a photo of a person. A fourth image on a workout, a text file and a file over 10 MB each give the right error, the last two without a request.
   - The [coverage table](api-parity.md#coverage-at-a-glance) shows all 28 operations as covered.
@@ -402,66 +403,67 @@ Increment 7 makes some input files an error that were accepted before (K5, K9, K
 
 Every requirement appears here. Where one is split, the increment that finishes it is in bold.
 
-| Requirement                                 | Increment                                             |
-| ------------------------------------------- | ----------------------------------------------------- |
-| K1 `workout list`                           | 1, 3, **4**                                           |
-| K2 `workout get`                            | 1, **4**                                              |
-| K3 `workout count`                          | **3**                                                 |
-| K4 `workout events`                         | 1, **4**                                              |
-| K5 `workout create`                         | **7**                                                 |
-| K6 `workout update`                         | **7**                                                 |
-| K7 `routine list`                           | 1, **3**                                              |
-| K8 `routine get`                            | **1**; 7 if B10 needs it                              |
-| K9 `routine create`                         | **7**                                                 |
-| K10 `routine update`                        | **7**                                                 |
-| K11 `exercise list`                         | 2, 3, **4**                                           |
-| K12 `exercise get`                          | **4**                                                 |
-| K13 `exercise create`                       | **7**                                                 |
-| K14 `folder list`                           | **3**                                                 |
-| K15 `folder get`                            | **3**                                                 |
-| K16 `folder create`                         | **3**                                                 |
-| K17 `exercise search`                       | **3**                                                 |
-| K18 `stats`                                 | **3**                                                 |
-| K19 unknown fields refused                  | **7**                                                 |
-| K20 notes that disagree                     | **7**                                                 |
-| N1 `workout image add`                      | **9**                                                 |
-| N2 `exercise history`                       | **5**                                                 |
-| N3 `exercise note list`                     | **5**                                                 |
-| N4 `exercise note add`                      | **8**                                                 |
-| N5 `exercise note update`                   | **8**                                                 |
-| N6 `exercise note delete`                   | **8**                                                 |
-| N7 `measurement list`                       | **5**                                                 |
-| N8 `measurement get`                        | **5**                                                 |
-| N9 `measurement add`                        | **8**                                                 |
-| N10 `measurement update`                    | **8**                                                 |
-| N11 `measurement image add`                 | **9**                                                 |
-| N12 `user info`                             | **5**                                                 |
-| X1 to X6 screens and prompts                | **2**                                                 |
-| E1 no prompts                               | **2**                                                 |
-| E2 to E13 agent contract, existing commands | **3**                                                 |
-| E2 to E13 agent contract, new commands      | 5, 8, **9**                                           |
-| E14 no command given                        | **5**                                                 |
-| F1 v0.4.2                                   | **0**                                                 |
-| F2, F3, F4 pull requests #143, #144, #145   | **1**                                                 |
-| F5 pull request #146                        | **10**                                                |
-| F6 issue #142                               | **1**                                                 |
-| F7 issues #6 and #7                         | None needed; checks kept in **6**                     |
-| B1 HEV-8                                    | **2**                                                 |
-| B2 HEV-11                                   | **1**                                                 |
-| B3 HEV-21                                   | **1**                                                 |
-| B4 HEV-23                                   | **1**; pickers obsolete in 2                          |
-| B5 HEV-30                                   | **2**                                                 |
-| B6 HEV-55                                   | 1, **4**                                              |
-| B7 HEV-62                                   | **7**                                                 |
-| B8 HEV-63                                   | **7**                                                 |
-| B9 HEV-318                                  | **1**                                                 |
-| B10 HEV-319                                 | 6, **7**                                              |
-| B11 HEV-643                                 | **4**                                                 |
-| T1 read-only suite covers every read        | 4, **5**                                              |
-| T2 write suite                              | **6**, then extended in 7, 8 and 9                    |
-| T3 guards of the write suite                | **6**                                                 |
-| T4 open questions answered                  | **6**                                                 |
-| D1 README, PRD and skill match the commands | Each increment for what it changes; checked in **10** |
+| Requirement                                         | Increment                                           |
+| --------------------------------------------------- | --------------------------------------------------- |
+| K1 `workout list`                                   | 1, 3, **4**                                         |
+| K2 `workout get`                                    | 1, **4**                                            |
+| K3 `workout count`                                  | **3**                                               |
+| K4 `workout events`                                 | 1, **4**                                            |
+| K5 `workout create`                                 | **7**                                               |
+| K6 `workout update`                                 | **7**                                               |
+| K7 `routine list`                                   | 1, **3**                                            |
+| K8 `routine get`                                    | 1, **4**; 7 if B10 needs it                         |
+| K9 `routine create`                                 | **7**                                               |
+| K10 `routine update`                                | **7**                                               |
+| K11 `exercise list`                                 | 2, 3, **4**                                         |
+| K12 `exercise get`                                  | **4**                                               |
+| K13 `exercise create`                               | **7**                                               |
+| K14 `folder list`                                   | **3**                                               |
+| K15 `folder get`                                    | **3**                                               |
+| K16 `folder create`                                 | **3**                                               |
+| K17 `exercise search`                               | **3**                                               |
+| K18 `stats`                                         | **3**                                               |
+| K19 unknown fields refused                          | **7**                                               |
+| K20 notes that disagree                             | **1**                                               |
+| N1 `workout image add`                              | **9**                                               |
+| N2 `exercise history`                               | **5**                                               |
+| N3 `exercise note list`                             | **5**                                               |
+| N4 `exercise note add`                              | **8**                                               |
+| N5 `exercise note update`                           | **8**                                               |
+| N6 `exercise note delete`                           | **8**                                               |
+| N7 `measurement list`                               | **5**                                               |
+| N8 `measurement get`                                | **5**                                               |
+| N9 `measurement add`                                | **8**                                               |
+| N10 `measurement update`                            | **8**                                               |
+| N11 `measurement image add`                         | **9**                                               |
+| N12 `user info`                                     | **5**                                               |
+| X1 to X6 screens and prompts                        | **2**                                               |
+| E1 no prompts                                       | **2**                                               |
+| E2 to E12 agent contract, existing commands         | **3**                                               |
+| E13 unknown input refused, existing commands        | 3, **7** (file fields)                              |
+| E2 to E13 agent contract, new commands              | 5, 8, **9**                                         |
+| E14 no command given                                | **5**                                               |
+| F1 v0.4.2                                           | **0**                                               |
+| F2, F3, F4 pull requests #143, #144, #145           | **1**                                               |
+| F5 pull request #146                                | **10**                                              |
+| F6 issue #142                                       | **1**                                               |
+| F7 issues #6 and #7                                 | None needed; checks kept in **6**                   |
+| B1 HEV-8                                            | **2**                                               |
+| B2 HEV-11                                           | **1**                                               |
+| B3 HEV-21                                           | **1**                                               |
+| B4 HEV-23                                           | **1**; pickers obsolete in 2                        |
+| B5 HEV-30                                           | **2**                                               |
+| B6 HEV-55                                           | 1, **4**                                            |
+| B7 HEV-62                                           | **7**                                               |
+| B8 HEV-63                                           | **7**                                               |
+| B9 HEV-318                                          | **1**                                               |
+| B10 HEV-319                                         | 6, **7**                                            |
+| B11 HEV-643                                         | **4**                                               |
+| T1 read-only suite covers every read                | 4, **5**                                            |
+| T2 write suite                                      | 6, 7, 8, **9**                                      |
+| T3 guards of the write suite                        | **6**                                               |
+| T4 open questions answered                          | **6**                                               |
+| D1 README, PRD, AGENTS and skill match the commands | 1 to 9, each for what it changes; **10** checks all |
 
 ## What the removal makes obsolete
 
@@ -523,7 +525,7 @@ The maintainer's Hevy account is personal training history. **Nothing is ever cr
 | T2  | Live, writes         | The test account             | That every write does what it reports, by reading it back | Review of any change to a write, and releases             |
 
 - **T1 exists:** `make e2e-live`, described in [AGENTS.md](../AGENTS.md#live-read-only-tests). It takes the key from 1Password through `op run`, and its allowlist stops anything that is not a read. New read commands join the allowlist, and write commands never do.
-- **T2 is new:** `make e2e-write`. No change to a write merges before it has passed there. A fake server cannot show what Hevy does with a request.
+- **T2 is new:** `make e2e-write`. No change to what a write sends merges before it has passed there. A fake server cannot show what Hevy does with a request.
 
 ### Guards of the write suite
 
@@ -566,7 +568,7 @@ T4. The numbers are those in [api-parity.md](api-parity.md#open-questions). "Raw
 | 9   | Which unit do waist, hips and the others use?        | Write a value through the API, compare it with what the app shows in centimetres                                                                  | Yes                     |
 | 10  | Will `/v1/webhook-subscription` stay?                | **Not needed.** hevycli gets no webhooks, and no test can predict it                                                                              | No                      |
 
-The same runs settle three details this plan depends on: whether a decimal `distance_meters` is accepted after all, how the API joins several `pinned_notes` into `notes` (K20), and whether a measurement update really clears what is left out (N10).
+The same runs settle three details this plan depends on: whether a decimal `distance_meters` is accepted after all, whether the API joins several `pinned_notes` into `notes` with white space only, as K20 assumes, and whether a measurement update really clears what is left out (N10).
 
 ## Choices for the maintainer
 
