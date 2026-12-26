@@ -11,6 +11,7 @@ import (
 	"github.com/charmbracelet/lipgloss"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/tui/common"
 )
 
 // HEV-553: Bubble Tea cuts lines that are wider than the terminal. A load error
@@ -53,7 +54,9 @@ func TestLoadErrorWiderThanTheTerminalShowsWholeOrAsCut(t *testing.T) {
 					if height == 200 && !showsWhole {
 						t.Errorf("screen has room for the whole error:\n%s", visible)
 					}
-					if showsWhole == strings.Contains(visible, "…") {
+					// A cut heading has a "…" of its own, which says nothing about the error.
+					belowHeading := strings.TrimPrefix(visible, common.CutLine("Exercise Search", width))
+					if showsWhole == strings.Contains(belowHeading, "…") {
 						t.Errorf("screen must show either the whole error or that it is cut:\n%s", visible)
 					}
 				})

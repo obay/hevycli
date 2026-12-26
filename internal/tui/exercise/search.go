@@ -346,7 +346,7 @@ func (m SearchModel) View() string {
 
 	// Title
 	if m.layout.title {
-		b.WriteString(common.TitleStyle.UnsetMarginBottom().Render("Exercise Search"))
+		b.WriteString(common.TitleStyle.UnsetMarginBottom().Render(common.CutLine("Exercise Search", m.width)))
 		b.WriteString("\n" + gap + gap)
 	}
 
@@ -356,7 +356,7 @@ func (m SearchModel) View() string {
 
 	// Loading or error state
 	if m.loading {
-		b.WriteString(muted.Render("Loading exercises..."))
+		b.WriteString(muted.Render(common.CutLine("Loading exercises...", m.width)))
 		b.WriteString(gap)
 	} else if m.err != nil {
 		b.WriteString(common.ErrorStyle.Render(loadError))
@@ -364,7 +364,8 @@ func (m SearchModel) View() string {
 	} else {
 		// Results count
 		if m.layout.count {
-			b.WriteString(muted.Render(fmt.Sprintf("%d exercises found", len(m.filtered))))
+			count := fmt.Sprintf("%d exercises found", len(m.filtered))
+			b.WriteString(muted.Render(common.CutLine(count, m.width)))
 			b.WriteString("\n" + gap)
 		}
 
