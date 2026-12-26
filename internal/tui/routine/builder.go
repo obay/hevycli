@@ -326,8 +326,9 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 	// arrive as one message, and String() of the text "tab" equals the tab key's.
 	// The input compares strings too; marking the text as pasted, which puts its
 	// String() in brackets, makes it insert the text as it is. Alt+letter is an
-	// editing key of the input, not text.
-	if msg.Type == tea.KeyRunes && !msg.Alt && m.acceptsText() {
+	// editing key of the input, not text. On a screen without an input, several
+	// letters do nothing and a single letter is a shortcut.
+	if msg.Type == tea.KeyRunes && !msg.Alt && (m.acceptsText() || len(msg.Runes) > 1) {
 		msg.Paste = true
 		cmd := m.updateInputs(msg)
 		return m, cmd

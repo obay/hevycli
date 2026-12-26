@@ -116,6 +116,8 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	if m.searchFocus {
 		msg = common.AsText(msg)
+	} else {
+		msg = common.WordAsText(msg)
 	}
 
 	switch msg := msg.(type) {
