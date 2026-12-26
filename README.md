@@ -309,7 +309,7 @@ go test ./...
 
 ### Release
 
-Releases are automated via GoReleaser on version tags:
+Releases are automated via GoReleaser on version tags. The tagged commit needs a section for the version in `CHANGELOG.md`, with the tag as its heading, such as `## v1.0.0`. The Release workflow puts that section above the commit list of the GitHub release, and stops before it publishes anything if the section is missing or empty.
 
 ```bash
 git tag v1.0.0
