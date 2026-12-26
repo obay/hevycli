@@ -277,6 +277,8 @@ hevycli workout create --file /tmp/workout.json --output json
 | 5    | Network error            |
 | 6    | Resource not found       |
 
+A read that gets no answer within 10 seconds, or whose connection fails, is sent once more. If the second try fails too, the command stops with exit code 5, at most 30 seconds after the request started. A create or update is never sent twice: after exit code 5, check whether it was saved before you run it again.
+
 ### Error Codes
 
 With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ..., "details": ..., "timestamp": ...}}`. `message` says what failed and why. `details` adds to it, such as how to fix the problem, and is left out when there is nothing to add. The `code` is one of:
