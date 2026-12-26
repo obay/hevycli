@@ -87,6 +87,12 @@ func runProgress(cmd *cobra.Command, args []string) error {
 		return cmdutil.InvalidInputf("invalid --metric %q: must be weight, volume, reps or 1rm", progressMetric)
 	}
 
+	now := time.Now()
+	startDate, err := periodStart(progressPeriod, now)
+	if err != nil {
+		return err
+	}
+
 	client, cfg, err := cmdutil.NewClient(cmd)
 	if err != nil {
 		return err
@@ -122,13 +128,6 @@ func runProgress(cmd *cobra.Command, args []string) error {
 		NoColor: !cfg.Display.Color,
 		Writer:  os.Stdout,
 	})
-
-	// Calculate date range
-	now := time.Now()
-	startDate, err := periodStart(progressPeriod, now)
-	if err != nil {
-		return err
-	}
 
 	// Fetch all workouts
 	allWorkouts, err := fetchAllWorkouts(cmd, client, outputFmt)
