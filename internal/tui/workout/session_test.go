@@ -348,6 +348,67 @@ func TestSessionTypedKeyNamesAreNotKeys(t *testing.T) {
 	}
 }
 
+// HEV-444: letters pressed quickly, or a key held down, can arrive as one message.
+// Each letter must act as if it had arrived on its own.
+func TestSessionLettersArrivingTogetherAllAct(t *testing.T) {
+	for _, keys := range []string{
+		"nn", "nnn", // new sets
+		"60", "62.5", // only a value
+		"60n", "n60", "60n70n", // values and new sets
+		"60f",         // a value, then finish
+		"60,5n", "xn", // a value that cannot be read
+		"asq", "60asq", // add an exercise, then search
+	} {
+		t.Run(keys, func(t *testing.T) {
+			want := typeKeys(newMiddleSession(), keys).(SessionModel)
+			m, _ := newMiddleSession().Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(keys)})
+
+			got := m.(SessionModel)
+			assert.Equal(t, want.GetExercises(), got.GetExercises())
+			assert.Equal(t, want.IsFinished(), got.IsFinished())
+			got.startTime = want.startTime // the screen shows the time since then
+			assert.Equal(t, want.View(), got.View())
+		})
+	}
+}
+
+// HEV-444: two quick presses of n add two sets and leave the number box empty.
+func TestSessionNewSetTwiceInOneMessage(t *testing.T) {
+	m, _ := newTestSession("weight_reps").Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("nn")})
+
+	session := m.(SessionModel)
+	assert.Len(t, session.GetExercises()[0].Sets, 3)
+	assert.Empty(t, session.inputs[0].Value())
+}
+
+// HEV-444: f ends the session, so letters that arrive with it change nothing more.
+func TestSessionIgnoresLettersAfterFinish(t *testing.T) {
+	m, cmd := newTestSession("weight_reps").Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("60fnn")})
+
+	session := m.(SessionModel)
+	assert.True(t, session.IsFinished())
+	assert.Len(t, session.GetExercises()[0].Sets, 1)
+	if assert.NotNil(t, cmd) {
+		assert.Equal(t, tea.Quit(), cmd())
+	}
+}
+
+// HEV-444: pasted text is not typed, so its letters are no shortcuts.
+func TestSessionPastedTextIsNoShortcut(t *testing.T) {
+	for _, text := range []string{"n", "nn", "f", "a", "fan"} {
+		t.Run(text, func(t *testing.T) {
+			before := newMiddleSession().(SessionModel)
+			m, _ := before.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text), Paste: true})
+
+			after := m.(SessionModel)
+			assert.Equal(t, before.GetExercises(), after.GetExercises())
+			assert.False(t, after.IsFinished())
+			assert.Nil(t, after.picker)
+			assert.Equal(t, text, after.inputs[0].Value())
+		})
+	}
+}
+
 // HEV-401: Bubble Tea cuts every line at the terminal width, so a help bar wider
 // than a standard 80-column terminal hides its last keys.
 func TestSessionHelpFitsIn80Columns(t *testing.T) {
