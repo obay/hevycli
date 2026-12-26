@@ -630,12 +630,12 @@ func (m BuilderModel) renderExerciseListMode() string {
 
 	b.WriteString("\n")
 
-	// Help
-	help := "[a] add exercise"
+	// Help. Bubble Tea cuts lines at the terminal width: keep these within 80
+	// columns, or their last keys are not shown.
+	help := "[a] add exercise • [esc] back"
 	if len(m.exercises) > 0 {
-		help = "↑/↓ navigate • " + help + " • [enter] edit • [d] delete • [s] save routine"
+		help = "↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back"
 	}
-	help += " • [esc] back"
 	b.WriteString(common.HelpStyle.Render(help))
 
 	return b.String()
