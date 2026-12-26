@@ -3,7 +3,9 @@ package config
 import (
 	"fmt"
 	"net/url"
+	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/spf13/cobra"
 
@@ -177,7 +179,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		case "false", "0", "no", "off":
 			cfg.Display.Color = false
 		default:
-			return fmt.Errorf("invalid color: %q (must be true or false)", value)
+			return cmdutil.InvalidInputf("invalid color: %q (must be true or false)", value)
 		}
 
 	case "date-format":
@@ -188,7 +190,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 
 	case "base-url", "baseurl":
 		if value != "" && !isBaseURL(value) {
-			return fmt.Errorf("invalid base URL: %q (must start with http:// or https://, name a host, and have no ? or #; empty for the default)", value)
+			return cmdutil.InvalidInputf("invalid base URL: %q (must start with http:// or https://, name a host and, if any, a valid port, and have no spaces, ? or #; empty for the default)", value)
 		}
 		cfg.API.BaseURL = value
 
@@ -206,9 +208,18 @@ func runSet(cmd *cobra.Command, args []string) error {
 }
 
 // isBaseURL reports whether API requests can be sent to value. Request paths
-// are appended to it as text, so it cannot have a query or a fragment.
+// are appended to it as text, so it cannot have a query or a fragment, or end
+// in a space.
 func isBaseURL(value string) bool {
+	if strings.ContainsAny(value, "?#") || strings.ContainsFunc(value, unicode.IsSpace) {
+		return false
+	}
 	u, err := url.Parse(value)
-	return err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
-		u.Hostname() != "" && !strings.ContainsAny(value, "?#")
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
+		return false
+	}
+	if port := u.Port(); port != "" {
+		_, err = strconv.ParseUint(port, 10, 16)
+	}
+	return err == nil
 }
