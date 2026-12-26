@@ -109,3 +109,37 @@ func TestSessionShortTerminalKeepsWhatMattersMost(t *testing.T) {
 		})
 	}
 }
+
+// HEV-574: the blank lines, the counts and the whole of a long name came back as soon
+// as they fitted with one set, in rows that had shown sets: 5 sets were all there at 13
+// rows, and 1 of them at 14. The same rows had shown notes.
+func TestSessionShowsNoFewerSetsInATallerTerminal(t *testing.T) {
+	const notes = 6
+	names := map[string]string{"short name": "Bench Press", "long name": strings.Repeat("Bench Press ", 10)}
+	for label, name := range names {
+		for _, sets := range []int{1, 2, 5, 8, 20} {
+			for _, keys := range []string{"", "x\r"} {
+				t.Run(fmt.Sprintf("%s, %d sets, keys %q", label, sets, keys), func(t *testing.T) {
+					t.Parallel()
+					session := shortTerminalSession(name, "weight_reps", sets).(SessionModel)
+					session.exercises[0].Notes = strings.TrimSpace(strings.Repeat("Cue\n", notes))
+					m := typeKeys(session, keys)
+					setsBefore, notesBefore := 0, 0
+					for height := 8; height <= 40; height++ {
+						m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: height})
+						screen := m.View()
+						setsShown, notesShown := strings.Count(screen, "normal"), strings.Count(screen, "Cue")
+						assert.GreaterOrEqual(t, setsShown, setsBefore, "sets at %d rows:\n%s", height, screen)
+						if setsShown == setsBefore {
+							assert.GreaterOrEqual(t, notesShown, notesBefore, "lines of notes at %d rows:\n%s", height, screen)
+						}
+						assert.LessOrEqual(t, lipgloss.Height(screen), height, "rows of the screen")
+						setsBefore, notesBefore = setsShown, notesShown
+					}
+					assert.Equal(t, min(sets, 7), setsBefore, "sets at 40 rows")
+					assert.Equal(t, notes, notesBefore, "lines of notes at 40 rows")
+				})
+			}
+		}
+	}
+}
