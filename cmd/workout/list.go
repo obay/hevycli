@@ -272,7 +272,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		table := output.NewSimpleTable([]string{"ID", "Title", "Date", "Duration", "Exercises"})
 
 		for _, w := range allWorkouts {
-			duration := formatDuration(w.Duration())
+			duration := workoutDuration(&w)
 			date := output.LocalDate(w.StartTime, cfg.Display.DateFormat)
 			table.AddRow(
 				w.ID,
@@ -315,6 +315,15 @@ func filterByDate(workouts []api.Workout, r dateRange) []api.Workout {
 		filtered = append(filtered, w)
 	}
 	return filtered
+}
+
+// workoutDuration returns the duration of w for human output, or "-" when the
+// API sent no start or no end time, which leaves the duration unknown.
+func workoutDuration(w *api.Workout) string {
+	if w.StartTime.IsZero() || w.EndTime.IsZero() {
+		return "-"
+	}
+	return formatDuration(w.Duration())
 }
 
 func formatDuration(d time.Duration) string {
