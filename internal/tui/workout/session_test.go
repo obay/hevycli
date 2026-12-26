@@ -2,12 +2,15 @@ package workout
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
+	"github.com/muesli/termenv"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -687,5 +690,81 @@ func TestSessionHelpShowsEveryKeyInANarrowTerminal(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// setRow is a line of the sets table: the set's number and its type.
+var setRow = regexp.MustCompile(`(\d+)\s+normal\b`)
+
+// colourCode is an escape sequence that sets the colour or weight of text.
+var colourCode = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+
+// shownSets returns the numbers of the sets on the screen, and of those in the
+// highlighted rows.
+func shownSets(screen string) (shown, highlighted []string) {
+	for _, line := range strings.Split(screen, "\n") {
+		row := setRow.FindStringSubmatch(colourCode.ReplaceAllString(line, ""))
+		if row == nil {
+			continue
+		}
+		shown = append(shown, row[1])
+		if strings.Contains(line, "\x1b[1;") { // bold, as only the current set is
+			highlighted = append(highlighted, row[1])
+		}
+	}
+	return shown, highlighted
+}
+
+// HEV-510: the sets table shows 7 sets, and with 8 or more the current one was below
+// its visible part. The current set is on the screen and highlighted after every key
+// that changes it, with the sets before and after it, and no line of the table stays
+// empty while there are sets to fill it.
+func TestSessionAlwaysShowsTheCurrentSet(t *testing.T) {
+	profile := lipgloss.ColorProfile()
+	lipgloss.SetColorProfile(termenv.ANSI256) // without colours no row is highlighted
+	t.Cleanup(func() { lipgloss.SetColorProfile(profile) })
+
+	const sets = 20
+	exercises := make([]ExerciseData, 2)
+	for i := range exercises {
+		exercises[i] = ExerciseData{
+			Template: api.ExerciseTemplate{Title: "Exercise", Type: "weight_reps"},
+			Sets:     []SetData{{SetType: api.SetTypeNormal}},
+		}
+	}
+	m, _ := tea.Model(NewSessionModel("Workout", exercises)).Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	check := func(after string, current, total int) {
+		t.Helper()
+		shown, highlighted := shownSets(m.View())
+		assert.Equal(t, []string{strconv.Itoa(current)}, highlighted, "the current set after %s, of the sets %v", after, shown)
+		assert.Len(t, shown, min(total, 7), "sets on the screen after %s", after)
+		for _, neighbour := range []int{current - 1, current + 1} {
+			if neighbour >= 1 && neighbour <= total {
+				assert.Contains(t, shown, strconv.Itoa(neighbour), "a set beside set %d after %s", current, after)
+			}
+		}
+	}
+
+	check("the start", 1, 1)
+	for set := 2; set <= sets; set++ {
+		m = typeKeys(m, "n")
+		check("n", set, set)
+	}
+	for set := sets - 1; set >= 1; set-- {
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyUp})
+		check("up", set, sets)
+	}
+	for set := 2; set <= sets; set++ {
+		m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+		check("down", set, sets)
+	}
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+	check("right", 1, 1)
+	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyLeft})
+	check("left", 1, sets)
+	for set := 2; set <= sets; set++ {
+		m = typeKeys(m, "5\r")
+		check("enter", set, sets)
 	}
 }
