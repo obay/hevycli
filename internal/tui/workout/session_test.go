@@ -1,6 +1,7 @@
 package workout
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"unicode"
@@ -589,5 +590,34 @@ func TestSessionIndentsEveryLineOfTheInputError(t *testing.T) {
 			screen := typeKeys(m, tt.keys).View()
 			assert.Equal(t, tt.want, detailLines(t, screen, "Cannot read", listWidth))
 		})
+	}
+}
+
+// HEV-479: the sets table and the longest field need 45 columns. A terminal with
+// less than that beside the exercise list shows the detail alone, on its full width,
+// instead of breaking the table and the fields over two lines.
+func TestSessionKeepsTheDetailWholeInANarrowTerminal(t *testing.T) {
+	types := []string{"weight_reps", "duration", "weight_duration", "distance_duration",
+		"short_distance_weight", "floors_duration", "steps_duration"}
+	for _, exerciseType := range types {
+		for width := 45; width <= 80; width++ {
+			t.Run(fmt.Sprintf("%s at %d columns", exerciseType, width), func(t *testing.T) {
+				m, _ := newTestSession(exerciseType).Update(tea.WindowSizeMsg{Width: width, Height: 24})
+				session := typeKeys(m, "1234").(SessionModel)
+				screen := lipgloss.NewStyle().MaxWidth(width).Render(session.View()) // as Bubble Tea cuts it
+
+				for _, line := range strings.Split(session.setsTable.View(), "\n") {
+					assert.Contains(t, screen, strings.TrimRight(line, " "))
+				}
+				for i, field := range session.fields {
+					label := field.label
+					if field.hint != "" {
+						label += " (" + field.hint + ")"
+					}
+					assert.Contains(t, screen, label+": "+strings.TrimRight(session.inputs[i].View(), " "))
+				}
+				assert.Equal(t, width >= 70, strings.Contains(screen, "Exercises"), "exercise list")
+			})
+		}
 	}
 }
