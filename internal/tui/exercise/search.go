@@ -174,6 +174,24 @@ func (m *SearchModel) fitTerminal() {
 	m.list.SetSize(
 		common.ListRoom(m.width, common.ListMargin, listWidth),
 		max(m.layout.minList(), common.ListRoom(m.height, m.layout.Around(helpLines), listHeight)))
+	m.markCutListLines()
+}
+
+// markCutListLines makes the list end its number of items and its "No items" lines
+// in "…" where the terminal is too narrow for them: the list itself does not fit
+// them to its width.
+func (m *SearchModel) markCutListLines() {
+	defaults := list.DefaultStyles()
+	indent := defaults.StatusBar.GetPaddingLeft()
+	if m.width > 0 {
+		indent = min(indent, m.width-1) // leave a column for the "…"
+	}
+	width := m.width
+	room := width - indent // 0 or less only in a terminal with no size
+	m.list.Styles.StatusBar = defaults.StatusBar.PaddingLeft(indent).
+		Transform(func(line string) string { return common.CutLine(line, room) })
+	m.list.Styles.NoItems = defaults.NoItems.
+		Transform(func(line string) string { return common.CutLine(line, width) })
 }
 
 // errorLayouts are the layouts of the screen with a load error, from the highest
