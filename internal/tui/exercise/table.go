@@ -165,6 +165,25 @@ func (m *TableModel) fitTerminal() {
 	}
 }
 
+// tableErrorLayouts are the layouts of the screen with a load error, from the
+// highest to the lowest. It has no exercises and no number of them.
+var tableErrorLayouts = []tableLayout{
+	{gaps: true, title: true, help: true},
+	{title: true, help: true},
+	{help: true},
+}
+
+// fitError returns the highest layout that fits in the terminal with the load
+// error, and the lines of the error that fit. It is the same with the search box
+// open and closed.
+func (m TableModel) fitError() (tableLayout, string) {
+	helpLines := max(
+		lipgloss.Height(common.JoinHelp(tableKeys, m.width)),
+		lipgloss.Height(common.JoinHelp(tableSearchKeys, m.width)),
+	)
+	return fitLoadError(m.err, tableErrorLayouts, helpLines, m.width, m.height)
+}
+
 // tableExercisesLoadedMsg is sent when exercises are loaded
 type tableExercisesLoadedMsg struct {
 	exercises []api.ExerciseTemplate
@@ -375,6 +394,11 @@ var (
 
 // View renders the model
 func (m TableModel) View() string {
+	var loadError string
+	if m.err != nil {
+		m.layout, loadError = m.fitError()
+	}
+
 	gap := ""
 	if m.layout.gaps {
 		gap = "\n"
@@ -405,7 +429,7 @@ func (m TableModel) View() string {
 		b.WriteString(muted.Render("Loading exercises..."))
 		b.WriteString(gap)
 	} else if m.err != nil {
-		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.err.Error())))
+		b.WriteString(common.ErrorStyle.Render(loadError))
 		b.WriteString(gap)
 	} else {
 		// Count
