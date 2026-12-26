@@ -9,6 +9,8 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/charmbracelet/lipgloss"
 	"github.com/stretchr/testify/assert"
+
+	"github.com/obay/hevycli/internal/api"
 )
 
 // manyTitles are more exercises than any terminal in these tests has rows.
@@ -103,4 +105,114 @@ func TestBuilderKeepsBlankLinesWhenTheyFit(t *testing.T) {
 			assert.Empty(t, strings.TrimSpace(lines[1]), "the line under the name of the builder")
 		})
 	}
+}
+
+// bareScreens opens each screen of the builder, with the texts that must show in
+// an 80-column terminal of at least that many rows, however few rows it has.
+var bareScreens = []struct {
+	name string
+	open func(t *testing.T) tea.Model
+	want map[int][]string
+}{
+	{"title", func(*testing.T) tea.Model {
+		return typeText(newBuilder("Squat"), "Legs")
+	}, map[int][]string{1: {"> Legs"}, 2: {"enter continue"}, 3: {"Create Routine"}}},
+	{"empty exercise list", func(*testing.T) tea.Model {
+		return press(typeText(newBuilder("Squat"), "Legs"), tea.KeyEnter, 1)
+	}, map[int][]string{1: {"Press 'a' to add"}, 2: {"[esc] back"}, 3: {"Title: Legs"}, 4: {"Create Routine"}}},
+	{"exercise list", func(t *testing.T) tea.Model {
+		m := press(builderWithExercises(t, manyTitles...), tea.KeyUp, len(manyTitles))
+		return press(m, tea.KeyDown, 2)
+	}, map[int][]string{1: {"3. Exercise C"}, 3: {"[s] save", "[K/J] move"}, 6: {"Title: Push"}, 7: {"Create Routine"}}},
+	{"add exercise", func(t *testing.T) tea.Model {
+		return press(typeText(builderWithExercises(t, manyTitles...), "ae"), tea.KeyDown, 2)
+	}, map[int][]string{1: {"Exercise C"}, 2: {"Search: > e"}, 3: {"enter select"}, 6: {"Create Routine"}}},
+	{"add exercise without a match", func(t *testing.T) tea.Model {
+		return typeText(builderWithExercises(t, manyTitles...), "axyz")
+	}, map[int][]string{1: {"Search: > xyz"}, 3: {"esc cancel"}}},
+	{"add exercise while loading", func(*testing.T) tea.Model {
+		return typeText(press(typeText(NewBuilderModel(api.NewClient("k")), "Legs"), tea.KeyEnter, 1), "axyz")
+	}, map[int][]string{1: {"Search: > xyz"}, 2: {"Loading exercises"}, 3: {"esc cancel"}}},
+	{"edit sets", func(t *testing.T) tea.Model {
+		return retype(press(builderWithExercises(t, "Squat"), tea.KeyEnter, 1), "17")
+	}, map[int][]string{1: {"Sets: > 17"}, 3: {"Rest (seconds): ", "Notes: "}, 4: {"enter save"}, 5: {"Squat"}}},
+	{"edit notes", func(t *testing.T) tea.Model {
+		m := press(builderWithExercises(t, "Squat"), tea.KeyEnter, 1)
+		return typeText(press(m, tea.KeyTab, 2), "slow")
+	}, map[int][]string{1: {"Notes: > slow"}, 3: {"Sets: ", "Rest (seconds): "}}},
+	{"refused edit", func(t *testing.T) tea.Model {
+		m := press(builderWithExercises(t, "Squat"), tea.KeyEnter, 1)
+		return press(retype(m, "0"), tea.KeyEnter, 1)
+	}, map[int][]string{1: {"Sets: > 0"}, 2: {"Error: sets must be"}, 5: {"enter save"}}},
+	{"confirm", func(t *testing.T) tea.Model {
+		return press(typeText(builderWithExercises(t, manyTitles...), "s"), tea.KeyDown, 2)
+	}, map[int][]string{1: {"Save Routine?"}, 2: {"3. Exercise C"}, 3: {"enter confirm"}, 4: {"↓ more"}, 5: {"Title: Push"}, 6: {"Create Routine"}}},
+	{"failed save", func(t *testing.T) tea.Model {
+		m, _ := typeText(builderWithExercises(t, manyTitles...), "s").Update(errMsg{err: errors.New("no network")})
+		return m
+	}, map[int][]string{1: {"Save Routine?"}, 2: {"Error: no network"}, 3: {"1. Exercise A"}, 4: {"enter confirm"}}},
+	{"saving", func(t *testing.T) tea.Model {
+		return press(typeText(builderWithExercises(t, "Squat"), "s"), tea.KeyEnter, 1)
+	}, map[int][]string{1: {"Loading..."}, 2: {"Create Routine"}}},
+}
+
+// HEV-529: without blank lines the texts still needed up to 8 rows. In a shorter
+// terminal Bubble Tea dropped the top lines of the screen, such as the search box.
+func TestBuilderKeepsWhatMattersMostInVeryShortTerminals(t *testing.T) {
+	for _, screen := range bareScreens {
+		for height := 1; height <= 12; height++ {
+			t.Run(fmt.Sprintf("%s at %d rows", screen.name, height), func(t *testing.T) {
+				view := resized(screen.open(t), tea.WindowSizeMsg{Width: 80, Height: height}).View()
+				assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen:\n%s", view)
+				for from, texts := range screen.want {
+					for _, text := range texts {
+						if height >= from {
+							assert.Contains(t, view, text)
+						}
+					}
+				}
+			})
+		}
+	}
+}
+
+// Wrapped texts, a long error and labels above their fields need more rows, but
+// the screen must fit all the same.
+func TestBuilderFitsEveryTerminalSize(t *testing.T) {
+	longError := errMsg{err: errors.New(strings.Repeat("failed to reach the server ", 10))}
+	for _, screen := range append(bareScreens, struct {
+		name string
+		open func(t *testing.T) tea.Model
+		want map[int][]string
+	}{name: "long title", open: func(t *testing.T) tea.Model {
+		return withSquat(tea.WindowSizeMsg{Width: 80, Height: 24})
+	}}) {
+		t.Run(screen.name, func(t *testing.T) {
+			t.Parallel()
+			open := screen.open(t)
+			failed, _ := open.Update(longError)
+			for _, width := range []int{1, 5, 10, 14, 20, 40, 80} {
+				for height := 1; height <= 30; height++ {
+					size := tea.WindowSizeMsg{Width: width, Height: height}
+					assert.LessOrEqual(t, lipgloss.Height(resized(open, size).View()), height, "at %dx%d", width, height)
+					view := resized(failed, size).View()
+					assert.LessOrEqual(t, lipgloss.Height(view), height, "with an error at %dx%d", width, height)
+					if height > 1 && width >= 10 {
+						assert.Contains(t, view, "Error:", "at %dx%d", width, height)
+					}
+				}
+			}
+		})
+	}
+}
+
+// Without room for the scroll marker, the keys still reach every exercise.
+func TestBuilderScrollsTheConfirmScreenInAVeryShortTerminal(t *testing.T) {
+	m := typeText(resized(builderWithExercises(t, manyTitles...), tea.WindowSizeMsg{Width: 80, Height: 2}), "s")
+	for i, title := range manyTitles {
+		assert.LessOrEqual(t, lipgloss.Height(m.View()), 2, "rows of the screen")
+		assert.Contains(t, m.View(), fmt.Sprintf("%d. %s", i+1, title))
+		m = press(m, tea.KeyDown, 1)
+	}
+	assert.Contains(t, press(m, tea.KeyUp, 1).View(), "29. ")
 }
