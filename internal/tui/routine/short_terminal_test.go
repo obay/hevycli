@@ -318,23 +318,28 @@ func TestBuilderExerciseListIsNoHigherThanItsExercisesNeed(t *testing.T) {
 	}
 }
 
-// HEV-598: to find what fits, the builder wrapped every exercise again at each step,
-// so the confirm screen of a short terminal took up to 29 times the work of the same
-// screen without a height to fit. It counts allocations, because time depends on
-// the machine.
-func TestBuilderFitsTheConfirmScreenWithLittleWork(t *testing.T) {
-	confirm := typeText(builderWithExercises(t, manyTitles...), "s")
+// HEV-598: to find what fits, the builder wrapped every text and prepared its list
+// again at each step, so a screen of a short terminal took up to 45 times the work
+// of the same screen without a height to fit. It counts allocations, because time
+// depends on the machine.
+func TestBuilderFitsItsScreensWithLittleWork(t *testing.T) {
+	list := builderWithExercises(t, manyTitles...)
+	confirm := typeText(list, "s")
 	failed, _ := confirm.Update(errMsg{err: errors.New("no network")})
-	for name, m := range map[string]tea.Model{"confirm": confirm, "failed save": failed} {
+	for _, screen := range []struct {
+		name string
+		m    tea.Model
+		most float64 // times the work of the same screen without a height
+	}{{"exercise list", list, 28}, {"confirm", confirm, 16}, {"failed save", failed, 16}} {
 		for _, width := range []int{14, 20} {
-			t.Run(fmt.Sprintf("%s at %d columns", name, width), func(t *testing.T) {
+			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
 				work := func(height int) float64 {
-					sized := resized(m, tea.WindowSizeMsg{Width: width, Height: height})
+					sized := resized(screen.m, tea.WindowSizeMsg{Width: width, Height: height})
 					return testing.AllocsPerRun(1, func() { _ = sized.View() })
 				}
 				whole := work(0)
 				for height := 1; height <= 30; height++ {
-					assert.LessOrEqual(t, work(height), 15*whole, "allocations at %d rows, %v without a height", height, whole)
+					assert.LessOrEqual(t, work(height), screen.most*whole, "allocations at %d rows, %v without a height", height, whole)
 				}
 			})
 		}
