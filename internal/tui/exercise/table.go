@@ -206,6 +206,9 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // searchLabel is what the search line starts with where there is room for it.
 const searchLabel = "Search: "
 
+// tableSearchWidth is the width of the search box in a terminal with room for it.
+const tableSearchWidth = 60
+
 // minLabelledWidth is the narrowest terminal in which the search line has its
 // label.
 const minLabelledWidth = 20
@@ -216,29 +219,14 @@ func (m TableModel) labelled() bool {
 	return m.width <= 0 || m.width >= minLabelledWidth
 }
 
-// fitSearch gives the typed search the columns the terminal has room for, so
-// that the terminal does not cut off its end. Below 20 columns the search line
-// has no label, and below 5 columns no "> " either.
+// fitSearch gives the typed search the columns that the terminal and the label
+// leave.
 func (m *TableModel) fitSearch() {
-	m.textInput.Prompt = "> "
-	m.textInput.Width = 60
-	if m.width > 0 {
-		if m.width < 5 {
-			m.textInput.Prompt = ""
-		}
-		reserved := lipgloss.Width(m.textInput.Prompt) + 1 // the cursor
-		if m.labelled() {
-			reserved += lipgloss.Width(searchLabel)
-		}
-		// At least 1: the text input panics on a negative width.
-		m.textInput.Width = max(1, min(m.width-reserved, 60))
+	columns := m.width
+	if columns > 0 && m.labelled() {
+		columns -= lipgloss.Width(searchLabel)
 	}
-
-	// The text input picks the part of the text to show when the cursor leaves
-	// the part shown before, not when the width changes. Go to the end and back.
-	position := m.textInput.Position()
-	m.textInput.CursorEnd()
-	m.textInput.SetCursor(position)
+	common.FitTextInput(&m.textInput, columns, tableSearchWidth)
 }
 
 // handleLetters processes several letters that arrived as one message while the
@@ -383,11 +371,4 @@ func RunTable(client *api.Client, opts ...tea.ProgramOption) (TableResult, error
 	}
 
 	return TableResult{Cancelled: true}, nil
-}
-
-func min(a, b int) int {
-	if a < b {
-		return a
-	}
-	return b
 }
