@@ -109,9 +109,9 @@ var searchLayouts = []searchLayout{
 	{},
 }
 
-// around is how many lines the screen has besides the list, with a help bar of
+// Around is how many lines the screen has besides the list, with a help bar of
 // helpLines lines.
-func (l searchLayout) around(helpLines int) int {
+func (l searchLayout) Around(helpLines int) int {
 	lines := 1 // the search box
 	if l.title {
 		lines++
@@ -153,7 +153,7 @@ func (m *SearchModel) fitTerminal() {
 	if m.height > 0 {
 		for _, layout := range searchLayouts {
 			m.layout = layout
-			if layout.around(helpLines)+layout.minList() <= m.height {
+			if layout.Around(helpLines)+layout.minList() <= m.height {
 				break
 			}
 		}
@@ -163,7 +163,7 @@ func (m *SearchModel) fitTerminal() {
 	m.list.SetShowStatusBar(m.layout.listHeader)
 	m.list.SetShowPagination(m.layout.gaps)
 	m.list.SetDelegate(exerciseDelegate(m.layout))
-	m.list.SetSize(m.width-4, max(m.layout.minList(), m.height-m.layout.around(helpLines)))
+	m.list.SetSize(m.width-4, max(m.layout.minList(), m.height-m.layout.Around(helpLines)))
 }
 
 // errorLayouts are the layouts of the screen with a load error, from the highest
@@ -178,7 +178,7 @@ var errorLayouts = []searchLayout{
 // error, and the lines of the error that fit.
 func (m SearchModel) fitError() (searchLayout, string) {
 	helpLines := lipgloss.Height(common.JoinHelp(m.helpKeys(false), m.width))
-	return fitLoadError(m.err, errorLayouts, helpLines, m.width, m.height)
+	return common.FitLoadError(m.err, errorLayouts, helpLines, m.width, m.height)
 }
 
 // NewPickerModel creates a search over exercises that are already loaded, to run
