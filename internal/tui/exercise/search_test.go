@@ -2,6 +2,7 @@ package exercise
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -203,6 +204,48 @@ func TestSearchModelShowsNoHelpForDeadKeys(t *testing.T) {
 	assert.Contains(t, view, "↑/↓ navigate • enter select • esc quit")
 	for _, dead := range []string{"q quit", "? more", "↑/k up", "↓/j down"} {
 		assert.NotContains(t, view, dead)
+	}
+}
+
+// HEV-426: without an exercise on screen, the arrows and enter do nothing, so the
+// help line offers them only while the list has rows.
+func TestSearchModelHelpOffersRowKeysOnlyWithRows(t *testing.T) {
+	text := func(s string) tea.KeyMsg { return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(s)} }
+	enter := tea.KeyMsg{Type: tea.KeyEnter}
+	backspace := tea.KeyMsg{Type: tea.KeyBackspace}
+	exercises := []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}}
+	loaded := exercisesLoadedMsg{exercises: exercises}
+	const rowKeys = "↑/↓ navigate • enter select • "
+	tests := []struct {
+		name  string
+		model SearchModel
+		msgs  []tea.Msg
+		want  string
+	}{
+		{"loading", NewSearchModel(nil), nil, "esc quit"},
+		{"text typed while loading", NewSearchModel(nil), []tea.Msg{text("squat")}, "esc quit"},
+		{"load error", NewSearchModel(nil), []tea.Msg{errMsg{err: errors.New("no network")}}, "esc quit"},
+		{"account without exercises", NewSearchModel(nil), []tea.Msg{exercisesLoadedMsg{}}, "esc quit"},
+		{"no match", NewSearchModel(nil), []tea.Msg{loaded, text("x")}, "esc quit"},
+		{"loaded", NewSearchModel(nil), []tea.Msg{loaded}, rowKeys + "esc quit"},
+		{"search without a match deleted", NewSearchModel(nil), []tea.Msg{loaded, text("x"), backspace}, rowKeys + "esc quit"},
+		{"picker", NewPickerModel(exercises, "back"), nil, rowKeys + "esc back"},
+		{"picker without a match", NewPickerModel(exercises, "back"), []tea.Msg{text("x")}, "esc back"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var m tea.Model = tt.model
+			for _, msg := range tt.msgs {
+				m, _ = m.Update(msg)
+			}
+
+			lines := strings.Split(strings.TrimSpace(m.View()), "\n")
+			assert.Equal(t, tt.want, strings.TrimSpace(lines[len(lines)-1]))
+
+			m, _ = m.Update(enter)
+			assert.Equal(t, strings.HasPrefix(tt.want, rowKeys), m.(SearchModel).Selected() != nil,
+				"enter selects exactly when the help line offers it")
+		})
 	}
 }
 
