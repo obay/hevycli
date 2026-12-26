@@ -40,3 +40,18 @@ func TestBuilderShowsTheNumberOfExercisesToAddOnce(t *testing.T) {
 		}
 	}
 }
+
+// HEV-621: without the list's own number of items the blank lines of the screen fitted
+// in a lower terminal, where they took the rows of an exercise.
+func TestBuilderShowsExercisesToAddBeforeBlankLines(t *testing.T) {
+	builder := addingExercise(newBuilder(manyTitles...))
+	for _, screen := range []struct{ width, from int }{{20, 16}, {80, 15}} {
+		for height := screen.from; height <= 24; height++ {
+			t.Run(fmt.Sprintf("%d columns and %d rows", screen.width, height), func(t *testing.T) {
+				view := resized(builder, tea.WindowSizeMsg{Width: screen.width, Height: height}).View()
+				shown := regexp.MustCompile(`Exercise [A-Z]\b`).FindAllString(view, -1)
+				assert.GreaterOrEqual(t, len(shown), 3, "exercises:\n%s", view)
+			})
+		}
+	}
+}
