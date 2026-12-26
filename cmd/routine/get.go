@@ -51,6 +51,10 @@ func runGet(cmd *cobra.Command, args []string) error {
 		routineID = selected.ID
 	}
 
+	if err := cmdutil.CheckID("routine", routineID); err != nil {
+		return err
+	}
+
 	routine, err := client.GetRoutine(routineID)
 	if err != nil {
 		return fmt.Errorf("failed to fetch routine: %w", err)
