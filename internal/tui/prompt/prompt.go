@@ -527,9 +527,6 @@ var searchErrorLayouts = []searchLayout{
 	{help: true},
 }
 
-// searchHelpLines is how many lines the help has: it does not wrap.
-const searchHelpLines = 1
-
 // Around is how many lines the screen has besides the list or the load error,
 // with a help of helpLines lines.
 func (l searchLayout) Around(helpLines int) int {
@@ -568,11 +565,13 @@ func (l searchLayout) minList() int {
 // list the lines that it leaves: Bubble Tea drops the top lines of a screen that
 // is higher. A terminal with no size reports 0 rows, and gets every part.
 func (m *searchSelectModel) fitTerminal() {
+	helpLines := lipgloss.Height(m.helpBar(true))
+
 	m.layout = searchLayouts[0]
 	if m.height > 0 {
 		for _, layout := range searchLayouts {
 			m.layout = layout
-			if layout.Around(searchHelpLines)+layout.minList() <= m.height {
+			if layout.Around(helpLines)+layout.minList() <= m.height {
 				break
 			}
 		}
@@ -584,7 +583,7 @@ func (m *searchSelectModel) fitTerminal() {
 	m.list.SetDelegate(searchDelegate(m.layout))
 	m.list.SetSize(
 		common.ListRoom(m.width, common.ListMargin, listWidth),
-		max(m.layout.minList(), common.ListRoom(m.height, m.layout.Around(searchHelpLines), searchListHeight)))
+		max(m.layout.minList(), common.ListRoom(m.height, m.layout.Around(helpLines), searchListHeight)))
 }
 
 type optionsLoadedMsg struct {
@@ -697,10 +696,20 @@ func (m *searchSelectModel) updateList() {
 	m.list.SetItems(items)
 }
 
+// helpBar returns the help in lines that fit the terminal. withRows says whether
+// it offers the keys that need an option in the list.
+func (m searchSelectModel) helpBar(withRows bool) string {
+	parts := []string{m.config.Help}
+	if withRows {
+		parts = append(parts, "↑/↓ navigate", "enter select")
+	}
+	return common.JoinHelp(append(parts, "esc cancel"), m.width)
+}
+
 func (m searchSelectModel) View() string {
 	var loadError string
 	if m.loadErr != nil {
-		m.layout, loadError = common.FitLoadError(m.loadErr, searchErrorLayouts, searchHelpLines, m.width, m.height)
+		m.layout, loadError = common.FitLoadError(m.loadErr, searchErrorLayouts, lipgloss.Height(m.helpBar(false)), m.width, m.height)
 	}
 
 	gap := ""
@@ -741,14 +750,10 @@ func (m searchSelectModel) View() string {
 
 	// Help
 	if m.layout.help {
-		helpText := "esc cancel"
-		if len(m.filtered) > 0 {
-			// While loading, after a load error and without a match there is no row
-			// to move to or select.
-			helpText = "↑/↓ navigate • enter select • " + helpText
-		}
+		// While loading, after a load error and without a match there is no row to
+		// move to or select.
 		b.WriteString("\n" + gap)
-		b.WriteString(muted.Render(m.config.Help + " • " + helpText))
+		b.WriteString(muted.Render(m.helpBar(len(m.filtered) > 0)))
 	}
 
 	return b.String()
