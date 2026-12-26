@@ -22,6 +22,11 @@ jobs:
         with:
           go-version: stable
 
+      # Stops the release when CHANGELOG.md has no section for the tag. The
+      # file is outside the checkout, because GoReleaser refuses a dirty one.
+      - name: Take the release notes from CHANGELOG.md
+        run: go run ./scripts/releasenotes "$GITHUB_REF_NAME" < CHANGELOG.md > "$RUNNER_TEMP/release-notes.md"
+
       # The tap and the bucket are separate repositories, which this
       # repository's own token cannot write to. The obay-tap-publisher
       # GitHub App mints a token that lasts one hour and can write only to
@@ -40,7 +45,7 @@ jobs:
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --clean
+          args: release --clean --release-header=${{ runner.temp }}/release-notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           HOMEBREW_TAP_TOKEN: ${{ steps.tap-token.outputs.token }}
