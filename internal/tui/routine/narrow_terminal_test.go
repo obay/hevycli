@@ -57,13 +57,15 @@ func TestBuilderShowsTypedTextInNarrowTerminals(t *testing.T) {
 	}
 }
 
-// A terminal too narrow for a label and its field side by side shows both.
+// A terminal too narrow for a label and its field side by side shows both, and
+// one narrower than the label shows it on more lines (HEV-499).
 func TestBuilderShowsFieldLabelsInNarrowTerminals(t *testing.T) {
 	for _, field := range textFields {
-		for _, width := range []int{15, 20, 30, 80} {
+		for _, width := range []int{1, 5, 6, 10, 14, 15, 20, 30, 80} {
 			t.Run(fmt.Sprintf("%s at %d columns", field.name, width), func(t *testing.T) {
 				m, _ := field.open(t).Update(tea.WindowSizeMsg{Width: width, Height: 24})
-				assert.Contains(t, onScreen(typeText(m, field.text), width), field.label)
+				shown := unwrapped(onScreen(typeText(m, field.text), width))
+				assert.Contains(t, shown, unwrapped(field.label))
 			})
 		}
 	}
