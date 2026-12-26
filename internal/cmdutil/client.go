@@ -26,6 +26,11 @@ func LoadConfig(cmd *cobra.Command) (*config.Config, error) {
 	}
 	cfg, err := config.Load(path)
 	if err != nil {
+		// When the file loads without the environment, a HEVYCLI_* variable
+		// is at fault, not the file.
+		if _, fileErr := LoadConfigFile(cmd); fileErr != nil {
+			return nil, fileErr
+		}
 		return nil, err
 	}
 	if quiet, _ := cmd.Flags().GetBool("quiet"); cfg.ExposedFile != "" && !quiet {
@@ -34,6 +39,19 @@ func LoadConfig(cmd *cobra.Command) (*config.Config, error) {
 			shellQuote(cfg.ExposedFile))
 	}
 	return cfg, nil
+}
+
+// LoadConfigFile loads the config file that cmd uses (see ConfigPath) without
+// the environment, for commands that save it. A file that --config names and
+// that does not load is a mistake in what the user passed; the default file,
+// which the user did not pass, is not.
+func LoadConfigFile(cmd *cobra.Command) (*config.Config, error) {
+	path := ConfigPath(cmd)
+	cfg, err := config.LoadFile(path)
+	if err != nil && path != "" {
+		return nil, InvalidInput(err)
+	}
+	return cfg, err
 }
 
 // shellQuote quotes s as one word for a POSIX shell.
