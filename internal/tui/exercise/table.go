@@ -116,6 +116,12 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
+		// By type, not by name: the typed text "ctrl+c" has the same name as the key.
+		if msg.Type == tea.KeyCtrlC {
+			m.quitting = true
+			return m, tea.Quit
+		}
+
 		if m.searchFocus {
 			switch msg.String() {
 			case "esc":
@@ -138,7 +144,7 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 
 		switch msg.String() {
-		case "ctrl+c", "q":
+		case "q":
 			m.quitting = true
 			return m, tea.Quit
 		case "esc":
