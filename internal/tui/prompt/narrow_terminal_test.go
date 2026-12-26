@@ -233,7 +233,7 @@ func TestSelectShowsOptionsWithoutATerminalSize(t *testing.T) {
 	for name, open := range screens {
 		t.Run(name, func(t *testing.T) {
 			before := shown(open())
-			for _, option := range options[:2] { // the select list has the third on its next page
+			for _, option := range options {
 				assert.Contains(t, before, option.Title)
 			}
 
