@@ -34,8 +34,8 @@ func newStatsCLI(t *testing.T, tz string, workouts ...string) *cli {
 }
 
 // HEV-345: a record from a workout without a start time still counts, but its
-// day is unknown: "-" in the table and null in JSON, not a date in the year 0
-// or 1.
+// day is unknown: "-" in the table, not a date in the year 0 or 1. HEV-386: JSON
+// leaves the date out, as it does every other time the API did not send.
 func TestStatsRecordsWithoutStartTimeHaveNoDate(t *testing.T) {
 	for name, start := range map[string]string{"absent": startAbsent, "null": startNull} {
 		for _, tz := range []string{"UTC", "America/Vancouver"} {
@@ -53,8 +53,7 @@ func TestStatsRecordsWithoutStartTimeHaveNoDate(t *testing.T) {
 				require.Len(t, got.PersonalRecords, 2)
 				for _, r := range got.PersonalRecords {
 					assert.Equal(t, "undated", r["workout_id"])
-					require.Contains(t, r, "date")
-					assert.Nil(t, r["date"])
+					assert.NotContains(t, r, "date")
 				}
 
 				res = c.run("stats", "records", "-o", "table")
