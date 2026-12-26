@@ -92,6 +92,7 @@ type BuilderModel struct {
 	quitting       bool
 	width          int
 	height         int
+	compact        bool // the screen leaves out its blank lines; set by fitted
 }
 
 // Labels of the text inputs
@@ -465,7 +466,7 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 				step = -1
 			}
 			// From the lines on screen, which a resize or an error can have moved.
-			screen := m.layoutConfirm()
+			screen := m.fitted().layoutConfirm()
 			m.confirmScroll = max(0, min(screen.first+step, screen.last))
 			return m, nil
 		}
@@ -671,7 +672,28 @@ func (m BuilderModel) View() string {
 		}
 		return ""
 	}
+	return m.fitted().renderScreen()
+}
 
+// fitted returns the model with its blank lines left out if the screen would be
+// higher than the terminal with them: Bubble Tea drops the top lines of such a
+// screen.
+func (m BuilderModel) fitted() BuilderModel {
+	m.compact = false
+	m.compact = m.height > 0 && lipgloss.Height(m.renderScreen()) > m.height
+	return m
+}
+
+// gap ends a text and leaves a blank line below it, if there is room for one.
+func (m BuilderModel) gap() string {
+	if m.compact {
+		return "\n"
+	}
+	return "\n\n"
+}
+
+// renderScreen renders the screen of the current mode.
+func (m BuilderModel) renderScreen() string {
 	var b strings.Builder
 	b.WriteString(m.renderHeader())
 
@@ -702,17 +724,20 @@ func (m BuilderModel) View() string {
 // renderHeader renders what every screen starts with: the name of the builder and
 // the last failure.
 func (m BuilderModel) renderHeader() string {
-	header := m.wrap(common.TitleStyle, "Create Routine") + "\n\n"
+	header := m.wrap(common.TitleStyle, "Create Routine") + m.gap()
 	if m.err != nil {
-		header += m.wrap(common.ErrorStyle, "Error: "+output.SanitizeLines(m.err.Error())) + "\n\n"
+		header += m.wrap(common.ErrorStyle, "Error: "+output.SanitizeLines(m.err.Error())) + m.gap()
 	}
 	return header
 }
 
 // wrap renders a text in the columns of the terminal: Bubble Tea cuts off the
 // rest of a longer line. A terminal with no size reports 0 columns, and Bubble
-// Tea does not cut its lines.
+// Tea does not cut its lines. A compact screen has no room for margins.
 func (m BuilderModel) wrap(style lipgloss.Style, text string) string {
+	if m.compact {
+		style = style.UnsetMargins()
+	}
 	if m.width > 0 && lipgloss.Width(text) > m.width {
 		style = style.Width(m.width)
 	}
@@ -721,11 +746,17 @@ func (m BuilderModel) wrap(style lipgloss.Style, text string) string {
 
 // renderList renders a list between the texts above and below it. It shortens
 // the list if the screen would be higher than the terminal: Bubble Tea drops the
-// top lines of such a screen.
+// top lines of such a screen. On a compact screen the list has no blank lines
+// around its title and no count of its items, and takes all the room there is.
 func (m BuilderModel) renderList(above string, l list.Model, below string) string {
+	if m.compact {
+		l.Styles.TitleBar = l.Styles.TitleBar.PaddingBottom(0)
+		l.Styles.Title = l.Styles.Title.UnsetMargins()
+		l.SetShowStatusBar(false)
+	}
 	if m.height > 0 {
 		used := strings.Count(m.renderHeader()+above+below, "\n")
-		if room := max(1, m.height-used); room < l.Height() {
+		if room := max(1, m.height-used); m.compact || room < l.Height() {
 			l.SetHeight(room)
 		}
 	}
@@ -744,18 +775,18 @@ func (m BuilderModel) renderInput(label string, input textinput.Model) string {
 func (m BuilderModel) renderTitleMode() string {
 	var b strings.Builder
 	b.WriteString(m.renderInput(titleLabel, m.titleInput))
-	b.WriteString("\n\n")
+	b.WriteString(m.gap())
 	b.WriteString(m.wrap(common.HelpStyle, "enter continue • esc cancel"))
 	return b.String()
 }
 
 func (m BuilderModel) renderExerciseListMode() string {
 	label := lipgloss.NewStyle().Foreground(common.SecondaryColor).Render(titleLabel)
-	title := m.wrap(lipgloss.NewStyle(), label+m.title) + "\n\n"
+	title := m.wrap(lipgloss.NewStyle(), label+m.title) + m.gap()
 
 	if len(m.exercises) == 0 {
 		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
-		return title + m.wrap(muted, "No exercises added yet. Press 'a' to add exercises.") + "\n\n" +
+		return title + m.wrap(muted, "No exercises added yet. Press 'a' to add exercises.") + m.gap() +
 			m.wrap(common.HelpStyle, "[a] add exercise • [esc] back")
 	}
 
@@ -767,7 +798,7 @@ func (m BuilderModel) renderExerciseListMode() string {
 }
 
 func (m BuilderModel) renderAddExerciseMode() string {
-	search := m.renderInput(searchLabel, m.templateSearch) + "\n\n"
+	search := m.renderInput(searchLabel, m.templateSearch) + m.gap()
 
 	help := "esc cancel"
 	if len(m.filteredTempls) > 0 {
@@ -779,9 +810,9 @@ func (m BuilderModel) renderAddExerciseMode() string {
 
 	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
 	if m.loading {
-		return search + m.wrap(muted, "Loading exercises...") + "\n\n" + help
+		return search + m.wrap(muted, "Loading exercises...") + m.gap() + help
 	}
-	found := m.wrap(muted, fmt.Sprintf("%d exercises found", len(m.filteredTempls))) + "\n\n"
+	found := m.wrap(muted, fmt.Sprintf("%d exercises found", len(m.filteredTempls))) + m.gap()
 	return m.renderList(search+found, m.templateList, "\n"+help)
 }
 
@@ -791,21 +822,21 @@ func (m BuilderModel) renderEditSetsMode() string {
 	if m.editingIndex >= 0 && m.editingIndex < len(m.exercises) {
 		ex := m.exercises[m.editingIndex]
 		b.WriteString(m.wrap(common.SubtitleStyle, output.Sanitize(ex.Template.Title)))
-		b.WriteString("\n\n")
+		b.WriteString(m.gap())
 	}
 
 	b.WriteString(m.renderInput(setsLabel, m.setsInput))
-	b.WriteString("\n\n")
+	b.WriteString(m.gap())
 
 	b.WriteString(m.renderInput(restLabel, m.restInput))
-	b.WriteString("\n\n")
+	b.WriteString(m.gap())
 
 	b.WriteString(m.renderInput(notesLabel, m.notesInput))
-	b.WriteString("\n\n")
+	b.WriteString(m.gap())
 
 	if m.editErr != nil {
 		b.WriteString(m.wrap(common.ErrorStyle, fmt.Sprintf("Error: %v", m.editErr)))
-		b.WriteString("\n\n")
+		b.WriteString(m.gap())
 	}
 
 	b.WriteString(m.wrap(common.HelpStyle, "tab next field • enter save • esc cancel"))
@@ -829,9 +860,9 @@ type confirmLayout struct {
 func (m BuilderModel) layoutConfirm() confirmLayout {
 	plain := lipgloss.NewStyle()
 	screen := confirmLayout{
-		above: m.wrap(common.SubtitleStyle, "Save Routine?") + "\n\n" +
+		above: m.wrap(common.SubtitleStyle, "Save Routine?") + m.gap() +
 			m.wrap(plain, titleLabel+m.title) + "\n" +
-			m.wrap(plain, fmt.Sprintf("Exercises: %d", len(m.exercises))) + "\n\n",
+			m.wrap(plain, fmt.Sprintf("Exercises: %d", len(m.exercises))) + m.gap(),
 		below: m.wrap(common.HelpStyle, "enter confirm • esc cancel"),
 	}
 	for i, ex := range m.exercises {
@@ -874,7 +905,10 @@ func (m BuilderModel) renderConfirmMode() string {
 	}
 
 	shown := screen.exercises[screen.first : screen.first+screen.room]
-	return screen.above + strings.Join(shown, "\n") + "\n" + marker + "\n" + screen.below
+	if marker != "" || !m.compact {
+		marker += "\n"
+	}
+	return screen.above + strings.Join(shown, "\n") + "\n" + marker + screen.below
 }
 
 // CreatedRoutine returns the created routine, if any
