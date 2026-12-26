@@ -665,7 +665,7 @@ func TestBuilderListsShowNoHelpForDeadKeys(t *testing.T) {
 
 	for _, tt := range []struct{ name, view, item, help string }{
 		{"add exercise", addScreen, "Squat", "↑/↓ navigate • enter select • esc cancel"},
-		{"exercise list", exerciseScreen, "1. Bench Press", "[a] add exercise • [enter] edit • [d] delete • [s] save routine • [esc] back"},
+		{"exercise list", exerciseScreen, "1. Bench Press", "↑/↓ navigate • [a] add exercise • [enter] edit • [d] delete • [s] save routine • [esc] back"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			assert.Contains(t, tt.view, tt.item)
@@ -675,4 +675,92 @@ func TestBuilderListsShowNoHelpForDeadKeys(t *testing.T) {
 			}
 		})
 	}
+}
+
+// builderWithExercises returns a builder on the exercise list screen, with one
+// exercise added for each title.
+func builderWithExercises(t *testing.T, titles ...string) tea.Model {
+	t.Helper()
+	m := newBuilder(titles...)
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	m = typeText(m, "Push")
+	m = press(m, tea.KeyEnter, 1)
+	for i := range titles {
+		m = typeText(m, "a")
+		m = press(m, tea.KeyDown, i)
+		m = press(m, tea.KeyEnter, 1)
+	}
+	require.Equal(t, titles, exerciseTitles(m))
+	return m
+}
+
+func exerciseTitles(m tea.Model) []string {
+	var titles []string
+	for _, ex := range m.(BuilderModel).exercises {
+		titles = append(titles, ex.Template.Title)
+	}
+	return titles
+}
+
+// HEV-95: Up and Down must move the selection in the routine's exercise list,
+// across its pages too, and Enter must edit the exercise they select.
+func TestBuilderEditsExerciseSelectedWithArrowKeys(t *testing.T) {
+	titles := []string{"Bench Press", "Dead Bug", "Plank", "Squat", "Leg Curl"}
+	for _, tt := range []struct {
+		name     string
+		down, up int
+		want     int
+	}{
+		{"first without a key", 0, 0, 0},
+		{"down", 1, 0, 1},
+		{"down to the last page", 4, 0, 4},
+		{"down stops at the last", 9, 0, 4},
+		{"down and up", 4, 3, 1},
+		{"up stops at the first", 1, 5, 0},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := builderWithExercises(t, titles...)
+			m = press(m, tea.KeyDown, tt.down)
+			m = press(m, tea.KeyUp, tt.up)
+			m = press(m, tea.KeyEnter, 1)
+			require.Contains(t, m.View(), titles[tt.want])
+			m = retype(m, "7")
+			m = press(m, tea.KeyEnter, 1)
+
+			for i, ex := range m.(BuilderModel).exercises {
+				want := 3
+				if i == tt.want {
+					want = 7
+				}
+				assert.Equal(t, want, ex.Sets, ex.Template.Title)
+			}
+		})
+	}
+}
+
+// HEV-95: d must delete the selected exercise and no other.
+func TestBuilderDeletesExerciseSelectedWithArrowKeys(t *testing.T) {
+	m := builderWithExercises(t, "Bench Press", "Dead Bug", "Plank")
+	m = press(m, tea.KeyDown, 1)
+	m = typeText(m, "d")
+	assert.Equal(t, []string{"Bench Press", "Plank"}, exerciseTitles(m))
+}
+
+// Deleting the last exercise must select the one before it. A selection left
+// past the end of the list would make d and Enter do nothing.
+func TestBuilderSelectsPreviousExerciseAfterDeletingLast(t *testing.T) {
+	titles := []string{"Bench Press", "Dead Bug", "Plank", "Squat", "Leg Curl"}
+	m := builderWithExercises(t, titles...)
+	m = press(m, tea.KeyDown, len(titles)-1)
+	for left := len(titles) - 1; left > 0; left-- {
+		m = typeText(m, "d")
+		require.Equal(t, titles[:left], exerciseTitles(m))
+
+		edit := press(m, tea.KeyEnter, 1)
+		require.Contains(t, edit.View(), "Rest (seconds): ", "Enter must edit an exercise")
+		assert.Contains(t, edit.View(), titles[left-1])
+	}
+	m = typeText(m, "d")
+	assert.Empty(t, exerciseTitles(m))
+	assert.Contains(t, m.View(), "No exercises added yet")
 }
