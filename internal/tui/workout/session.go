@@ -541,12 +541,11 @@ func (m SessionModel) View() string {
 
 	// Help bar
 	b.WriteString("\n\n")
+	help := "tab field • enter save • ↑↓ set • ←→ exercise • n new set • f finish • esc quit"
 	if m.templates != nil {
-		b.WriteString(common.HelpStyle.Render("a add exercise"))
-		b.WriteString("\n")
+		help = "a add exercise\n" + help // one block: the help style puts an empty line above each
 	}
-	b.WriteString(common.HelpStyle.Render(
-		"tab field • enter save • ↑↓ set • ←→ exercise • n new set • f finish • esc quit"))
+	b.WriteString(common.HelpStyle.Render(help))
 
 	return b.String()
 }
@@ -648,7 +647,8 @@ func (m SessionModel) renderExerciseDetail() string {
 	}
 	if m.inputError != "" {
 		// Wrapped here and not by the panel, which would indent only the first line.
-		b.WriteString("\n\n")
+		// No empty line above it: two lines of error must fit in a 24-line terminal.
+		b.WriteString("\n")
 		b.WriteString(common.WarningStyle.PaddingLeft(2).Width(m.detailWidth()).Render(m.inputError))
 	}
 
