@@ -40,8 +40,29 @@ type textInputModel struct {
 	textInput textinput.Model
 	value     string
 	cancelled bool
+	layout    textLayout
 	width     int
 	height    int
+}
+
+// textLayout says which parts of the text prompt show. The typed text always does.
+type textLayout struct {
+	gaps    bool // the empty lines between the parts
+	padding bool // the empty lines inside the box, at its top and bottom
+	box     bool
+	help    bool
+	title   bool
+}
+
+// textLayouts are the layouts from the highest to the lowest. Each leaves out one
+// more part, those that matter least first.
+var textLayouts = []textLayout{
+	{gaps: true, padding: true, box: true, help: true, title: true},
+	{padding: true, box: true, help: true, title: true},
+	{box: true, help: true, title: true},
+	{help: true, title: true},
+	{title: true},
+	{},
 }
 
 func newTextInputModel(title, placeholder, help string) textInputModel {
@@ -58,6 +79,7 @@ func newTextInputModel(title, placeholder, help string) textInputModel {
 		title:     title,
 		help:      help,
 		textInput: ti,
+		layout:    textLayouts[0],
 	}
 }
 
@@ -83,7 +105,7 @@ func (m textInputModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.fitTextInput()
+		m.fitTerminal()
 	}
 
 	var cmd tea.Cmd
@@ -98,7 +120,21 @@ const minBoxedWidth = 20
 // boxed reports whether the prompt draws its box. A terminal with no size
 // reports 0 columns, and Bubble Tea does not cut its lines.
 func (m textInputModel) boxed() bool {
-	return m.width <= 0 || m.width >= minBoxedWidth
+	return m.layout.box && (m.width <= 0 || m.width >= minBoxedWidth)
+}
+
+// fitTerminal picks the highest layout that fits in the terminal: Bubble Tea
+// drops the top lines of a screen that is higher. The height of a layout is
+// measured, because the help wraps in a narrow terminal. A terminal with no size
+// reports 0 rows, and gets every part.
+func (m *textInputModel) fitTerminal() {
+	for _, layout := range textLayouts {
+		m.layout = layout
+		m.fitTextInput()
+		if m.height <= 0 || lipgloss.Height(m.View()) <= m.height {
+			break
+		}
+	}
 }
 
 // textBoxStyle is the box around the text prompt.
@@ -126,32 +162,31 @@ func (m *textInputModel) fitTextInput() {
 }
 
 func (m textInputModel) View() string {
-	var b strings.Builder
-
-	// Title box
-	titleBox := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(common.PrimaryColor).
-		MarginBottom(1).
-		Render(common.CutLine(m.title, m.room()))
-
-	b.WriteString(titleBox)
-	b.WriteString("\n\n")
-
-	// Input field
-	b.WriteString(m.textInput.View())
-	b.WriteString("\n\n")
-
-	// Help text
-	helpText := common.HelpStyle.Render(common.JoinHelp([]string{m.help, "esc cancel"}, m.room()))
-	b.WriteString(helpText)
-
-	if !m.boxed() {
-		return b.String()
+	var parts []string
+	if m.layout.title {
+		title := lipgloss.NewStyle().Bold(true).Foreground(common.PrimaryColor)
+		parts = append(parts, title.Render(common.CutLine(m.title, m.room())))
+	}
+	parts = append(parts, m.textInput.View())
+	if m.layout.help {
+		help := common.HelpStyle.UnsetMarginTop()
+		parts = append(parts, help.Render(common.JoinHelp([]string{m.help, "esc cancel"}, m.room())))
 	}
 
-	// Wrap in a box
-	return textBoxStyle.Render(b.String())
+	separator := "\n"
+	if m.layout.gaps {
+		separator = "\n\n\n"
+	}
+	view := strings.Join(parts, separator)
+
+	if !m.boxed() {
+		return view
+	}
+	box := textBoxStyle
+	if !m.layout.padding {
+		box = box.PaddingTop(0).PaddingBottom(0)
+	}
+	return box.Render(view)
 }
 
 // SelectOption represents an option in a selection list
