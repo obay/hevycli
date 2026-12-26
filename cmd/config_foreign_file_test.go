@@ -48,15 +48,40 @@ func TestConfigSetRefusesDefaultFileWithUnknownSettings(t *testing.T) {
 	assert.Equal(t, content, readFile(t, c.defaultConfig()))
 }
 
+// HEV-384: only the first YAML document was checked for unknown settings, so
+// config set replaced a file whose other settings are in a later document.
+func TestConfigSetRefusesFileWithMoreThanOneDocument(t *testing.T) {
+	for name, content := range map[string]string{
+		"empty first document":            "---\n# c\n---\nservices: {}\n",
+		"hevycli settings first":          "api:\n  key: file-key\n---\nservices: {}\n",
+		"hevycli settings in both":        "api:\n  key: file-key\n---\ndisplay:\n  units: metric\n",
+		"later document that is not YAML": "api:\n  key: file-key\n---\nservices: [\n",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newCLI(t, defaultURL)
+			other := filepath.Join(t.TempDir(), "other.yml")
+			require.NoError(t, os.WriteFile(other, []byte(content), 0o600))
+
+			res := c.run("config", "set", "units", "imperial", "--config", other, "-o", "json")
+
+			assertErrorCode(t, res, "INVALID_INPUT")
+			assert.Contains(t, res.stderr, other)
+			assert.Contains(t, res.stderr, "more than one YAML document")
+			assert.Equal(t, content, readFile(t, other))
+		})
+	}
+}
+
 // Every spelling of a setting that hevycli reads is one it knows.
 func TestConfigSetAcceptsEverySettingItReads(t *testing.T) {
 	for name, content := range map[string]string{
 		"all settings": "api: {key: file-key, base_url: \"https://file.invalid\"}\n" +
 			"display: {output_format: table, color: true, units: metric, date_format: \"2006\", time_format: \"15\"}\n",
-		"upper case":    "API:\n  Key: file-key\n",
-		"dotted":        "api.key: file-key\n",
-		"empty section": "api: {key: file-key}\ndisplay:\n",
-		"empty file":    "",
+		"upper case":                   "API:\n  Key: file-key\n",
+		"dotted":                       "api.key: file-key\n",
+		"empty section":                "api: {key: file-key}\ndisplay:\n",
+		"empty file":                   "",
+		"one document between markers": "---\napi: {key: file-key}\n...\n",
 	} {
 		t.Run(name, func(t *testing.T) {
 			c := newCLI(t, defaultURL)
