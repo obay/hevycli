@@ -38,6 +38,8 @@ Available keys:
   time-format      Time format (Go format string, e.g., "15:04")
   base-url         Hevy API base URL (empty for the default)
 
+A config file with settings that hevycli does not know is left unchanged.
+
 Examples:
   hevycli config set api-key your-api-key-here
   hevycli config set units imperial
@@ -66,6 +68,17 @@ func runSet(cmd *cobra.Command, args []string) error {
 	cfg, err := cmdutil.LoadConfigFile(cmd)
 	if err != nil {
 		return fmt.Errorf("failed to load config: %w", err)
+	}
+
+	// Saving would lose these. They also mean that the file may belong to
+	// another program, because --config can name any file.
+	if len(cfg.UnknownSettings) > 0 {
+		err := fmt.Errorf("%s was not changed: it has settings that hevycli does not know and would remove: %s\n\nIf it is a hevycli config, delete them from it first; otherwise name another file with --config",
+			cfgPath, strings.Join(cfg.UnknownSettings, ", "))
+		if cmdutil.ConfigPath(cmd) != "" {
+			return cmdutil.InvalidInput(err)
+		}
+		return err
 	}
 
 	var key, value string

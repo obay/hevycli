@@ -23,7 +23,7 @@ This command creates the configuration file and prompts for:
 - Display preferences (output format, units)
 
 The configuration is saved to ~/.hevycli/config.yaml, or to the file that
---config names.
+--config names. If the file exists, you are asked before it is replaced.
 
 Note: Hevy Pro subscription is required for API access.`,
 	RunE: runInit,
@@ -42,14 +42,15 @@ func runInit(cmd *cobra.Command, args []string) error {
 	fmt.Println("Welcome to hevycli configuration!")
 	fmt.Println()
 
-	// Check if config already exists. A file that does not load is asked
-	// about too, because --config can name a file that is not a config.
 	existingCfg, err := config.LoadFile(cmdutil.ConfigPath(cmd))
 	if err == nil {
 		// Not prompted for, so keep it
 		cfg.API.BaseURL = existingCfg.API.BaseURL
 	}
-	if err != nil || existingCfg.API.Key != "" {
+
+	// Ask before replacing any file, whatever it holds, because --config can
+	// name a file that is not a config.
+	if _, err := os.Stat(cfgPath); !os.IsNotExist(err) {
 		fmt.Printf("Existing configuration found at %s\n", cfgPath)
 		fmt.Print("Do you want to overwrite it? [y/N]: ")
 		answer, _ := reader.ReadString('\n')
