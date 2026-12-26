@@ -6,6 +6,7 @@ import (
 	"regexp"
 	"sync"
 	"time"
+	"unicode/utf8"
 
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
@@ -72,14 +73,17 @@ type keyboard struct {
 	send func(tea.Msg) // gives the program a key that Read held back
 
 	mu    sync.Mutex
-	held  []byte      // the part of a reply that has arrived so far
+	held  []byte      // the part of a reply or of a letter that has arrived so far
 	keys  [][]byte    // held as it was read, while it can still be keys
 	timer *time.Timer // sends keys when no more of the reply arrives
 	paste pasteTracker
 }
 
-// Read can return 0 bytes without an error, when all it read was a reply or a part of
-// one. p must have room for a whole reply; Bubble Tea's has 256 bytes.
+// Read can return 0 bytes without an error, when all it read was a reply, or a part of
+// one or of a letter. p must have room for a whole reply; Bubble Tea's has 256 bytes.
+//
+// Bubble Tea drops a letter that is cut between two Reads, so its first bytes wait for
+// the next Read. They are no key on their own, so they need no timer.
 //
 // Held keys go to the program through send, not through a later Read: Bubble Tea
 // calls Read only when the terminal has new input, and reads Escape and a key that
@@ -118,6 +122,8 @@ func (k *keyboard) Read(p []byte) (int, error) {
 	} else if part := maybeReply.FindIndex(input); part != nil && !full && !bytes.HasSuffix(input[:part[0]], []byte("\x1b")) {
 		// After another Escape it is not held: Bubble Tea reads the two as Alt+Escape.
 		end, maybe = part[0], true
+	} else {
+		end = len(input) - len(cutLetter(input))
 	}
 	if end > 0 || !maybe {
 		k.keys = nil // they were the start of a reply that is complete now
@@ -137,6 +143,27 @@ func (k *keyboard) Read(p []byte) (int, error) {
 	}
 	k.held = append(k.held, input[end:]...)
 	return size, err
+}
+
+// cutLetter returns the first bytes of a letter whose last bytes are not in input yet,
+// with the Escape before it that stands for Alt. It is empty when input ends with a
+// whole letter or with bytes that are no letter.
+func cutLetter(input []byte) []byte {
+	for at := len(input) - 1; at >= max(0, len(input)-utf8.UTFMax); at-- {
+		if !utf8.RuneStart(input[at]) {
+			continue
+		}
+		if utf8.FullRune(input[at:]) {
+			return nil
+		}
+		before := input[:at]
+		// Two Escapes are a key of their own: Alt+Escape.
+		if bytes.HasSuffix(before, []byte("\x1b")) && !bytes.HasSuffix(before, []byte("\x1b\x1b")) {
+			at--
+		}
+		return input[at:]
+	}
+	return nil
 }
 
 // pasteTracker follows what Bubble Tea reads, to know whether it is inside a paste.
