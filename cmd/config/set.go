@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -170,8 +171,14 @@ func runSet(cmd *cobra.Command, args []string) error {
 		cfg.Display.Units = value
 
 	case "color":
-		value = strings.ToLower(value)
-		cfg.Display.Color = value == "true" || value == "1" || value == "yes" || value == "on"
+		switch strings.ToLower(value) {
+		case "true", "1", "yes", "on":
+			cfg.Display.Color = true
+		case "false", "0", "no", "off":
+			cfg.Display.Color = false
+		default:
+			return fmt.Errorf("invalid color: %q (must be true or false)", value)
+		}
 
 	case "date-format":
 		cfg.Display.DateFormat = value
@@ -180,6 +187,9 @@ func runSet(cmd *cobra.Command, args []string) error {
 		cfg.Display.TimeFormat = value
 
 	case "base-url", "baseurl":
+		if value != "" && !isBaseURL(value) {
+			return fmt.Errorf("invalid base URL: %q (must start with http:// or https://, name a host, and have no ? or #; empty for the default)", value)
+		}
 		cfg.API.BaseURL = value
 
 	default:
@@ -193,4 +203,12 @@ func runSet(cmd *cobra.Command, args []string) error {
 
 	fmt.Printf("Set %s successfully\n", key)
 	return nil
+}
+
+// isBaseURL reports whether API requests can be sent to value. Request paths
+// are appended to it as text, so it cannot have a query or a fragment.
+func isBaseURL(value string) bool {
+	u, err := url.Parse(value)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") &&
+		u.Hostname() != "" && !strings.ContainsAny(value, "?#")
 }
