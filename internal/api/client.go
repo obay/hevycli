@@ -297,9 +297,18 @@ func (c *Client) GetRoutineFolders(page, pageSize int) (*RoutineFoldersResponse,
 
 // checkRedirect stops at a redirect that would turn a create or update into a
 // read: http.Client follows a 301, 302 or 303 with a GET and no body, so the
-// change would be lost. handleResponse then reports the redirect itself.
+// change would be lost. It also stops where the API key must not go: at a host
+// name other than the configured one (another port is fine), and at http after https.
+// http.Client would send the api-key header there; it only drops headers it
+// knows, such as Authorization. handleResponse then reports the redirect itself.
 func checkRedirect(req *http.Request, via []*http.Request) error {
 	if req.Method != via[0].Method {
+		return http.ErrUseLastResponse
+	}
+	if !strings.EqualFold(req.URL.Hostname(), via[0].URL.Hostname()) {
+		return http.ErrUseLastResponse
+	}
+	if via[len(via)-1].URL.Scheme == "https" && req.URL.Scheme != "https" {
 		return http.ErrUseLastResponse
 	}
 	if len(via) >= 10 { // the limit http.Client has without a CheckRedirect
@@ -308,7 +317,7 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 	return nil
 }
 
-// redirectedError explains a redirect that ended a create or update.
+// redirectedError explains a redirect that was not followed.
 func (c *Client) redirectedError(resp *resty.Response) *APIError {
 	target := "another address without saying where"
 	if location, err := resp.RawResponse.Location(); err == nil {
@@ -318,16 +327,20 @@ func (c *Client) redirectedError(resp *resty.Response) *APIError {
 	if base, err := url.Parse(from); err == nil {
 		from = base.Redacted()
 	}
+	unsent := "The change"
+	if resp.Request.Method == http.MethodGet {
+		unsent = "The API key"
+	}
 	return NewAPIErrorWithDetails(
 		"REDIRECTED",
 		fmt.Sprintf("%s redirects to %s", from, target),
-		"The change was not sent on to that address. Correct the API address (api.base_url or HEVYCLI_API_BASE_URL) and try again",
+		unsent+" was not sent on to that address. Correct the API address (api.base_url or HEVYCLI_API_BASE_URL) and try again",
 	)
 }
 
 // handleResponse checks for API errors based on HTTP status code
 func (c *Client) handleResponse(resp *resty.Response) error {
-	if resp.StatusCode() >= 300 && resp.StatusCode() < 400 && resp.Request.Method != http.MethodGet {
+	if resp.StatusCode() >= 300 && resp.StatusCode() < 400 {
 		return c.redirectedError(resp)
 	}
 	switch resp.StatusCode() {
