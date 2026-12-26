@@ -19,8 +19,6 @@ func TestKeyboardLeavesOutOnlyColourReplies(t *testing.T) {
 		{"between keys", "j\x1b]11;rgb:0000/0000/0000\x1b\\\r", "j\r"},
 		{"before the cursor reply", "\x1b]11;rgb:0000/0000/0000\x1b\\\x1b[24;80R", "\x1b[24;80R"},
 		{"two replies", "\x1b]10;rgb:ff/ff/ff\x07a\x1b]11;rgb:00/00/00\x07b", "ab"},
-		{"alt+]", "\x1b]", "\x1b]"},
-		{"alt+] and digits", "\x1b]11", "\x1b]11"},
 		{"typed colour", "11;rgb:0000/0000/0000", "11;rgb:0000/0000/0000"},
 		{"arrow key", "\x1b[A", "\x1b[A"},
 	}

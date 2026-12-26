@@ -3,6 +3,7 @@ package common
 import (
 	"os"
 	"regexp"
+	"sync"
 	"time"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -25,10 +26,13 @@ func NewProgram(model tea.Model, opts ...tea.ProgramOption) *Program {
 		input = opened
 	}
 	// Without any terminal, Bubble Tea reports the error when the program runs.
-	if input != nil {
-		opts = append([]tea.ProgramOption{tea.WithInput(&keyboard{File: input})}, opts...)
+	if input == nil {
+		return &Program{Program: tea.NewProgram(model, opts...)}
 	}
-	return &Program{Program: tea.NewProgram(model, opts...), opened: opened}
+	k := &keyboard{File: input}
+	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithInput(k)}, opts...)...)
+	k.send = p.Send
+	return &Program{Program: p, opened: opened}
 }
 
 // Run runs the program once.
@@ -52,7 +56,7 @@ var (
 )
 
 // replyGap is how long the rest of a reply may take after a start that can also be a
-// key. The Escape key acts this much later.
+// key. The Escape key acts this much later, or as soon as another key is pressed.
 const replyGap = 100 * time.Millisecond
 
 // keyboard is a terminal whose Read leaves out colour replies. Lip Gloss asks for
@@ -63,31 +67,102 @@ const replyGap = 100 * time.Millisecond
 // and to stop a read.
 type keyboard struct {
 	*os.File
-	held []byte // the part of a reply that has arrived so far
+	send func(tea.Msg) // gives the program a key that Read held back
+
+	mu    sync.Mutex
+	held  []byte      // the part of a reply that has arrived so far
+	keys  [][]byte    // held as it was read, while it can still be keys
+	timer *time.Timer // sends keys when no more of the reply arrives
 }
 
 // Read can return 0 bytes without an error, when all it read was a reply or a part of
 // one. p must have room for a whole reply; Bubble Tea's has 256 bytes.
+//
+// Held keys go to the program through send, not through a later Read: Bubble Tea
+// calls Read only when the terminal has new input, and reads Escape and a key that
+// follows it in one Read as one key with Alt.
 func (k *keyboard) Read(p []byte) (int, error) {
-	n := copy(p, k.held)
-	m, err := k.File.Read(p[n:])
-	if m <= 0 {
+	k.mu.Lock()
+	room := p[len(k.held):]
+	k.mu.Unlock()
+
+	n, err := k.File.Read(room)
+	if n <= 0 {
 		return 0, err
 	}
-	n += m
+	// A full buffer can end inside a key. Bubble Tea then waits for the rest of it.
+	full := n == len(room)
 
-	for n < len(p) && maybeReply.Match(p[:n]) && !partOfReply.Match(p[:n]) && inputWithin(k.File, replyGap) {
-		m, err := k.File.Read(p[n:])
-		if m <= 0 || err != nil {
-			break // the next Read returns the error
-		}
-		n += m
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if k.timer != nil {
+		k.timer.Stop()
 	}
+	input := append(k.held, room[:n]...)
+	if len(k.keys) > 0 && !startsReply(input) {
+		k.sendKeys()
+		input = append([]byte(nil), room[:n]...)
+	}
+	k.held = nil
 
-	end := n
-	if part := partOfReply.FindIndex(p[:n]); part != nil {
+	end := len(input)
+	if part := partOfReply.FindIndex(input); part != nil {
 		end = part[0]
+		k.keys = nil
+	} else if part := maybeReply.FindIndex(input); part != nil && !full {
+		end = part[0]
+		if end > 0 {
+			k.keys = nil // they were the start of a reply that is complete now
+		}
+		// The part that this Read added; the rest is in keys already.
+		k.keys = append(k.keys, input[max(end, len(input)-n):])
+		k.waitForReply()
+	} else {
+		k.keys = nil
 	}
-	k.held = append(k.held[:0], p[end:n]...)
-	return copy(p, colourReply.ReplaceAll(p[:end], nil)), err
+	k.held = append(k.held, input[end:]...)
+	return copy(p, colourReply.ReplaceAll(input[:end], nil)), err
+}
+
+// startsReply reports whether input starts with a reply, or can still become one.
+func startsReply(input []byte) bool {
+	for _, re := range []*regexp.Regexp{colourReply, partOfReply, maybeReply} {
+		if at := re.FindIndex(input); at != nil && at[0] == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// waitForReply sends the held keys when replyGap is over. The caller holds mu.
+func (k *keyboard) waitForReply() {
+	var timer *time.Timer
+	timer = time.AfterFunc(replyGap, func() {
+		k.mu.Lock()
+		defer k.mu.Unlock()
+		if k.timer == timer && len(k.keys) > 0 {
+			k.sendKeys()
+			k.held = nil
+		}
+	})
+	k.timer = timer
+}
+
+// sendKeys sends the held keys to the program, those of each Read on their own, as
+// Bubble Tea does. The caller holds mu, so that no later key overtakes them.
+func (k *keyboard) sendKeys() {
+	for _, read := range k.keys {
+		if read[0] == '\x1b' {
+			if len(read) == 1 {
+				k.send(tea.KeyMsg{Type: tea.KeyEscape})
+				continue
+			}
+			k.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune{rune(read[1])}, Alt: true})
+			read = read[2:]
+		}
+		if len(read) > 0 {
+			k.send(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(string(read))})
+		}
+	}
+	k.keys = nil
 }
