@@ -87,46 +87,50 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		Writer:  os.Stdout,
 	})
 
-	// Search through all exercises. results is never nil, so it encodes as []
-	// in JSON.
-	results := []api.ExerciseTemplate{}
-	page := 1
-
 	// The progress line is for a person watching the terminal, never for
 	// stdout or a file, which hold only the results.
 	quiet, _ := cmd.Flags().GetBool("quiet")
 	showProgress := outputFmt == "table" && !quiet && stderrIsTerminal()
 
-	for len(results) < searchLimit {
-		resp, err := client.GetExerciseTemplates(page, cmdutil.MaxExercisePageSize)
-		if err != nil {
-			if showProgress {
+	// results is never nil, so it encodes as [] in JSON.
+	results := []api.ExerciseTemplate{}
+	var seen map[string]bool
+
+	_, err = cmdutil.FetchAllPages(func(page int) ([]api.ExerciseTemplate, int, int, error) {
+		if page == 1 {
+			// FetchAllPages asks for page 1 again when the page count changes,
+			// so nothing from the first try may stay.
+			if showProgress && seen != nil {
 				fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
 			}
-			return fmt.Errorf("failed to fetch exercises: %w", err)
-		}
-
-		for _, ex := range resp.ExerciseTemplates {
-			if matchesSearch(ex, query, searchMuscle, searchEquipment) {
-				results = append(results, ex)
-				if len(results) >= searchLimit {
-					break
-				}
-			}
-		}
-
-		if page >= resp.PageCount || resp.PageCount == 0 {
-			break
-		}
-		page++
-
-		if showProgress {
+			results = results[:0]
+			seen = map[string]bool{}
+		} else if showProgress {
 			fmt.Fprintf(cmd.ErrOrStderr(), "\rSearching... page %d", page)
 		}
-	}
+
+		resp, err := client.GetExerciseTemplates(page, cmdutil.MaxExercisePageSize)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		for _, ex := range resp.ExerciseTemplates {
+			if len(results) >= searchLimit {
+				break
+			}
+			// A template added between requests can shift one onto the next page.
+			if !seen[ex.ID] && matchesSearch(ex, query, searchMuscle, searchEquipment) {
+				seen[ex.ID] = true
+				results = append(results, ex)
+			}
+		}
+		return resp.ExerciseTemplates, resp.Page, resp.PageCount, nil
+	}, func([]api.ExerciseTemplate) bool { return len(results) >= searchLimit })
 
 	if showProgress {
 		fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
+	}
+	if err != nil {
+		return fmt.Errorf("failed to fetch exercises: %w", err)
 	}
 
 	// Format output
