@@ -273,7 +273,11 @@ func TestSelectFilterTypesKeyNames(t *testing.T) {
 // HEV-390: outside the filter box, text that spells a key's name does nothing in
 // the select picker either.
 func TestSelectTypedKeyNamesAreNotKeys(t *testing.T) {
-	for _, text := range []string{"esc", "enter", "ctrl+c", "up", "down", "home", "end"} {
+	for _, text := range []string{
+		"esc", "enter", "ctrl+c", "up", "down", "home", "end",
+		// Their letters are keys of the list: g goes to the first option, q quits.
+		"pgup", "right", "alt+q",
+	} {
 		t.Run(text, func(t *testing.T) {
 			var m tea.Model = newSelectModel("Pick", []SelectOption{
 				{ID: "1", Title: "Bash"}, {ID: "2", Title: "Zsh"}, {ID: "3", Title: "Fish"},
@@ -353,6 +357,11 @@ func TestSelectPastedTextIsNoKey(t *testing.T) {
 
 			assert.Nil(t, cmd, "the text starts nothing")
 			assert.Equal(t, before, m.View(), "the text changes nothing on screen")
+			// Without colour the view does not show a cursor move.
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			sel, err := m.(selectModel).result()
+			require.NoError(t, err)
+			assert.Equal(t, "3", sel.ID, "the third option is still selected")
 		})
 	}
 }
