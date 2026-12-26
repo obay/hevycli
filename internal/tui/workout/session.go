@@ -305,7 +305,7 @@ func (m *SessionModel) updateSetsTable() {
 
 		rows[i] = table.Row{
 			fmt.Sprintf("%d", i+1),
-			string(set.SetType),
+			output.Sanitize(string(set.SetType)),
 			weight,
 			reps,
 			status,
@@ -369,7 +369,7 @@ func (m SessionModel) View() string {
 	// Header
 	duration := time.Since(m.startTime)
 	header := fmt.Sprintf(" %s    Duration: %s    %d/%d exercises ",
-		m.title,
+		output.Sanitize(m.title),
 		formatDuration(duration),
 		m.countCompleteExercises(),
 		len(m.exercises))
@@ -419,7 +419,7 @@ func (m SessionModel) renderExerciseList() string {
 			status = "●"
 		}
 
-		name := output.Truncate(ex.Template.Title, 18)
+		name := output.Truncate(output.Sanitize(ex.Template.Title), 18)
 
 		b.WriteString(fmt.Sprintf("%s%s %s\n", prefix, status, style.Render(name)))
 	}
@@ -437,11 +437,11 @@ func (m SessionModel) renderExerciseDetail() string {
 	var b strings.Builder
 
 	// Exercise title
-	b.WriteString(common.TitleStyle.Render(ex.Template.Title))
+	b.WriteString(common.TitleStyle.Render(output.Sanitize(ex.Template.Title)))
 	b.WriteString("\n")
 
 	if ex.Notes != "" {
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render(ex.Notes))
+		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render(output.SanitizeLines(ex.Notes)))
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
@@ -468,7 +468,7 @@ func (m SessionModel) renderSummary() string {
 	b.WriteString(common.TitleStyle.Render("Workout Complete!"))
 	b.WriteString("\n\n")
 
-	b.WriteString(fmt.Sprintf("Title: %s\n", m.title))
+	b.WriteString(fmt.Sprintf("Title: %s\n", output.Sanitize(m.title)))
 	b.WriteString(fmt.Sprintf("Duration: %s\n", formatDuration(duration)))
 	b.WriteString(fmt.Sprintf("Exercises: %d\n", len(m.exercises)))
 	b.WriteString(fmt.Sprintf("Total Sets: %d\n", m.countTotalSets()))
@@ -487,7 +487,7 @@ func (m SessionModel) renderSummary() string {
 			}
 		}
 		b.WriteString(fmt.Sprintf("%s %s (%d/%d sets)\n",
-			status, ex.Template.Title, completeSets, len(ex.Sets)))
+			status, output.Sanitize(ex.Template.Title), completeSets, len(ex.Sets)))
 	}
 
 	return b.String()
