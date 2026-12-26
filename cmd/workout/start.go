@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	tea "github.com/charmbracelet/bubbletea"
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/api"
@@ -54,14 +55,9 @@ func runStart(cmd *cobra.Command, args []string) error {
 			return err
 		}
 
-		// Load routine
-		routine, err := client.GetRoutine(startFromRoutine)
+		result, err = runRoutineSession(client, startFromRoutine)
 		if err != nil {
-			return fmt.Errorf("failed to load routine: %w", err)
-		}
-		result, err = tuiWorkout.RunSessionFromRoutine(routine)
-		if err != nil {
-			return fmt.Errorf("error running workout session: %w", err)
+			return err
 		}
 	} else {
 		// Blank workout with example structure
@@ -131,6 +127,20 @@ func runStart(cmd *cobra.Command, args []string) error {
 	}
 
 	return nil
+}
+
+// runRoutineSession loads the routine and runs a session from it. opts are added
+// to the program's options.
+func runRoutineSession(client *api.Client, routineID string, opts ...tea.ProgramOption) (*tuiWorkout.SessionResult, error) {
+	routine, err := client.GetRoutine(routineID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load routine: %w", err)
+	}
+	result, err := tuiWorkout.RunSessionFromRoutine(routine, opts...)
+	if err != nil {
+		return nil, fmt.Errorf("error running workout session: %w", err)
+	}
+	return result, nil
 }
 
 // saveWorkoutToHevy converts the session result to an API request and saves it
