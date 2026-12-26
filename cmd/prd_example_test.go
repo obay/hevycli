@@ -11,6 +11,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 // prdExample returns the JSON block below heading in PRD.md, as written.
@@ -120,6 +121,26 @@ func TestPRDErrorExampleMatchesTheOutput(t *testing.T) {
 	require.NotEmpty(t, got.Error["timestamp"])
 	delete(want.Error, "timestamp")
 	delete(got.Error, "timestamp")
+	assert.Equal(t, want, got)
+}
+
+// HEV-372: a config file copied from the PRD holds only settings that hevycli
+// knows, so config set changes the one it is given and keeps all the others.
+func TestPRDConfigExampleSurvivesConfigSet(t *testing.T) {
+	example := prdBlock(t, "### 9.2 Config File Structure", "yaml")
+	var want, got map[string]map[string]any
+	require.NoError(t, yaml.Unmarshal([]byte(example), &want))
+	require.Equal(t, "metric", want["display"]["units"])
+	want["display"]["units"] = "imperial"
+	c := newCLI(t, "")
+	require.NoError(t, os.WriteFile(c.defaultConfig(), []byte(example), 0o600))
+
+	res := c.run("config", "set", "units", "imperial")
+
+	require.Zero(t, res.exitCode, res.stderr)
+	saved, err := os.ReadFile(c.defaultConfig())
+	require.NoError(t, err)
+	require.NoError(t, yaml.Unmarshal(saved, &got))
 	assert.Equal(t, want, got)
 }
 
