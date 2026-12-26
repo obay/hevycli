@@ -59,7 +59,7 @@ func NewClient(apiKey string, opts ...ClientOption) *Client {
 	// The first try gets a third of the timeout, so the second, which is the
 	// last, has the larger part left.
 	c.httpClient.SetTransport(&readRetry{
-		base: c.httpClient.GetClient().Transport,
+		base: c.httpClient.GetClient().Transport.(*http.Transport), // what resty.New sets
 		wait: c.timeout / 3,
 	})
 
