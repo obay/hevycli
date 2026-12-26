@@ -38,6 +38,7 @@ type SearchModel struct {
 	selected  *api.ExerciseTemplate
 	quitting  bool
 	escHelp   string // what esc does, for the help line
+	layout    searchLayout
 	width     int
 	height    int
 }
@@ -55,11 +56,7 @@ func NewSearchModel(client *api.Client) SearchModel {
 	ti.PromptStyle = common.FocusedStyle
 	ti.TextStyle = common.NormalItemStyle
 
-	delegate := list.NewDefaultDelegate()
-	delegate.Styles.SelectedTitle = common.SelectedItemStyle
-	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
-
-	l := list.New([]list.Item{}, delegate, 60, 15)
+	l := list.New([]list.Item{}, exerciseDelegate(searchLayouts[0]), 60, 15)
 	l.Title = "Exercise Templates"
 	l.SetShowStatusBar(true)
 	l.SetFilteringEnabled(false)
@@ -73,7 +70,100 @@ func NewSearchModel(client *api.Client) SearchModel {
 		list:      l,
 		loading:   true,
 		escHelp:   "quit",
+		layout:    searchLayouts[0],
 	}
+}
+
+// exerciseDelegate draws the exercises of the list.
+func exerciseDelegate(layout searchLayout) list.DefaultDelegate {
+	delegate := list.NewDefaultDelegate()
+	delegate.Styles.SelectedTitle = common.SelectedItemStyle
+	delegate.Styles.SelectedDesc = lipgloss.NewStyle().Foreground(common.SecondaryColor)
+	delegate.ShowDescription = layout.details
+	if !layout.gaps {
+		delegate.SetSpacing(0)
+	}
+	return delegate
+}
+
+// searchLayout says which parts of the screen show. The search box and one
+// exercise always do.
+type searchLayout struct {
+	listHeader bool // the list's own title and number of items
+	gaps       bool // the empty lines, and the list's page marker
+	count      bool // the number of exercises found
+	title      bool
+	details    bool // the muscle group and equipment below each exercise
+	help       bool
+}
+
+// searchLayouts are the layouts from the highest to the lowest. Each leaves out
+// one more part, those that matter least first.
+var searchLayouts = []searchLayout{
+	{listHeader: true, gaps: true, count: true, title: true, details: true, help: true},
+	{gaps: true, count: true, title: true, details: true, help: true},
+	{count: true, title: true, details: true, help: true},
+	{title: true, details: true, help: true},
+	{details: true, help: true},
+	{help: true},
+	{},
+}
+
+// around is how many lines the screen has besides the list, with a help bar of
+// helpLines lines.
+func (l searchLayout) around(helpLines int) int {
+	lines := 1 // the search box
+	if l.title {
+		lines++
+	}
+	if l.count {
+		lines++
+	}
+	if l.help {
+		lines += helpLines
+	}
+	if l.gaps {
+		lines += 5 // two below the title, one each below the box and the count and above the help
+	}
+	return lines
+}
+
+// minList is how many lines the list has with one exercise.
+func (l searchLayout) minList() int {
+	lines := 1
+	if l.details {
+		lines++
+	}
+	if l.gaps {
+		lines++ // the page marker
+	}
+	if l.listHeader {
+		lines += 5 // the title and the number of items, with the empty lines below them
+	}
+	return lines
+}
+
+// fitTerminal picks the highest layout that fits in the terminal and gives the
+// list the lines that it leaves: Bubble Tea drops the top lines of a screen that
+// is higher. A terminal with no size reports 0 rows, and gets every part.
+func (m *SearchModel) fitTerminal() {
+	helpLines := lipgloss.Height(common.JoinHelp(m.helpKeys(true), m.width))
+
+	m.layout = searchLayouts[0]
+	if m.height > 0 {
+		for _, layout := range searchLayouts {
+			m.layout = layout
+			if layout.around(helpLines)+layout.minList() <= m.height {
+				break
+			}
+		}
+	}
+
+	m.list.SetShowTitle(m.layout.listHeader)
+	m.list.SetShowStatusBar(m.layout.listHeader)
+	m.list.SetShowPagination(m.layout.gaps)
+	m.list.SetDelegate(exerciseDelegate(m.layout))
+	m.list.SetSize(m.width-4, max(m.layout.minList(), m.height-m.layout.around(helpLines)))
 }
 
 // NewPickerModel creates a search over exercises that are already loaded, to run
@@ -150,7 +240,7 @@ func (m SearchModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		m.list.SetSize(msg.Width-4, msg.Height-10-common.ExtraHelpLines(msg.Width, m.helpKeys(true)))
+		m.fitTerminal()
 		common.FitTextInput(&m.textInput, msg.Width, searchWidth)
 
 	case exercisesLoadedMsg:
@@ -216,38 +306,49 @@ func (m SearchModel) View() string {
 		return ""
 	}
 
+	gap := ""
+	if m.layout.gaps {
+		gap = "\n"
+	}
+	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+
 	var b strings.Builder
 
 	// Title
-	b.WriteString(common.TitleStyle.Render("Exercise Search"))
-	b.WriteString("\n\n")
+	if m.layout.title {
+		b.WriteString(common.TitleStyle.UnsetMarginBottom().Render("Exercise Search"))
+		b.WriteString("\n" + gap + gap)
+	}
 
 	// Search input
 	b.WriteString(m.textInput.View())
-	b.WriteString("\n\n")
+	b.WriteString("\n" + gap)
 
 	// Loading or error state
 	if m.loading {
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading exercises..."))
-		b.WriteString("\n")
+		b.WriteString(muted.Render("Loading exercises..."))
+		b.WriteString(gap)
 	} else if m.err != nil {
 		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.err.Error())))
-		b.WriteString("\n")
+		b.WriteString(gap)
 	} else {
 		// Results count
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render(
-			fmt.Sprintf("%d exercises found", len(m.filtered))))
-		b.WriteString("\n\n")
+		if m.layout.count {
+			b.WriteString(muted.Render(fmt.Sprintf("%d exercises found", len(m.filtered))))
+			b.WriteString("\n" + gap)
+		}
 
 		// List
 		b.WriteString(m.list.View())
 	}
 
 	// Help
-	b.WriteString("\n")
-	// While loading, after a load error and without a match there is no row to move
-	// to or select.
-	b.WriteString(common.HelpStyle.Render(common.JoinHelp(m.helpKeys(len(m.filtered) > 0), m.width)))
+	if m.layout.help {
+		b.WriteString("\n" + gap)
+		// While loading, after a load error and without a match there is no row to
+		// move to or select.
+		b.WriteString(muted.Render(common.JoinHelp(m.helpKeys(len(m.filtered) > 0), m.width)))
+	}
 
 	return b.String()
 }
