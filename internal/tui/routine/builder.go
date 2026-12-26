@@ -92,8 +92,9 @@ type BuilderModel struct {
 	quitting       bool
 	width          int
 	height         int
-	omit           omission // what the screen leaves out to fit; set by fitted
-	confirmLines   []string // the lines of all exercises of the confirm screen; set by fitted
+	omit           omission                // what the screen leaves out to fit; set by fitted
+	wrapped        map[wrapKey]string      // the texts wrapped so far; set by fitted
+	shortLists     map[omission]list.Model // the list of the screen as shortened returns it; set by fitted
 }
 
 // omission says what a screen leaves out in a short terminal. Each step also
@@ -134,7 +135,7 @@ const (
 // has none
 const (
 	listWidth          = 60
-	exerciseListHeight = 10 // the least in every terminal; exerciseListParts adds to it
+	exerciseListHeight = 10 // the least in every terminal; shortened adds to it
 	templateListHeight = 12
 )
 
@@ -302,7 +303,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width = msg.Width
 		m.height = msg.Height
 		width := common.ListRoom(msg.Width, common.ListMargin, listWidth)
-		m.exerciseList.SetWidth(width)                                                    // exerciseListParts sets its height
+		m.exerciseList.SetWidth(width)                                                    // shortened sets its height
 		m.templateList.SetSize(width, common.ListRoom(msg.Height, 0, templateListHeight)) // renderList cuts it to its room
 		m.fitInputs()
 
@@ -719,11 +720,8 @@ func (m BuilderModel) View() string {
 // has no room for it. Until then the rows it needs more stay empty.
 func (m BuilderModel) fitted() BuilderModel {
 	m.omit = omitNothing
-	if m.mode == ModeConfirm {
-		// What the screen leaves out does not change them, and leaveOut lays the
-		// screen out many times: wrapping them each time made it slow.
-		m.confirmLines = m.wrapExercises()
-	}
+	m.wrapped = map[wrapKey]string{}
+	m.shortLists = map[omission]list.Model{}
 	return m.leaveOut()
 }
 
@@ -879,7 +877,7 @@ func (m BuilderModel) renderKeyPart() (text string, end bool) {
 	case m.mode == ModeEditSets:
 		return m.renderInput(setsLabel, m.setsInput), true
 	default:
-		return m.wrap(common.SubtitleStyle, confirmQuestion), false
+		return m.wrap(&common.SubtitleStyle, confirmQuestion), false
 	}
 }
 
@@ -891,16 +889,16 @@ func (m BuilderModel) renderSelected(l list.Model) string {
 }
 
 func (m BuilderModel) renderSaving() string {
-	return m.wrap(lipgloss.NewStyle().Foreground(common.MutedColor), "Loading...")
+	return m.wrap(&mutedStyle, "Loading...")
 }
 
 // renderError renders the last failure, or why the edit screen refused its input.
 func (m BuilderModel) renderError() string {
 	switch {
 	case m.mode == ModeEditSets && m.editErr != nil:
-		return m.wrap(common.ErrorStyle, fmt.Sprintf("Error: %v", m.editErr))
+		return m.wrap(&common.ErrorStyle, fmt.Sprintf("Error: %v", m.editErr))
 	case m.err != nil:
-		return m.wrap(common.ErrorStyle, "Error: "+output.SanitizeLines(m.err.Error()))
+		return m.wrap(&common.ErrorStyle, "Error: "+output.SanitizeLines(m.err.Error()))
 	}
 	return ""
 }
@@ -910,7 +908,7 @@ func (m BuilderModel) renderHelp(text string) string {
 	if m.omit >= omitHelp {
 		return ""
 	}
-	return m.wrap(common.HelpStyle, text)
+	return m.wrap(&common.HelpStyle, text)
 }
 
 // renderHeader renders what every screen starts with: the name of the builder and
@@ -918,25 +916,50 @@ func (m BuilderModel) renderHelp(text string) string {
 func (m BuilderModel) renderHeader() string {
 	header := ""
 	if m.omit < omitName {
-		header = m.wrap(common.TitleStyle, "Create Routine") + m.gap()
+		header = m.wrap(&common.TitleStyle, "Create Routine") + m.gap()
 	}
 	if m.err != nil {
-		header += m.wrap(common.ErrorStyle, "Error: "+output.SanitizeLines(m.err.Error())) + m.gap()
+		header += m.wrap(&common.ErrorStyle, "Error: "+output.SanitizeLines(m.err.Error())) + m.gap()
 	}
 	return header
+}
+
+// Styles of the texts that common has no style for
+var (
+	plainStyle = lipgloss.NewStyle()
+	mutedStyle = lipgloss.NewStyle().Foreground(common.MutedColor)
+)
+
+// wrapKey names a wrapped text. The width is the same for a whole drawing.
+type wrapKey struct {
+	style   *lipgloss.Style
+	margins bool
+	text    string
 }
 
 // wrap renders a text in the columns of the terminal: Bubble Tea cuts off the
 // rest of a longer line. A terminal with no size reports 0 columns, and Bubble
 // Tea does not cut its lines. The margins of the style are blank lines.
-func (m BuilderModel) wrap(style lipgloss.Style, text string) string {
-	if m.omit >= omitBlankLines {
-		style = style.UnsetMargins()
+//
+// It wraps each text once per drawing: leaveOut lays the screen out many times,
+// and wrapping is the slowest part of that.
+func (m BuilderModel) wrap(style *lipgloss.Style, text string) string {
+	key := wrapKey{style: style, margins: m.omit < omitBlankLines, text: text}
+	if done, ok := m.wrapped[key]; ok {
+		return done
+	}
+	sized := *style
+	if !key.margins {
+		sized = sized.UnsetMargins()
 	}
 	if m.width > 0 && lipgloss.Width(text) > m.width {
-		style = style.Width(m.width)
+		sized = sized.Width(m.width)
 	}
-	return style.Render(text)
+	done := sized.Render(text)
+	if m.wrapped != nil {
+		m.wrapped[key] = done
+	}
+	return done
 }
 
 // renderList renders a list between the texts above it and the help line.
@@ -966,8 +989,19 @@ func (m BuilderModel) fitList(above string, l list.Model, help string) list.Mode
 	return l
 }
 
-// shortened returns the list without its parts that the screen leaves out.
+// shortened returns the list without its parts that the screen leaves out, and
+// before it is cut to its room. It does so once per drawing for each omission: a
+// list draws its title and page dots again at each change.
 func (m BuilderModel) shortened(l list.Model) list.Model {
+	if done, ok := m.shortLists[m.omit]; ok {
+		return done
+	}
+	if hidden := len(l.Items()) - l.Paginator.PerPage; m.mode == ModeExerciseList && m.height > 0 && hidden > 0 {
+		// High enough for every exercise and no higher, so that the help line stays
+		// near them in a tall terminal. fitList cuts it to its room.
+		delegate := exerciseDelegate()
+		l.SetHeight(l.Height() + hidden*(delegate.Height()+delegate.Spacing()))
+	}
 	if m.omit >= omitBlankLines {
 		l.Styles.TitleBar = l.Styles.TitleBar.PaddingBottom(0)
 		l.Styles.Title = l.Styles.Title.UnsetMargins()
@@ -983,6 +1017,9 @@ func (m BuilderModel) shortened(l list.Model) list.Model {
 	if m.omit >= omitCounts {
 		l.SetShowTitle(false)
 	}
+	if m.shortLists != nil {
+		m.shortLists[m.omit] = l
+	}
 	return l
 }
 
@@ -992,7 +1029,7 @@ func (m BuilderModel) renderInput(label string, input textinput.Model) string {
 	if m.besideLabel(label) {
 		return label + input.View()
 	}
-	return m.wrap(lipgloss.NewStyle(), strings.TrimSpace(label)) + "\n" + input.View()
+	return m.wrap(&plainStyle, strings.TrimSpace(label)) + "\n" + input.View()
 }
 
 func (m BuilderModel) renderTitleMode() string {
@@ -1017,7 +1054,7 @@ func (m BuilderModel) renderRoutineTitle() string {
 		return ""
 	}
 	label := lipgloss.NewStyle().Foreground(common.SecondaryColor).Render(titleLabel)
-	return m.wrap(lipgloss.NewStyle(), label+m.title) + m.gap()
+	return m.wrap(&plainStyle, label+m.title) + m.gap()
 }
 
 // exerciseListParts returns the exercise list with the texts around it.
@@ -1026,25 +1063,16 @@ func (m BuilderModel) exerciseListParts() (above string, l list.Model, help stri
 	help = m.renderHelp(
 		"↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back\n" +
 			"[K/J] move up/down")
-	l = m.exerciseList
-	if hidden := len(l.Items()) - l.Paginator.PerPage; m.height > 0 && hidden > 0 {
-		// High enough for every exercise and no higher, so that the help line stays
-		// near them in a tall terminal. fitList cuts it to its room.
-		delegate := exerciseDelegate()
-		l.SetHeight(l.Height() + hidden*(delegate.Height()+delegate.Spacing()))
-	}
-	return m.renderRoutineTitle(), l, help
+	return m.renderRoutineTitle(), m.exerciseList, help
 }
 
 func (m BuilderModel) renderNoExercises() string {
-	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
-	return m.wrap(muted, "No exercises added yet. Press 'a' to add exercises.")
+	return m.wrap(&mutedStyle, "No exercises added yet. Press 'a' to add exercises.")
 }
 
 func (m BuilderModel) renderAddExerciseMode() string {
 	if m.loading {
-		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
-		return m.renderSearch() + m.wrap(muted, "Loading exercises...") + m.gap() + m.renderAddExerciseHelp()
+		return m.renderSearch() + m.wrap(&mutedStyle, "Loading exercises...") + m.gap() + m.renderAddExerciseHelp()
 	}
 	return m.renderList(m.templateListParts())
 }
@@ -1067,8 +1095,7 @@ func (m BuilderModel) renderAddExerciseHelp() string {
 func (m BuilderModel) templateListParts() (above string, l list.Model, help string) {
 	above = m.renderSearch()
 	if m.omit < omitCounts {
-		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
-		above += m.wrap(muted, fmt.Sprintf("%d exercises found", len(m.filteredTempls))) + m.gap()
+		above += m.wrap(&mutedStyle, fmt.Sprintf("%d exercises found", len(m.filteredTempls))) + m.gap()
 	}
 	return above, m.templateList, m.renderAddExerciseHelp()
 }
@@ -1078,7 +1105,7 @@ func (m BuilderModel) renderEditSetsMode() string {
 
 	if m.omit < omitTitle && m.editingIndex >= 0 && m.editingIndex < len(m.exercises) {
 		ex := m.exercises[m.editingIndex]
-		b.WriteString(m.wrap(common.SubtitleStyle, output.Sanitize(ex.Template.Title)))
+		b.WriteString(m.wrap(&common.SubtitleStyle, output.Sanitize(ex.Template.Title)))
 		b.WriteString(m.gap())
 	}
 
@@ -1111,32 +1138,24 @@ type confirmLayout struct {
 	last      int      // the furthest that first can go; 0 if all lines fit
 }
 
-// wrapExercises returns the lines of all exercises of the confirm screen.
-func (m BuilderModel) wrapExercises() []string {
-	var lines []string
-	for i, ex := range m.exercises {
-		text := m.wrap(lipgloss.NewStyle(), fmt.Sprintf("  %d. %s (%d sets)", i+1, output.Sanitize(ex.Template.Title), ex.Sets))
-		lines = append(lines, strings.Split(text, "\n")...)
-	}
-	return lines
-}
-
 // layoutConfirm works out which lines of the exercises the confirm screen shows.
 // If the screen would be higher than the terminal, Bubble Tea would drop its top
 // lines, so the exercises get only the lines that the other texts leave.
 func (m BuilderModel) layoutConfirm() confirmLayout {
-	plain := lipgloss.NewStyle()
-	above := m.wrap(common.SubtitleStyle, confirmQuestion) + m.gap()
+	above := m.wrap(&common.SubtitleStyle, confirmQuestion) + m.gap()
 	if m.omit < omitTitle {
-		above += m.wrap(plain, titleLabel+m.title) + "\n"
+		above += m.wrap(&plainStyle, titleLabel+m.title) + "\n"
 	}
 	if m.omit < omitCounts {
-		above += m.wrap(plain, fmt.Sprintf("Exercises: %d", len(m.exercises))) + m.gap()
+		above += m.wrap(&plainStyle, fmt.Sprintf("Exercises: %d", len(m.exercises))) + m.gap()
 	}
 	screen := confirmLayout{
-		above:     above,
-		exercises: m.confirmLines,
-		below:     m.renderHelp("enter confirm • esc cancel"),
+		above: above,
+		below: m.renderHelp("enter confirm • esc cancel"),
+	}
+	for i, ex := range m.exercises {
+		text := m.wrap(&plainStyle, fmt.Sprintf("  %d. %s (%d sets)", i+1, output.Sanitize(ex.Template.Title), ex.Sets))
+		screen.exercises = append(screen.exercises, strings.Split(text, "\n")...)
 	}
 
 	total := len(screen.exercises)
