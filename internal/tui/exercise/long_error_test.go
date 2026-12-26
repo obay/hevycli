@@ -38,6 +38,10 @@ func TestSearchFitsShortTerminalsWithLongLoadError(t *testing.T) {
 	loadError := loadExercises(client)()
 
 	for _, width := range []int{120, 80, 20} {
+		rows := lines // that the error takes on screen
+		if width == 20 {
+			rows += 4 // its first line is wrapped
+		}
 		for height := 2; height <= 30; height++ {
 			size := tea.WindowSizeMsg{Width: width, Height: height}
 			orders := map[string][]tea.Msg{
@@ -63,9 +67,9 @@ func TestSearchFitsShortTerminalsWithLongLoadError(t *testing.T) {
 						{"Error: failed", true},
 						{"esc quit", height >= 3},
 						// Below the search box, with the help bar below it.
-						{fmt.Sprintf("line %d", lines), height >= lines+2},
-						{"…", height < lines+2},
-						{"Exercise Search", height >= lines+3},
+						{fmt.Sprintf("line %d", lines), height >= rows+2},
+						{"…", height < rows+2},
+						{"Exercise Search", height >= rows+3},
 					}
 					for _, part := range shows {
 						if got := strings.Contains(view, part.text); got != part.want {
