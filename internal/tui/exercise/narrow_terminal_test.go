@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"testing"
@@ -134,6 +135,50 @@ func TestSearchShowsExerciseNamesInVeryNarrowTerminals(t *testing.T) {
 func TestSearchMarksCutListTitleInNarrowTerminals(t *testing.T) {
 	m, _ := NewPickerModel(manyExercises(), "back to workout").Update(tea.WindowSizeMsg{Width: 12, Height: 40})
 	assert.Contains(t, onScreen(m, 12), "Exerci…")
+}
+
+// HEV-564: the heading, the number of exercises and the loading line were cut at the
+// edge of a narrow terminal, with nothing to say so: "2 exercis" at 9 columns. A line
+// that does not fit ends in "…", and one that does stays whole.
+func TestSearchMarksCutLinesInNarrowTerminals(t *testing.T) {
+	exercises := []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}, {ID: "T2", Title: "Lunge"}}
+	screens := []struct {
+		name  string
+		open  func() tea.Model
+		lines []string
+	}{
+		{"loading", func() tea.Model { return NewSearchModel(nil) },
+			[]string{"Exercise Search", "Loading exercises..."}},
+		{"loaded", func() tea.Model {
+			m, _ := NewSearchModel(nil).Update(exercisesLoadedMsg{exercises: exercises})
+			return m
+		}, []string{"Exercise Search", "2 exercises found"}},
+		{"picker", func() tea.Model { return NewPickerModel(exercises, "back to workout") },
+			[]string{"Exercise Search", "2 exercises found"}},
+		{"load error", func() tea.Model {
+			m, _ := NewSearchModel(nil).Update(errMsg{err: errors.New("no network")})
+			return m
+		}, []string{"Exercise Search"}},
+	}
+	for _, screen := range screens {
+		for width := range 25 { // 0 columns: a terminal with no size, which cuts nothing
+			t.Run(fmt.Sprintf("%s at %d columns", screen.name, width), func(t *testing.T) {
+				m, _ := screen.open().Update(tea.WindowSizeMsg{Width: width, Height: 40})
+
+				var shown []string
+				for _, line := range strings.Split(onScreen(m, width), "\n") {
+					shown = append(shown, strings.TrimRight(line, " "))
+				}
+				for _, line := range screen.lines {
+					want := line
+					if width > 0 && len(line) > width {
+						want = line[:width-1] + "…"
+					}
+					assert.Contains(t, shown, want)
+				}
+			})
+		}
+	}
 }
 
 // HEV-557: a terminal with no size reports 0 columns and 0 rows. The list and the
