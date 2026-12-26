@@ -171,3 +171,60 @@ func TestSearchSelectShowsNoHelpForDeadKeys(t *testing.T) {
 		assert.NotContains(t, view, dead)
 	}
 }
+
+// typedKeyNames are texts equal to the name of a key the prompts act on.
+var typedKeyNames = []string{"esc", "enter", "ctrl+c", "up", "down", "left", "backspace"}
+
+func typed(text string) tea.KeyMsg {
+	return tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text)}
+}
+
+// HEV-368: several typed letters can arrive as one message, whose name then
+// equals a key's. In a text box such text is typed, never obeyed.
+func TestTextInputTypesKeyNames(t *testing.T) {
+	for _, text := range typedKeyNames {
+		t.Run(text, func(t *testing.T) {
+			var m tea.Model = newTextInputModel("Title", "", "")
+			m, _ = m.Update(typed(text))
+			assert.False(t, m.(textInputModel).cancelled)
+
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			assert.Equal(t, text, m.(textInputModel).value)
+		})
+	}
+}
+
+// HEV-368: the same for the search box of the search picker.
+func TestSearchSelectTypesKeyNames(t *testing.T) {
+	for _, text := range typedKeyNames {
+		t.Run(text, func(t *testing.T) {
+			var m tea.Model = newSearchSelectModel(SearchSelectConfig{})
+			m, _ = m.Update(optionsLoadedMsg{options: []SelectOption{{ID: "1", Title: "Legs"}}})
+
+			m, _ = m.Update(typed(text))
+
+			assert.False(t, m.(searchSelectModel).cancelled)
+			assert.Nil(t, m.(searchSelectModel).selected)
+			assert.Equal(t, text, m.(searchSelectModel).textInput.Value())
+			assert.Contains(t, m.View(), "0 item(s) found", "the list is filtered by the typed text")
+		})
+	}
+}
+
+// HEV-368: the same for the filter box of the select picker.
+func TestSelectFilterTypesKeyNames(t *testing.T) {
+	for _, text := range typedKeyNames {
+		t.Run(text, func(t *testing.T) {
+			var m tea.Model = newSelectModel("Pick", []SelectOption{{ID: "1", Title: "Legs"}}, "")
+			m, _ = m.Update(typed("/"))
+			// The list accepts a filter by Enter only once it has some text.
+			m, _ = m.Update(typed("a"))
+
+			m, _ = m.Update(typed(text))
+			// Lands in the box only while the box still has focus.
+			m, _ = m.Update(typed("x"))
+
+			assert.Equal(t, "a"+text+"x", m.(selectModel).list.FilterValue())
+		})
+	}
+}
