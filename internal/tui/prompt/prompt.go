@@ -215,6 +215,8 @@ func (m selectModel) Init() tea.Cmd {
 func (m selectModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.list.FilterState() == list.Filtering {
 		msg = common.AsText(msg)
+	} else {
+		msg = common.WordAsText(msg)
 	}
 
 	switch msg := msg.(type) {
