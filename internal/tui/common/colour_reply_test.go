@@ -127,6 +127,36 @@ func TestNewProgramKeepsKeyPressedSoonAfterEscape(t *testing.T) {
 	}
 }
 
+// HEV-494: Bubble Tea collects a paste until it reads the end marker. The Escape that
+// starts the marker must not be held back or sent on its own, or the paste never ends
+// and no key works again.
+func TestNewProgramEndsPasteCutInEndMarker(t *testing.T) {
+	const start, end = "\x1b[200~", "\x1b[201~"
+	long := strings.Repeat("x", 600) // more than Bubble Tea reads at once
+	tests := []struct {
+		name, keys string
+		pause      time.Duration
+		rest, want string
+	}{
+		{"after escape", start + "hello" + end[:1], 5 * time.Millisecond, end[1:] + "k\r", "hellok"},
+		{"after escape, long pause", start + "hello" + end[:1], 200 * time.Millisecond, end[1:] + "k\r", "hellok"},
+		{"after escape, long paste", start + long + end[:1], 200 * time.Millisecond, end[1:] + "k\r", long + "k"},
+		{"later in the marker", start + "hello" + end[:4], 5 * time.Millisecond, end[4:] + "k\r", "hellok"},
+		{"colour reply before the marker", start + "hello" + ttytest.ColourReply + end[:1], 5 * time.Millisecond, end[1:] + "k\r", "hellok"},
+		{"cut colour reply before the marker", start + "hello" + ttytest.ColourReply[:12], 5 * time.Millisecond, ttytest.ColourReply[12:] + end + "k\r", "hellok"},
+		{"escape after the paste", start + "hello" + end + "\x1b", 50 * time.Millisecond, "k\r", "helloesck"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var keys string
+			ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{
+				Wait: "ready", Keys: tt.keys, Pause: tt.pause, Rest: tt.rest,
+			})
+			assert.Equal(t, tt.want, strings.ReplaceAll(keys, " ", ""))
+		})
+	}
+}
+
 // HEV-494: when standard input is not a terminal, a screen reads the keys from the
 // terminal itself. A late colour reply is not typed text there either.
 func TestNewProgramIgnoresColourReplyWithoutStdin(t *testing.T) {
