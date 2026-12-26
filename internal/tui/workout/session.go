@@ -631,8 +631,9 @@ func (m SessionModel) renderExerciseDetail() string {
 		lineWidth += width
 	}
 	if m.inputError != "" {
-		b.WriteString("\n\n  ")
-		b.WriteString(common.WarningStyle.Render(m.inputError))
+		// Wrapped here and not by the panel, which would indent only the first line.
+		b.WriteString("\n\n")
+		b.WriteString(common.WarningStyle.PaddingLeft(2).Width(m.detailWidth()).Render(m.inputError))
 	}
 
 	return b.String()
