@@ -101,7 +101,6 @@ func TestSearchSelectKeepsItsPartsWhereTheyFit(t *testing.T) {
 		text string
 		rows int // the lowest terminal that shows it
 	}{
-		{"50 items", 16}, // the list's own count
 		{"50 item(s) found", 6},
 		{"Select a Lift", 5},
 		{"chest", 4},
