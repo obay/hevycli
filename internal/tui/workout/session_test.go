@@ -6,6 +6,7 @@ import (
 	"unicode"
 
 	tea "github.com/charmbracelet/bubbletea"
+	"github.com/charmbracelet/lipgloss"
 	"github.com/stretchr/testify/assert"
 
 	"github.com/obay/hevycli/internal/api"
@@ -344,5 +345,18 @@ func TestSessionTypedKeyNamesAreNotKeys(t *testing.T) {
 			want := ("6" + word)[:min(len(word)+1, weightField.limit)]
 			assert.Equal(t, want, after.inputs[after.currentField].Value())
 		})
+	}
+}
+
+// HEV-401: Bubble Tea cuts every line at the terminal width, so a help bar wider
+// than a standard 80-column terminal hides its last keys.
+func TestSessionHelpFitsIn80Columns(t *testing.T) {
+	m := newTestSession("weight_reps")
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+
+	shown := lipgloss.NewStyle().MaxWidth(80).Render(m.View())
+	help := shown[strings.LastIndex(shown, "\n")+1:]
+	for _, key := range []string{"tab ", "enter save", "↑↓ set", "←→ exercise", "n new set", "f finish", "esc quit"} {
+		assert.Contains(t, help, key)
 	}
 }
