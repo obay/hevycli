@@ -670,7 +670,8 @@ func (m SessionModel) renderExerciseDetail(room int) string {
 }
 
 // renderSets renders the sets table with room for the given number of sets, the current
-// one among them, and the empty lines around it. Without room for a set it is empty.
+// one among them, and the empty lines around it. Those lines count the sets above and
+// below that are not shown. Without room for a set it is empty.
 func (m SessionModel) renderSets(height int) string {
 	if height <= 0 {
 		return ""
@@ -683,7 +684,20 @@ func (m SessionModel) renderSets(height int) string {
 	sets.SetHeight(header + height)
 	sets.SetCursor(cursor - first)
 	sets.SetRows(rows[first:min(first+height, len(rows))])
-	return "\n" + sets.View() + "\n\n"
+
+	above, below := "", ""
+	if shown := len(sets.Rows()); shown > 0 {
+		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+		// The table itself has only some of the sets, so its cursor says where they start.
+		before := m.currentSet - (cursor - first)
+		if before > 0 {
+			above = muted.Render(fmt.Sprintf("  ↑ %d more", before))
+		}
+		if after := len(m.exercises[m.currentExercise].Sets) - before - shown; after > 0 {
+			below = muted.Render(fmt.Sprintf("  ↓ %d more", after))
+		}
+	}
+	return above + "\n" + sets.View() + "\n" + below + "\n"
 }
 
 // renderFields renders the input fields for the current set, and the input error.
