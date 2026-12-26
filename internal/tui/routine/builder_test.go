@@ -435,6 +435,114 @@ func TestBuilderSendsOneCreateRequestPerSave(t *testing.T) {
 	assert.Equal(t, "R1", m.(BuilderModel).CreatedRoutine().ID)
 }
 
+// editingBuilder returns a builder whose only exercise has 5 sets, 120 seconds
+// of rest and the note "slow", with the edit screen open on the sets field.
+func editingBuilder(t *testing.T) tea.Model {
+	t.Helper()
+	m := newBuilder("Bench Press")
+	m = typeText(m, "Push")
+	m = press(m, tea.KeyEnter, 1)
+	m = typeText(m, "a")
+	m = press(m, tea.KeyEnter, 2) // add the exercise, then edit it
+	m = retype(m, "5")
+	m = press(m, tea.KeyTab, 1)
+	m = retype(m, "120")
+	m = press(m, tea.KeyTab, 1)
+	m = typeText(m, "slow")
+	m = press(m, tea.KeyEnter, 1)
+	require.Contains(t, m.View(), "5 sets • 120s rest")
+	m = press(m, tea.KeyEnter, 1)
+	require.Contains(t, m.View(), "Rest (seconds): ")
+	return m
+}
+
+// retype replaces the text of the focused field.
+func retype(m tea.Model, text string) tea.Model {
+	return typeText(press(m, tea.KeyBackspace, 10), text)
+}
+
+// HEV-127: sets or rest that cannot be used as typed must be refused with a
+// message. They used to become other numbers without a word.
+func TestBuilderRefusesInvalidSetsAndRest(t *testing.T) {
+	const setsError = "Error: sets must be a whole number from 1 to 20"
+	const restError = "Error: rest must be a whole number of seconds, 0 or more"
+	tests := []struct {
+		name, sets, rest string
+		want             string
+	}{
+		{"sets not a number", "x", "120", setsError},
+		{"sets empty", "", "120", setsError},
+		{"sets with trailing text", "5x", "120", setsError},
+		{"sets zero", "0", "120", setsError},
+		{"sets above the limit", "21", "120", setsError},
+		{"rest not a number", "5", "x", restError},
+		{"rest empty", "5", "", restError},
+		{"rest with trailing text", "5", "90s", restError},
+		{"rest with a fraction", "5", "1.5", restError},
+		{"rest negative", "5", "-1", restError},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m := editingBuilder(t)
+			m = retype(m, tt.sets)
+			m = press(m, tea.KeyTab, 1)
+			m = retype(m, tt.rest)
+			m = press(m, tea.KeyTab, 1)
+			m = retype(m, "fast")
+			m = press(m, tea.KeyEnter, 1)
+
+			assert.Contains(t, m.View(), tt.want)
+			assert.Contains(t, m.View(), "Rest (seconds): ", "the edit screen stays open")
+			assert.Contains(t, m.View(), "fast", "the typed text is kept")
+			ex := m.(BuilderModel).exercises[0]
+			assert.Equal(t, 5, ex.Sets)
+			assert.Equal(t, 120, ex.RestSeconds)
+			assert.Equal(t, "slow", ex.Notes)
+		})
+	}
+}
+
+// After a refusal the wrong field has the focus, so the user can correct it at
+// once; saving then works and the message is gone.
+func TestBuilderSavesCorrectedSetsAndRest(t *testing.T) {
+	m := editingBuilder(t)
+	m = retype(m, "x")
+	m = press(m, tea.KeyTab, 1)
+	m = retype(m, "y")
+	m = press(m, tea.KeyTab, 1)
+
+	m = press(m, tea.KeyEnter, 1)
+	require.Contains(t, m.View(), "Error: sets")
+	m = retype(m, "20")
+	m = press(m, tea.KeyEnter, 1)
+	require.Contains(t, m.View(), "Error: rest")
+	assert.NotContains(t, m.View(), "Error: sets")
+	m = retype(m, "0")
+	m = press(m, tea.KeyEnter, 1)
+
+	assert.NotContains(t, m.View(), "Error:")
+	assert.Contains(t, m.View(), "20 sets • 0s rest")
+}
+
+// The message belongs to the edit screen: it must not follow the user out of
+// it, nor be there when the screen is opened again.
+func TestBuilderDropsInvalidInputErrorWhenEditIsCancelled(t *testing.T) {
+	m := editingBuilder(t)
+	m = retype(m, "x")
+	m = press(m, tea.KeyEnter, 1)
+	require.Contains(t, m.View(), "Error: sets")
+
+	m = press(m, tea.KeyEsc, 1)
+	assert.NotContains(t, m.View(), "Error:")
+	if !strings.Contains(m.View(), "[a] add exercise") {
+		m = press(m, tea.KeyEsc, 1)
+	}
+	assert.Contains(t, m.View(), "5 sets • 120s rest")
+	m = press(m, tea.KeyEnter, 1)
+	assert.Contains(t, m.View(), "Rest (seconds): ")
+	assert.NotContains(t, m.View(), "Error:")
+}
+
 // typist is a terminal that types keys once wait shows on the screen.
 type typist struct {
 	keys   io.Writer
