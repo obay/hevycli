@@ -33,10 +33,14 @@ func runInit(cmd *cobra.Command, args []string) error {
 	reader := bufio.NewReader(os.Stdin)
 	cfg := config.DefaultConfig()
 
-	// Locate the file before greeting, so a failure is the only thing printed.
+	// Locate and check the file before greeting, so a failure is the only thing
+	// printed and does not cost the user the answers they typed.
 	cfgPath, err := writableConfigFile(cmd)
 	if err != nil {
 		return err
+	}
+	if err := config.CheckWritable(cfgPath); err != nil {
+		return fmt.Errorf("failed to save config: %w", err)
 	}
 
 	existingCfg, err := config.LoadFile(cmdutil.ConfigPath(cmd))

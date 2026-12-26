@@ -189,9 +189,9 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case tableExercisesLoadedMsg:
 		m.allExercises = msg.exercises
-		m.filtered = msg.exercises
 		m.loading = false
-		m.updateTableRows()
+		// Apply any text typed while loading, so the list matches the search box.
+		m.filterExercises()
 
 	case tableLoadErrorMsg:
 		m.err = msg.err
@@ -202,7 +202,7 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 // filterExercises filters exercises based on search input and puts the cursor on
-// the first match
+// the first match. A key pressed while the table had no rows left it on none.
 func (m *TableModel) filterExercises() {
 	query := strings.ToLower(m.textInput.Value())
 	if query == "" {
