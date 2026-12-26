@@ -301,7 +301,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 		width := common.ListRoom(msg.Width, 0, listWidth)
 		m.exerciseList.SetSize(width, exerciseListHeight)
-		m.templateList.SetSize(width, common.ListRoom(msg.Height, 15, templateListHeight))
+		m.templateList.SetSize(width, common.ListRoom(msg.Height, 0, templateListHeight)) // renderList cuts it to its room
 		m.fitInputs()
 
 	case templatesLoadedMsg:
@@ -711,12 +711,52 @@ func (m BuilderModel) View() string {
 // fitted returns the model with as little left out as its screen needs to fit in
 // the terminal: Bubble Tea drops the top lines of a higher screen. A terminal with
 // no size reports 0 rows, and gets everything.
+//
+// The blank lines take no rows from the exercises: until the screen with them
+// shows as many as the highest screen without them, it stays that screen, and the
+// rows below it stay empty.
 func (m BuilderModel) fitted() BuilderModel {
+	m = m.leaveOut()
+	if m.height <= 0 || m.omit > omitNothing {
+		return m
+	}
+	lowest := m
+	lowest.height = 1
+	dense := m
+	dense.height = lipgloss.Height(lowest.renderScreen()) - 1
+	if dense = dense.leaveOut(); dense.exerciseRoom() > m.exerciseRoom() {
+		return dense
+	}
+	return m
+}
+
+// leaveOut returns the model with as little left out as its screen needs to fit
+// in the rows of m.height.
+func (m BuilderModel) leaveOut() BuilderModel {
 	m.omit = omitNothing
 	for m.height > 0 && m.omit < omitAllButOne && lipgloss.Height(m.renderScreen()) > m.height {
 		m.omit++
 	}
 	return m
+}
+
+// exerciseRoom returns how much of the exercises the screen shows at once: rows of
+// a list, or lines of the confirm screen. It is 0 on a screen without exercises.
+func (m BuilderModel) exerciseRoom() int {
+	var l list.Model
+	switch {
+	case m.saving:
+		return 0
+	case m.mode == ModeConfirm:
+		return m.layoutConfirm().room
+	case m.mode == ModeExerciseList && len(m.exercises) > 0:
+		l = m.fitList(m.exerciseListParts())
+	case m.mode == ModeAddExercise && !m.loading:
+		l = m.fitList(m.templateListParts())
+	default:
+		return 0
+	}
+	return min(l.Paginator.PerPage, len(l.Items()))
 }
 
 // gap ends a text and leaves a blank line below it, if there is room for one.
@@ -874,23 +914,31 @@ func (m BuilderModel) wrap(style lipgloss.Style, text string) string {
 	return style.Render(text)
 }
 
-// renderList renders a list between the texts above it and the help line. It shortens
-// the list if the screen would be higher than the terminal: Bubble Tea drops the
-// top lines of such a screen. Once the screen leaves something out, the list takes
-// all the room there is.
+// renderList renders a list between the texts above it and the help line.
 func (m BuilderModel) renderList(above string, l list.Model, help string) string {
-	below := ""
-	if help != "" {
-		below = "\n" + help
+	return above + m.fitList(above, l, help).View() + belowList(help)
+}
+
+// belowList returns what follows a list: the help line, if there is one.
+func belowList(help string) string {
+	if help == "" {
+		return ""
 	}
+	return "\n" + help
+}
+
+// fitList shortens a list if the screen would be higher than the terminal: Bubble
+// Tea drops the top lines of such a screen. Once the screen leaves something out,
+// the list takes all the room there is.
+func (m BuilderModel) fitList(above string, l list.Model, help string) list.Model {
 	l = m.shortened(l)
 	if m.height > 0 {
-		used := strings.Count(m.renderHeader()+above+below, "\n")
+		used := strings.Count(m.renderHeader()+above+belowList(help), "\n")
 		if room := max(1, m.height-used); m.omit > omitNothing || room < l.Height() {
 			l.SetHeight(room)
 		}
 	}
-	return above + l.View() + below
+	return l
 }
 
 // shortened returns the list without its parts that the screen leaves out.
@@ -931,22 +979,29 @@ func (m BuilderModel) renderTitleMode() string {
 }
 
 func (m BuilderModel) renderExerciseListMode() string {
-	title := ""
-	if m.omit < omitTitle {
-		label := lipgloss.NewStyle().Foreground(common.SecondaryColor).Render(titleLabel)
-		title = m.wrap(lipgloss.NewStyle(), label+m.title) + m.gap()
-	}
-
 	if len(m.exercises) == 0 {
-		return title + m.renderNoExercises() + m.gap() +
+		return m.renderRoutineTitle() + m.renderNoExercises() + m.gap() +
 			m.renderHelp("[a] add exercise • [esc] back")
 	}
+	return m.renderList(m.exerciseListParts())
+}
 
+// renderRoutineTitle renders the title of the routine, if there is room for it.
+func (m BuilderModel) renderRoutineTitle() string {
+	if m.omit >= omitTitle {
+		return ""
+	}
+	label := lipgloss.NewStyle().Foreground(common.SecondaryColor).Render(titleLabel)
+	return m.wrap(lipgloss.NewStyle(), label+m.title) + m.gap()
+}
+
+// exerciseListParts returns the exercise list with the texts around it.
+func (m BuilderModel) exerciseListParts() (above string, l list.Model, help string) {
 	// Two lines, so that an 80-column terminal does not break one of them.
-	help := m.renderHelp(
+	help = m.renderHelp(
 		"↑/↓ navigate • [a] add • [enter] edit • [d] delete • [s] save • [esc] back\n" +
 			"[K/J] move up/down")
-	return m.renderList(title, m.exerciseList, help)
+	return m.renderRoutineTitle(), m.exerciseList, help
 }
 
 func (m BuilderModel) renderNoExercises() string {
@@ -955,24 +1010,35 @@ func (m BuilderModel) renderNoExercises() string {
 }
 
 func (m BuilderModel) renderAddExerciseMode() string {
-	search := m.renderInput(searchLabel, m.templateSearch) + m.gap()
+	if m.loading {
+		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+		return m.renderSearch() + m.wrap(muted, "Loading exercises...") + m.gap() + m.renderAddExerciseHelp()
+	}
+	return m.renderList(m.templateListParts())
+}
 
+func (m BuilderModel) renderSearch() string {
+	return m.renderInput(searchLabel, m.templateSearch) + m.gap()
+}
+
+func (m BuilderModel) renderAddExerciseHelp() string {
 	help := "esc cancel"
 	if len(m.filteredTempls) > 0 {
 		// While loading, after a load error and without a match there is no row
 		// to move to or select.
 		help = "↑/↓ navigate • enter select • " + help
 	}
-	help = m.renderHelp(help)
+	return m.renderHelp(help)
+}
 
-	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
-	if m.loading {
-		return search + m.wrap(muted, "Loading exercises...") + m.gap() + help
-	}
+// templateListParts returns the list of exercises to add with the texts around it.
+func (m BuilderModel) templateListParts() (above string, l list.Model, help string) {
+	above = m.renderSearch()
 	if m.omit < omitCounts {
-		search += m.wrap(muted, fmt.Sprintf("%d exercises found", len(m.filteredTempls))) + m.gap()
+		muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+		above += m.wrap(muted, fmt.Sprintf("%d exercises found", len(m.filteredTempls))) + m.gap()
 	}
-	return m.renderList(search, m.templateList, help)
+	return above, m.templateList, m.renderAddExerciseHelp()
 }
 
 func (m BuilderModel) renderEditSetsMode() string {
@@ -1049,7 +1115,11 @@ func (m BuilderModel) layoutConfirm() confirmLayout {
 		}
 		return m.height - used
 	}
-	if total <= 1 || room() >= total { // one line always shows
+	fits := room()
+	if m.omit >= omitBlankLines && m.omit < omitDetails {
+		fits++ // nothing takes the line of the marker if all lines show
+	}
+	if total <= 1 || fits >= total { // one line always shows
 		return screen
 	}
 	screen.below = m.renderHelp("↑/↓ scroll • enter confirm • esc cancel")
