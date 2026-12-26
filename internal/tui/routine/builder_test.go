@@ -923,6 +923,48 @@ func TestBuilderTypedKeyNamesAreNotKeysOutsideInputs(t *testing.T) {
 	}
 }
 
+// HEV-424: letters pressed quickly, or a key held down, can arrive as one message.
+// Each letter must act as if it had arrived on its own.
+func TestBuilderShortcutsArrivingTogetherAllAct(t *testing.T) {
+	titles := []string{"Bench Press", "Dead Bug", "Plank"}
+	for _, tt := range []struct {
+		name, keys string
+		down       int
+		want       []string
+		screen     string
+	}{
+		{"J twice", "JJ", 0, []string{"Dead Bug", "Plank", "Bench Press"}, "[s] save"},
+		{"K twice", "KK", 2, []string{"Plank", "Bench Press", "Dead Bug"}, "[s] save"},
+		{"d twice", "dd", 0, []string{"Plank"}, "[s] save"},
+		{"different shortcuts", "Jd", 0, []string{"Dead Bug", "Plank"}, "[s] save"},
+		{"move, then save", "Js", 0, []string{"Dead Bug", "Bench Press", "Plank"}, "Save Routine?"},
+		{"shortcuts after leaving the list", "sdJ", 0, titles, "Save Routine?"},
+		{"add, then search", "adead", 0, titles, "1 exercises found"},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			m := builderWithExercises(t, titles...)
+			m = press(m, tea.KeyDown, tt.down)
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(tt.keys)})
+
+			assert.Equal(t, tt.want, exerciseTitles(m))
+			assert.Contains(t, m.View(), tt.screen)
+		})
+	}
+}
+
+// HEV-424: pasted text is not typed, so its letters are no shortcuts.
+func TestBuilderPastedTextIsNoShortcut(t *testing.T) {
+	for _, text := range []string{"d", "JJ", "dd", "sad"} {
+		t.Run(text, func(t *testing.T) {
+			m := builderWithExercises(t, "Bench Press", "Dead Bug", "Plank")
+			m = press(m, tea.KeyUp, 2)
+			after, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(text), Paste: true})
+			assert.Nil(t, cmd)
+			assert.Equal(t, m.View(), after.View())
+		})
+	}
+}
+
 // HEV-99: text from the account can hold terminal escape sequences, which no
 // screen may print. The builder itself keeps the text as stored.
 func TestBuilderScreensPrintNoControlCharacters(t *testing.T) {
