@@ -621,3 +621,30 @@ func TestSessionKeepsTheDetailWholeInANarrowTerminal(t *testing.T) {
 		}
 	}
 }
+
+// HEV-484: a screen higher than the terminal loses its top line, the title and
+// duration. A session that can add exercises has one more line of help, and an input
+// error takes up to two lines beside the exercise list.
+func TestSessionWithAnInputErrorFitsIn24Lines(t *testing.T) {
+	types := []string{"weight_reps", "duration", "weight_duration", "distance_duration",
+		"short_distance_weight", "floors_duration", "steps_duration"}
+	for _, exerciseType := range types {
+		for _, notes := range []string{"", "Keep the back straight"} {
+			for i, field := range fieldsFor(exerciseType) {
+				t.Run(fmt.Sprintf("%s, wrong %s, notes %q", exerciseType, field.label, notes), func(t *testing.T) {
+					m := tea.Model(NewBlankSession("Workout", []api.ExerciseTemplate{{Title: "Exercise", Type: exerciseType}}))
+					m, _ = m.Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+					m = typeKeys(m, "\r") // chooses the exercise
+					m.(SessionModel).exercises[0].Notes = notes
+
+					screen := typeKeys(m, strings.Repeat("\t", i)+"x\r").View()
+
+					assert.Contains(t, screen, "Cannot read "+strings.ToLower(field.label))
+					assert.Contains(t, screen, notes)
+					assert.Contains(t, screen, "a add exercise")
+					assert.LessOrEqual(t, lipgloss.Height(screen), 24, "the screen must not be higher than the terminal:\n%s", screen)
+				})
+			}
+		}
+	}
+}
