@@ -195,13 +195,19 @@ func TestBuilderShowsThePageOfTheLastExercise(t *testing.T) {
 	for name, open := range screens {
 		for pages := width - 5; pages <= width+2; pages++ {
 			t.Run(fmt.Sprintf("%s with %d pages", name, pages), func(t *testing.T) {
-				titles := make([]string, pages)
-				for i := range titles {
-					titles[i] = fmt.Sprintf("Squat %d", i+1)
+				// The page dots show in a terminal with room for a few exercises.
+				size := tea.WindowSizeMsg{Width: width, Height: 24}
+				squats := func(total int) []string {
+					titles := make([]string, total)
+					for i := range titles {
+						titles[i] = fmt.Sprintf("Squat %d", i+1)
+					}
+					return titles
 				}
-				m := press(open(t, titles), tea.KeyDown, pages)
-				// 12 rows leave room for one exercise on each page.
-				shown := onScreen(resized(m, tea.WindowSizeMsg{Width: width, Height: 12}), width)
+				perPage := strings.Count(resized(open(t, squats(30)), size).View(), "Squat ")
+				total := pages * perPage
+				m := press(open(t, squats(total)), tea.KeyDown, total)
+				shown := onScreen(resized(m, size), width)
 
 				number := fmt.Sprintf("%d/%d", pages, pages)
 				assert.Contains(t, []string{strings.Repeat("•", pages), number}, pageMark(shown), shown)

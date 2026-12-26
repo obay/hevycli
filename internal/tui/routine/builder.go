@@ -102,10 +102,11 @@ type omission int
 const (
 	omitNothing    omission = iota
 	omitBlankLines          // also the status bar of the lists
+	omitDetails             // the line below each exercise of the lists, and their page dots
 	omitCounts              // the number of exercises, and the titles of the lists
 	omitName                // the name of the builder
 	omitTitle               // the title of the routine, or of the exercise in edit
-	omitDetails             // the line below each exercise, and what says that there are more
+	omitMarker              // what says on the confirm screen that there are more exercises
 	omitHelp
 	omitAllButOne // all but an error and the field or exercise that keys act on
 )
@@ -712,30 +713,48 @@ func (m BuilderModel) View() string {
 // the terminal: Bubble Tea drops the top lines of a higher screen. A terminal with
 // no size reports 0 rows, and gets everything.
 //
-// The blank lines take no rows from the exercises: until the screen with them
-// shows as many as the highest screen without them, it stays that screen, and the
-// rows below it stay empty.
+// Nothing that comes back in a higher terminal takes rows from the exercises: a
+// text returns when the screen with it shows as many as the highest screen that
+// has no room for it. Until then the rows it needs more stay empty.
 func (m BuilderModel) fitted() BuilderModel {
-	m = m.leaveOut()
-	if m.height <= 0 || m.omit > omitNothing {
-		return m
-	}
-	lowest := m
-	lowest.height = 1
-	dense := m
-	dense.height = lipgloss.Height(lowest.renderScreen()) - 1
-	if dense = dense.leaveOut(); dense.exerciseRoom() > m.exerciseRoom() {
-		return dense
-	}
-	return m
+	m.omit = omitNothing
+	return m.leaveOut()
 }
 
-// leaveOut returns the model with as little left out as its screen needs to fit
-// in the rows of m.height.
+// leaveOut leaves out as much more as the screen needs to fit in the rows of
+// m.height, and to show no fewer exercises than in a lower terminal.
 func (m BuilderModel) leaveOut() BuilderModel {
-	m.omit = omitNothing
 	for m.height > 0 && m.omit < omitAllButOne && lipgloss.Height(m.renderScreen()) > m.height {
 		m.omit++
+	}
+	room := m.exerciseRoom()
+	if m.height <= 0 || m.omit == omitAllButOne || room == 0 {
+		return m
+	}
+
+	lowest := m
+	lowest.height = 1
+	lower := m
+	lower.omit++
+	lower.height = min(m.height, lipgloss.Height(lowest.renderScreen())-1)
+	if room >= lower.height {
+		return m // each exercise takes at least a row
+	}
+	least := lower.leaveOut().exerciseRoom()
+	if room >= least {
+		return m
+	}
+	for m.omit < omitHelp && m.exerciseRoom() < least {
+		m.omit++
+	}
+	// More exercises than that would have to go again when the next text returns.
+	for m.height > 1 {
+		shorter := m
+		shorter.height--
+		if shorter.exerciseRoom() < least {
+			break
+		}
+		m = shorter
 	}
 	return m
 }
@@ -948,15 +967,15 @@ func (m BuilderModel) shortened(l list.Model) list.Model {
 		l.Styles.Title = l.Styles.Title.UnsetMargins()
 		l.SetShowStatusBar(false)
 	}
-	if m.omit >= omitCounts {
-		l.SetShowTitle(false)
-	}
 	if m.omit >= omitDetails {
 		delegate := exerciseDelegate()
 		delegate.ShowDescription = false
 		delegate.SetSpacing(0)
 		l.SetDelegate(delegate)
 		l.SetShowPagination(false)
+	}
+	if m.omit >= omitCounts {
+		l.SetShowTitle(false)
 	}
 	return l
 }
@@ -1114,7 +1133,7 @@ func (m BuilderModel) layoutConfirm() confirmLayout {
 	}
 	room := func() int {
 		used := strings.Count(m.renderHeader()+screen.above, "\n")
-		if m.omit < omitDetails {
+		if m.omit < omitMarker {
 			used++ // the line below the exercises, which is empty or says where more are
 		}
 		if m.omit < omitHelp {
@@ -1123,7 +1142,7 @@ func (m BuilderModel) layoutConfirm() confirmLayout {
 		return m.height - used
 	}
 	fits := room()
-	if m.omit >= omitBlankLines && m.omit < omitDetails {
+	if m.omit >= omitBlankLines && m.omit < omitMarker {
 		fits++ // nothing takes the line of the marker if all lines show
 	}
 	if total <= 1 || fits >= total { // one line always shows
@@ -1147,7 +1166,7 @@ func (m BuilderModel) renderConfirmMode() string {
 		more = append(more, "↓ more")
 	}
 	marker := ""
-	if len(more) > 0 && m.omit < omitDetails {
+	if len(more) > 0 && m.omit < omitMarker {
 		marker = lipgloss.NewStyle().Foreground(common.MutedColor).Render("  " + strings.Join(more, " "))
 	}
 
