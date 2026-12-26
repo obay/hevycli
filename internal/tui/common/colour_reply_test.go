@@ -1,0 +1,98 @@
+//go:build darwin || linux
+
+package common
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	tea "github.com/charmbracelet/bubbletea"
+	"github.com/stretchr/testify/assert"
+
+	"github.com/obay/hevycli/internal/tui/ttytest"
+)
+
+// keyLog is a screen that notes every key press and ends on Enter or Ctrl+C.
+type keyLog struct{ keys []string }
+
+func (m keyLog) Init() tea.Cmd { return nil }
+func (m keyLog) View() string  { return "ready" }
+func (m keyLog) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	key, ok := msg.(tea.KeyMsg)
+	if !ok {
+		return m, nil
+	}
+	if key.Type == tea.KeyEnter || key.Type == tea.KeyCtrlC {
+		return m, tea.Quit
+	}
+	if key.Type == tea.KeyRunes && !key.Alt {
+		// Letters that arrive together are one message.
+		m.keys = append(m.keys, strings.Split(string(key.Runes), "")...)
+		return m, nil
+	}
+	m.keys = append(m.keys, key.String())
+	return m, nil
+}
+
+// pressedKeys runs a keyLog and returns its key presses, separated by spaces.
+func pressedKeys() string {
+	final, err := NewProgram(keyLog{}).Run()
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	return strings.Join(final.(keyLog).keys, " ")
+}
+
+// HEV-494: a colour reply that arrives in two parts is not typed text either,
+// wherever it is cut.
+func TestNewProgramIgnoresSplitColourReply(t *testing.T) {
+	reply := ttytest.ColourReply
+	for cut := 1; cut < len(reply); cut++ {
+		t.Run(fmt.Sprintf("after %q", reply[:cut]), func(t *testing.T) {
+			var keys string
+			ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{
+				Wait: "ready", Keys: "j" + reply[:cut],
+				Pause: 5 * time.Millisecond, Rest: reply[cut:] + "k\r",
+			})
+			assert.Equal(t, "j k", keys)
+		})
+	}
+
+	t.Run("second part much later", func(t *testing.T) {
+		var keys string
+		ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{
+			Wait: "ready", Keys: reply[:12], Pause: 500 * time.Millisecond, Rest: reply[12:] + "k\r",
+		})
+		assert.Equal(t, "k", keys)
+	})
+}
+
+// HEV-494: keys that look like the start of a colour reply still work, and a reply
+// that never ends does not take the keys after it.
+func TestNewProgramKeepsKeysThatStartLikeColourReply(t *testing.T) {
+	tests := []struct{ name, keys, rest, want string }{
+		{"escape", "\x1b", "k\r", "esc k"},
+		{"alt+]", "\x1b]", "k\r", "alt+] k"},
+		{"arrow key after an unfinished reply", "\x1b]11;rgb:1a1a/1d", "\x1b[Ak\r", "up k"},
+		{"key after an unfinished reply", "\x1b]11;rgb:1a1a/1d", "k\r", "k"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var keys string
+			ttytest.Run(t, func() { keys = pressedKeys() }, ttytest.Step{
+				Wait: "ready", Keys: tt.keys, Pause: 500 * time.Millisecond, Rest: tt.rest,
+			})
+			assert.Equal(t, tt.want, keys)
+		})
+	}
+}
+
+// HEV-494: when standard input is not a terminal, a screen reads the keys from the
+// terminal itself. A late colour reply is not typed text there either.
+func TestNewProgramIgnoresColourReplyWithoutStdin(t *testing.T) {
+	keys := ttytest.RunWithoutStdin(t, pressedKeys,
+		ttytest.Step{Wait: "ready", Keys: "j" + ttytest.ColourReply + "k\r"})
+	assert.Equal(t, "j k", keys)
+}
