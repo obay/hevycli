@@ -82,6 +82,10 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		workoutID = selected.ID
 	}
 
+	if err := cmdutil.CheckID("workout", workoutID); err != nil {
+		return err
+	}
+
 	// Determine output format
 	outputFmt := cfg.Display.OutputFormat
 	if cmd.Flags().Changed("output") {
