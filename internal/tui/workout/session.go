@@ -548,26 +548,27 @@ func (m SessionModel) View() string {
 // shownParts is how much a screen shows of the parts that share the lines left by the
 // rest.
 type shownParts struct {
-	sets  int
-	notes int // lines
+	sets      int
+	notes     int // lines
+	exercises int // in the list beside the sets
 }
 
-// moreThan says whether p shows more than other. Sets count before notes, which get
-// only the lines that the sets leave.
+// moreThan says whether p shows something that other does not. Sets count before the
+// rest: the notes get only the lines that the sets leave.
 func (p shownParts) moreThan(other shownParts) bool {
 	if p.sets != other.sets {
 		return p.sets > other.sets
 	}
-	return p.notes > other.notes
+	return p.notes > other.notes || p.exercises > other.exercises
 }
 
 // renderFitted renders the workout with as little left out as it needs to fit in the
 // terminal: Bubble Tea drops the top lines of a higher screen. A terminal with no size
 // reports 0 lines, and gets everything.
 //
-// What comes back in a higher terminal takes no lines from the sets and the notes:
-// until the screen with it shows as much of those as a lower terminal does, it stays
-// the screen of that terminal, and the lines below it stay empty.
+// What comes back in a higher terminal takes no lines from the sets, the notes and the
+// exercise list: until the screen with it shows as much of those as a lower terminal
+// does, it stays the screen of that terminal, and the lines below it stay empty.
 func (m SessionModel) renderFitted() string {
 	m.omit = omitNothing
 	unlimited := m
@@ -634,8 +635,9 @@ func (m SessionModel) renderScreen() (string, shownParts) {
 	// Current exercise detail, right of the exercise list if there is room for both
 	panel, shown := m.renderExerciseDetail(room)
 	if m.showsExerciseList() {
-		exerciseList := lipgloss.NewStyle().Width(exerciseListWidth).Render(m.renderExerciseList(room))
-		panel = lipgloss.JoinHorizontal(lipgloss.Top, exerciseList, panel)
+		list, exercises := m.renderExerciseList(room)
+		shown.exercises = exercises
+		panel = lipgloss.JoinHorizontal(lipgloss.Top, lipgloss.NewStyle().Width(exerciseListWidth).Render(list), panel)
 	}
 
 	return top + panel + bottom, shown
@@ -702,8 +704,8 @@ func (m SessionModel) renderFocusedField() string {
 
 // renderExerciseList renders the exercise sidebar in at most room lines. Of a list
 // that does not fit it shows the part around the current exercise, and counts the
-// exercises above and below.
-func (m SessionModel) renderExerciseList(room int) string {
+// exercises above and below. It also says how many it shows.
+func (m SessionModel) renderExerciseList(room int) (string, int) {
 	var lines []string
 	if m.omit < omitName {
 		lines = append(lines, m.withoutMargins(common.SubtitleStyle).Render("Exercises"))
@@ -716,6 +718,12 @@ func (m SessionModel) renderExerciseList(room int) string {
 	if total > room {
 		first = max(0, min(m.currentExercise-room/2, total-room))
 		last = first + room
+	}
+	// In 3 lines, a count above and one below leave 1 exercise, where 2 lines show 2. It
+	// stays at those 2, and the third line stays empty.
+	if room == 3 && first > 0 && last < total {
+		room--
+		last--
 	}
 	// The counts take the place of the outer exercises. With less than 3 lines, one
 	// of those can be the current exercise.
@@ -758,7 +766,7 @@ func (m SessionModel) renderExerciseList(room int) string {
 		lines = append(lines, muted.Render(below))
 	}
 
-	return strings.Join(lines, "\n")
+	return strings.Join(lines, "\n"), last - first
 }
 
 const (
