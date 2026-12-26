@@ -75,20 +75,16 @@ func runWorkout(cmd *cobra.Command, client *api.Client, stdin io.Reader, stdout 
 	}
 
 	if result.Finished {
-		fmt.Fprintln(stdout, "\nWorkout completed!")
-		fmt.Fprintf(stdout, "Exercises: %d\n", len(result.Exercises))
+		fmt.Fprint(stdout, "\n"+result.Summary)
 
-		totalSets := 0
 		completedSets := 0
 		for _, ex := range result.Exercises {
-			totalSets += len(ex.Sets)
 			for _, s := range ex.Sets {
 				if s.Complete {
 					completedSets++
 				}
 			}
 		}
-		fmt.Fprintf(stdout, "Sets completed: %d/%d\n", completedSets, totalSets)
 
 		// Save workout to Hevy unless --no-save is used
 		if !startNoSave && completedSets > 0 {

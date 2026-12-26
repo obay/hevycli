@@ -63,7 +63,7 @@ func TestSessionScreensPrintNoControlCharacters(t *testing.T) {
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
 	live := m.View()
 	m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")})
-	finish := m.View()
+	finish := m.(SessionModel).renderSummary()
 
 	tests := []struct {
 		name   string
