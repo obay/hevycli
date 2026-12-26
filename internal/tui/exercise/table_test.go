@@ -1,6 +1,7 @@
 package exercise
 
 import (
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -94,4 +95,62 @@ func TestTableModelReplacesControlCharacters(t *testing.T) {
 	selected := m.(TableModel).GetResult().Selected
 	require.NotNil(t, selected)
 	assert.Equal(t, hostileTemplate(), *selected)
+}
+
+// HEV-282: changing or clearing the search puts the cursor on the first match,
+// on screen, so enter selects the row the user sees highlighted.
+func TestTableModelSearchMovesCursorToFirstMatch(t *testing.T) {
+	press := func(key tea.KeyType, times int) []tea.KeyMsg {
+		keys := make([]tea.KeyMsg, times)
+		for i := range keys {
+			keys[i] = tea.KeyMsg{Type: key}
+		}
+		return keys
+	}
+	// search opens the search box, types the text and leaves the box.
+	search := func(text string) []tea.KeyMsg {
+		return []tea.KeyMsg{
+			{Type: tea.KeyRunes, Runes: []rune("/")},
+			{Type: tea.KeyRunes, Runes: []rune(text)},
+			{Type: tea.KeyEnter},
+		}
+	}
+	tests := []struct {
+		name string
+		keys [][]tea.KeyMsg
+		want string
+	}{
+		{"one match", [][]tea.KeyMsg{press(tea.KeyDown, 5), search("Exercise 300")}, "Exercise 300"},
+		{"several matches", [][]tea.KeyMsg{press(tea.KeyDown, 3), search("Exercise 30")}, "Exercise 30"},
+		{"scrolled down before the search", [][]tea.KeyMsg{press(tea.KeyDown, 50), search("Exercise 3")}, "Exercise 3"},
+		{"at the end before the search", [][]tea.KeyMsg{press(tea.KeyEnd, 1), search("Exercise 3")}, "Exercise 3"},
+		{"search cleared", [][]tea.KeyMsg{search("Exercise 3"), press(tea.KeyDown, 50), press(tea.KeyEsc, 1)}, "Exercise 1"},
+		{"search without a match cleared", [][]tea.KeyMsg{search("no such exercise"), press(tea.KeyEsc, 1)}, "Exercise 1"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			exercises := make([]api.ExerciseTemplate, 620)
+			for i := range exercises {
+				exercises[i] = api.ExerciseTemplate{ID: fmt.Sprintf("T%d", i+1), Title: fmt.Sprintf("Exercise %d", i+1)}
+			}
+			var m tea.Model = NewTableModel(nil)
+			m, _ = m.Update(tableExercisesLoadedMsg{exercises: exercises})
+			for _, keys := range tt.keys {
+				for _, key := range keys {
+					m, _ = m.Update(key)
+				}
+			}
+
+			var visible bool
+			for _, line := range strings.Split(m.View(), "\n") {
+				visible = visible || strings.HasPrefix(strings.TrimSpace(line), tt.want+" ")
+			}
+			assert.True(t, visible, "the first match is on screen:\n%s", m.View())
+
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyEnter})
+			selected := m.(TableModel).GetResult().Selected
+			require.NotNil(t, selected, "enter selects an exercise")
+			assert.Equal(t, tt.want, selected.Title)
+		})
+	}
 }
