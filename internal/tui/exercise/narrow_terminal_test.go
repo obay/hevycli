@@ -92,3 +92,45 @@ func typeSearch(m tea.Model, size tea.WindowSizeMsg, text string) tea.Model {
 func onScreen(m tea.Model, width int) string {
 	return lipgloss.NewStyle().MaxWidth(width).Render(m.View())
 }
+
+// HEV-548: the exercise rows were 4 columns narrower than the terminal, so a very
+// narrow one cut the names to nothing, although it had room for them. A name that
+// does not fit ends in "…". Rows are indented by 2 columns.
+func TestSearchShowsExerciseNamesInVeryNarrowTerminals(t *testing.T) {
+	exercises := []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}, {ID: "T2", Title: "Lunge"}}
+	screens := map[string]func() tea.Model{
+		"search": func() tea.Model {
+			m, _ := NewSearchModel(nil).Update(exercisesLoadedMsg{exercises: exercises})
+			return m
+		},
+		"picker": func() tea.Model { return NewPickerModel(exercises, "back to workout") },
+	}
+	names := map[int][]string{
+		5: {"Sq…", "  Lu…"},
+		6: {"Squ…", "  Lun…"},
+		7: {"Squat", "  Lunge"},
+		9: {"Squat", "  Lunge"},
+	}
+	for name, open := range screens {
+		for width, want := range names {
+			// The lower terminal has no room for the list's title, and for one
+			// exercise only.
+			for height, want := range map[int][]string{40: want, 12: want[:1]} {
+				t.Run(fmt.Sprintf("%s %dx%d", name, width, height), func(t *testing.T) {
+					m, _ := open().Update(tea.WindowSizeMsg{Width: width, Height: height})
+					shown := onScreen(m, width)
+					for _, exercise := range want {
+						assert.Contains(t, shown, exercise)
+					}
+				})
+			}
+		}
+	}
+}
+
+// Wider rows must not push the rest of the list over the edge: Bubble Tea would
+// cut the list's title without the "…" that says so.
+func TestSearchMarksCutListTitleInNarrowTerminals(t *testing.T) {
+	m, _ := NewPickerModel(manyExercises(), "back to workout").Update(tea.WindowSizeMsg{Width: 12, Height: 40})
+	assert.Contains(t, onScreen(m, 12), "Exerci…")
+}
