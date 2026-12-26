@@ -93,6 +93,21 @@ type BuilderModel struct {
 	height         int
 }
 
+// Labels of the text inputs
+const (
+	titleLabel  = "Title: "
+	searchLabel = "Search: "
+	setsLabel   = "Sets: "
+	restLabel   = "Rest (seconds): "
+	notesLabel  = "Notes: "
+)
+
+// Widest sizes of the text inputs, in columns of typed text
+const (
+	textWidth   = 40
+	numberWidth = 10
+)
+
 // NewBuilderModel creates a new routine builder model
 func NewBuilderModel(client *api.Client) BuilderModel {
 	// Title input
@@ -100,7 +115,7 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	ti.Placeholder = "Enter routine title..."
 	ti.Focus()
 	ti.CharLimit = 100
-	ti.Width = 40
+	ti.Width = textWidth
 	ti.PromptStyle = common.FocusedStyle
 	ti.TextStyle = common.NormalItemStyle
 
@@ -108,28 +123,28 @@ func NewBuilderModel(client *api.Client) BuilderModel {
 	ts := textinput.New()
 	ts.Placeholder = "Search exercises..."
 	ts.CharLimit = 50
-	ts.Width = 40
+	ts.Width = textWidth
 	ts.PromptStyle = common.FocusedStyle
 
 	// Sets input
 	si := textinput.New()
 	si.Placeholder = "3"
 	si.CharLimit = 2
-	si.Width = 10
+	si.Width = numberWidth
 	si.PromptStyle = common.FocusedStyle
 
 	// Rest input
 	ri := textinput.New()
 	ri.Placeholder = "90"
 	ri.CharLimit = 4
-	ri.Width = 10
+	ri.Width = numberWidth
 	ri.PromptStyle = common.FocusedStyle
 
 	// Notes input
 	ni := textinput.New()
 	ni.Placeholder = "Optional notes..."
 	ni.CharLimit = 200
-	ni.Width = 40
+	ni.Width = textWidth
 	ni.PromptStyle = common.FocusedStyle
 
 	// Exercise list for routine. Both lists hide their own help line: it names
@@ -252,6 +267,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.height = msg.Height
 		m.exerciseList.SetSize(msg.Width-4, 10)
 		m.templateList.SetSize(msg.Width-4, msg.Height-15)
+		m.fitInputs()
 
 	case templatesLoadedMsg:
 		m.allTemplates = msg.templates
@@ -285,6 +301,33 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	inputCmd := m.updateInputs(msg)
 	return m, tea.Batch(listCmd, inputCmd)
+}
+
+// minInputColumns is the least room a text input takes beside its label. With
+// less, the label goes on the line above.
+const minInputColumns = 10
+
+// besideLabel reports whether a text input fits on the line of its label. A
+// terminal with no size reports 0 columns, and Bubble Tea does not cut its lines.
+func (m BuilderModel) besideLabel(label string) bool {
+	return m.width <= 0 || m.width-lipgloss.Width(label) >= minInputColumns
+}
+
+// fitInputs gives every text input the columns that the terminal and its label
+// leave, also on the screens that are not open: the size arrives only once.
+func (m *BuilderModel) fitInputs() {
+	fit := func(input *textinput.Model, label string, widest int) {
+		columns := m.width
+		if columns > 0 && m.besideLabel(label) {
+			columns -= lipgloss.Width(label)
+		}
+		common.FitTextInput(input, columns, widest)
+	}
+	fit(&m.titleInput, titleLabel, textWidth)
+	fit(&m.templateSearch, searchLabel, textWidth)
+	fit(&m.setsInput, setsLabel, numberWidth)
+	fit(&m.restInput, restLabel, numberWidth)
+	fit(&m.notesInput, notesLabel, textWidth)
 }
 
 // updateInputs passes a message to the text inputs of the current mode. Only
@@ -654,10 +697,18 @@ func (m BuilderModel) View() string {
 	return b.String()
 }
 
+// renderInput renders a text input with its label beside it, or above it in a
+// narrow terminal.
+func (m BuilderModel) renderInput(label string, input textinput.Model) string {
+	if m.besideLabel(label) {
+		return label + input.View()
+	}
+	return strings.TrimSpace(label) + "\n" + input.View()
+}
+
 func (m BuilderModel) renderTitleMode() string {
 	var b strings.Builder
-	b.WriteString("Title: ")
-	b.WriteString(m.titleInput.View())
+	b.WriteString(m.renderInput(titleLabel, m.titleInput))
 	b.WriteString("\n\n")
 	b.WriteString(common.HelpStyle.Render("enter continue • esc cancel"))
 	return b.String()
@@ -696,8 +747,7 @@ func (m BuilderModel) renderExerciseListMode() string {
 func (m BuilderModel) renderAddExerciseMode() string {
 	var b strings.Builder
 
-	b.WriteString("Search: ")
-	b.WriteString(m.templateSearch.View())
+	b.WriteString(m.renderInput(searchLabel, m.templateSearch))
 	b.WriteString("\n\n")
 
 	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
@@ -732,16 +782,13 @@ func (m BuilderModel) renderEditSetsMode() string {
 		b.WriteString("\n\n")
 	}
 
-	b.WriteString("Sets: ")
-	b.WriteString(m.setsInput.View())
+	b.WriteString(m.renderInput(setsLabel, m.setsInput))
 	b.WriteString("\n\n")
 
-	b.WriteString("Rest (seconds): ")
-	b.WriteString(m.restInput.View())
+	b.WriteString(m.renderInput(restLabel, m.restInput))
 	b.WriteString("\n\n")
 
-	b.WriteString("Notes: ")
-	b.WriteString(m.notesInput.View())
+	b.WriteString(m.renderInput(notesLabel, m.notesInput))
 	b.WriteString("\n\n")
 
 	if m.editErr != nil {
