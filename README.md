@@ -281,7 +281,7 @@ hevycli workout create --file /tmp/workout.json --output json
 | 5    | Network error            |
 | 6    | Resource not found       |
 
-A read that gets no answer within 10 seconds, or whose connection fails, is sent once more. If the second try fails too, the command stops with exit code 5, at most 30 seconds after the request started. A create or update is never sent twice: after exit code 5 or a `DECODE_ERROR`, it may have been saved all the same. The error's `details` then say so and name the command to check with before you run it again. An exit code 5 without them means that the create or update was never sent. A create or update that is answered with a redirect which would drop its content (301, 302 or 303) stops with `REDIRECTED`: it is not sent on, and the message names both addresses.
+A read that gets no answer within 10 seconds, or whose connection fails, is sent once more. If the second try fails too, the command stops with exit code 5, at most 30 seconds after the request started. A create or update is never sent twice: after exit code 5, a `DECODE_ERROR` or an `API_ERROR` with a 5xx status, it may have been saved all the same. The error's `details` then say so and name the command to check with before you run it again. An exit code 5 without them means that the create or update was never sent. A create or update that is answered with a redirect which would drop its content (301, 302 or 303) stops with `REDIRECTED`: it is not sent on, and the message names both addresses.
 
 ### Error Codes
 
