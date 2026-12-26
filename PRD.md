@@ -406,6 +406,9 @@ Global Flags:
   --quiet            Suppress non-essential output
   --verbose          Enable verbose/debug output
   --help             Show help for command
+
+On hevycli itself, without a command:
+  --version          Print the version number, like hevycli version
 ```
 
 ### 6.2 Configuration Commands
