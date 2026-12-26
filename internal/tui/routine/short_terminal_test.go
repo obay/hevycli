@@ -56,11 +56,12 @@ var shortScreens = []struct {
 // and their blank lines were higher than the terminal, Bubble Tea dropped the
 // top lines of the screen.
 func TestBuilderKeepsTheTopOfTheScreenInShortTerminals(t *testing.T) {
+	builder := builderWithExercises(t, manyTitles...) // once: adding them takes most of the time
 	for _, screen := range shortScreens {
 		for height := screen.from; height <= 24; height++ {
 			t.Run(fmt.Sprintf("%s at %d rows", screen.name, height), func(t *testing.T) {
 				size := tea.WindowSizeMsg{Width: 80, Height: height}
-				m := screen.open(resized(builderWithExercises(t, manyTitles...), size))
+				m := screen.open(resized(builder, size))
 				view := m.View()
 				assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen")
 				assert.Contains(t, view, "Create Routine")
@@ -160,9 +161,10 @@ var bareScreens = []struct {
 // terminal Bubble Tea dropped the top lines of the screen, such as the search box.
 func TestBuilderKeepsWhatMattersMostInVeryShortTerminals(t *testing.T) {
 	for _, screen := range bareScreens {
+		open := screen.open(t)
 		for height := 1; height <= 12; height++ {
 			t.Run(fmt.Sprintf("%s at %d rows", screen.name, height), func(t *testing.T) {
-				view := resized(screen.open(t), tea.WindowSizeMsg{Width: 80, Height: height}).View()
+				view := resized(open, tea.WindowSizeMsg{Width: 80, Height: height}).View()
 				assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen:\n%s", view)
 				for from, texts := range screen.want {
 					for _, text := range texts {
