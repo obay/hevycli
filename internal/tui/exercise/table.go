@@ -246,7 +246,7 @@ func (m *TableModel) fitSearch() {
 // as its own key press, so those after "/" are typed into the search box. Pasted
 // text does nothing, and neither does text that spells a key's name.
 func (m TableModel) handleLetters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
-	if msg.Paste || isKeyName(string(msg.Runes)) {
+	if msg.Paste || common.IsKeyName(string(msg.Runes)) {
 		return m, nil
 	}
 
@@ -258,17 +258,6 @@ func (m TableModel) handleLetters(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		cmds = append(cmds, cmd)
 	}
 	return model, tea.Batch(cmds...)
-}
-
-// isKeyName reports whether text is the name of a key, such as "esc" or "ctrl+c".
-func isKeyName(text string) bool {
-	// Bubble Tea numbers its keys from KeyF20, the lowest, to KeyBackspace.
-	for t := tea.KeyF20; t <= tea.KeyBackspace; t++ {
-		if t != tea.KeyRunes && text == (tea.Key{Type: t}).String() {
-			return true
-		}
-	}
-	return false
 }
 
 // filterExercises filters exercises based on search input and puts the cursor on
