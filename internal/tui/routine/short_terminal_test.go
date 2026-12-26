@@ -216,3 +216,58 @@ func TestBuilderScrollsTheConfirmScreenInAVeryShortTerminal(t *testing.T) {
 	}
 	assert.Contains(t, press(m, tea.KeyUp, 1).View(), "29. ")
 }
+
+// HEV-533: the blank lines came back as soon as they fitted, in rows that had
+// shown exercises: the confirm screen went from 6 exercises to 1 at 13 rows.
+func TestBuilderShowsNoFewerExercisesInATallerTerminal(t *testing.T) {
+	screens := []struct {
+		name string
+		open func(m tea.Model) tea.Model
+	}{
+		{"exercise list", func(m tea.Model) tea.Model { return press(m, tea.KeyUp, len(manyTitles)) }},
+		{"add exercise", func(m tea.Model) tea.Model { return typeText(m, "a") }},
+		{"confirm", func(m tea.Model) tea.Model { return typeText(m, "s") }},
+		{"failed save", func(m tea.Model) tea.Model {
+			m, _ = typeText(m, "s").Update(errMsg{err: errors.New("no network")})
+			return m
+		}},
+	}
+	for _, screen := range screens {
+		for _, total := range []int{1, 2, 3, 5, 8, 30} {
+			t.Run(fmt.Sprintf("%s with %d exercises", screen.name, total), func(t *testing.T) {
+				m := screen.open(builderWithExercises(t, manyTitles[:total]...))
+				before := 0
+				for height := 8; height <= 60; height++ {
+					view := resized(m, tea.WindowSizeMsg{Width: 80, Height: height}).View()
+					shown := strings.Count(view, "Exercise ") - strings.Count(view, "Select Exercise ")
+					assert.GreaterOrEqual(t, shown, before, "exercises at %d rows:\n%s", height, view)
+					assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen")
+					before = shown
+				}
+			})
+		}
+	}
+}
+
+// HEV-533: the confirm screen kept a row for the scroll marker, and hid the last
+// exercise behind it, when all exercises fitted without a marker.
+func TestBuilderConfirmScreenShowsAllExercisesThatFitWithoutAMarker(t *testing.T) {
+	for total := 2; total <= 7; total++ {
+		t.Run(fmt.Sprintf("%d exercises", total), func(t *testing.T) {
+			// The other texts take 5 rows without blank lines.
+			m := confirmingBuilder(t, total, 80, total+5)
+			assertConfirmScreenFits(t, m, total, total+5)
+			assert.Equal(t, total, exerciseLines(m), "exercises:\n%s", m.View())
+			assert.NotContains(t, m.View(), "more")
+			assert.NotContains(t, m.View(), "scroll")
+
+			// With one row less they do not all fit. Below 7 rows there is no room
+			// for the number of exercises either.
+			if total > 2 {
+				m = confirmingBuilder(t, total, 80, total+4)
+				assertConfirmScreenFits(t, m, total, total+4)
+				assert.Contains(t, m.View(), "↓ more")
+			}
+		})
+	}
+}
