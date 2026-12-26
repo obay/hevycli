@@ -98,6 +98,8 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		"stats records --limit 0",
 		"config set bogus x",
 		"config set units bogus",
+		"config set base-url not-a-url",
+		"config set color maybe",
 		"config set default-output bogus",
 	} {
 		t.Run(strings.ReplaceAll(args, dir, ""), func(t *testing.T) {
