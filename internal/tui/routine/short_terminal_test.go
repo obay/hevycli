@@ -123,7 +123,7 @@ var bareScreens = []struct {
 	{"exercise list", func(t *testing.T) tea.Model {
 		m := press(builderWithExercises(t, manyTitles...), tea.KeyUp, len(manyTitles))
 		return press(m, tea.KeyDown, 2)
-	}, map[int][]string{1: {"3. Exercise C"}, 3: {"[s] save", "[K/J] move"}, 6: {"Title: Push"}, 7: {"Create Routine"}}},
+	}, map[int][]string{1: {"3. Exercise C"}, 4: {"[s] save", "[K/J] move"}, 6: {"Title: Push"}, 7: {"Create Routine"}}},
 	{"add exercise", func(t *testing.T) tea.Model {
 		return press(typeText(builderWithExercises(t, manyTitles...), "ae"), tea.KeyDown, 2)
 	}, map[int][]string{1: {"Exercise C"}, 2: {"Search: > e"}, 3: {"enter select"}, 6: {"Create Routine"}}},
@@ -219,6 +219,9 @@ func TestBuilderScrollsTheConfirmScreenInAVeryShortTerminal(t *testing.T) {
 
 // HEV-533: the blank lines came back as soon as they fitted, in rows that had
 // shown exercises: the confirm screen went from 6 exercises to 1 at 13 rows.
+// HEV-562: so did the help line and the line below each exercise: the exercise
+// list went from 2 exercises to 1 at 3 and at 5 rows, and from 8 to 1 at 9 rows
+// in a terminal of 14 columns.
 func TestBuilderShowsNoFewerExercisesInATallerTerminal(t *testing.T) {
 	screens := []struct {
 		name string
@@ -232,19 +235,28 @@ func TestBuilderShowsNoFewerExercisesInATallerTerminal(t *testing.T) {
 			return m
 		}},
 	}
+	// Short enough to show in one piece in the narrowest of the terminals.
+	titles := make([]string, 30)
+	for i := range titles {
+		titles[i] = fmt.Sprintf("Row%d", i+1)
+	}
 	for _, screen := range screens {
 		for _, total := range []int{1, 2, 3, 5, 8, 30} {
-			t.Run(fmt.Sprintf("%s with %d exercises", screen.name, total), func(t *testing.T) {
-				m := screen.open(builderWithExercises(t, manyTitles[:total]...))
-				before := 0
-				for height := 8; height <= 60; height++ {
-					view := resized(m, tea.WindowSizeMsg{Width: 80, Height: height}).View()
-					shown := strings.Count(view, "Exercise ") - strings.Count(view, "Select Exercise ")
-					assert.GreaterOrEqual(t, shown, before, "exercises at %d rows:\n%s", height, view)
-					assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen")
-					before = shown
-				}
-			})
+			for _, width := range []int{14, 20, 80} {
+				t.Run(fmt.Sprintf("%s with %d exercises at %d columns", screen.name, total, width), func(t *testing.T) {
+					t.Parallel()
+					m := screen.open(builderWithExercises(t, titles[:total]...))
+					before := 0
+					for height := 1; height <= 60; height++ {
+						view := resized(m, tea.WindowSizeMsg{Width: width, Height: height}).View()
+						shown := strings.Count(view, "Row")
+						assert.GreaterOrEqual(t, shown, before, "exercises at %d rows:\n%s", height, view)
+						assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen")
+						before = shown
+					}
+					assert.Positive(t, before, "exercises at 60 rows")
+				})
+			}
 		}
 	}
 }
