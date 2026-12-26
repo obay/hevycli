@@ -33,6 +33,7 @@ type TableModel struct {
 	quitting     bool
 	selected     *api.ExerciseTemplate
 	searchFocus  bool
+	layout       tableLayout
 	width        int
 	height       int
 }
@@ -81,6 +82,86 @@ func NewTableModel(client *api.Client) TableModel {
 		textInput:   ti,
 		loading:     true,
 		searchFocus: false,
+		layout:      tableLayouts[0],
+	}
+}
+
+// tableLayout says which parts of the screen show. The search box and one
+// exercise always do.
+type tableLayout struct {
+	gaps     bool // the empty lines
+	count    bool // the number of exercises found
+	headings bool // the names of the columns, with the line below them
+	title    bool
+	help     bool
+}
+
+// tableLayouts are the layouts from the highest to the lowest. Each leaves out
+// one more part, those that matter least first.
+var tableLayouts = []tableLayout{
+	{gaps: true, count: true, headings: true, title: true, help: true},
+	{count: true, headings: true, title: true, help: true},
+	{headings: true, title: true, help: true},
+	{title: true, help: true},
+	{help: true},
+	{},
+}
+
+// headingLines is how many lines the names of the columns take, with the line
+// below them.
+const headingLines = 2
+
+// around is how many lines the screen has besides the exercises, with a help bar
+// of helpLines lines.
+func (l tableLayout) around(helpLines int) int {
+	lines := 1 // the search box
+	if l.title {
+		lines++
+	}
+	if l.count {
+		lines++
+	}
+	if l.headings {
+		lines += headingLines
+	}
+	if l.help {
+		lines += helpLines
+	}
+	if l.gaps {
+		lines += 5 // two below the title, one each below the box and the count and above the help
+	}
+	return lines
+}
+
+// fitTerminal picks the highest layout that fits in the terminal and gives the
+// exercises the lines that it leaves: Bubble Tea drops the top lines of a screen
+// that is higher. A terminal with no size reports 0 rows, and gets every part.
+func (m *TableModel) fitTerminal() {
+	helpLines := max(
+		lipgloss.Height(common.JoinHelp(tableRowKeys, m.width)),
+		lipgloss.Height(common.JoinHelp(tableSearchKeys, m.width)),
+	)
+
+	m.layout = tableLayouts[0]
+	if m.height > 0 {
+		for _, layout := range tableLayouts {
+			m.layout = layout
+			if layout.around(helpLines) < m.height {
+				break
+			}
+		}
+	}
+
+	m.table.SetWidth(m.width - 4)
+	// At least one exercise: the table panics on a negative number of rows. Its
+	// height includes the headings, also where View leaves them out.
+	m.table.SetHeight(headingLines + max(1, m.height-m.layout.around(helpLines)))
+
+	// The table does not scroll to the chosen exercise when its height changes,
+	// only when the cursor moves.
+	if cursor := m.table.Cursor(); cursor > 0 {
+		m.table.GotoTop()
+		m.table.MoveDown(cursor)
 	}
 }
 
@@ -183,11 +264,7 @@ func (m TableModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case tea.WindowSizeMsg:
 		m.width = msg.Width
 		m.height = msg.Height
-		// At least 3, the header and one row: the table panics on a negative
-		// number of rows.
-		extraHelp := common.ExtraHelpLines(msg.Width, tableRowKeys, tableSearchKeys)
-		m.table.SetHeight(max(3, msg.Height-10-extraHelp))
-		m.table.SetWidth(msg.Width - 4)
+		m.fitTerminal()
 		m.fitSearch()
 
 	case tableExercisesLoadedMsg:
@@ -298,15 +375,19 @@ var (
 
 // View renders the model
 func (m TableModel) View() string {
+	gap := ""
+	if m.layout.gaps {
+		gap = "\n"
+	}
+	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+
 	var b strings.Builder
 
 	// Title
-	titleStyle := lipgloss.NewStyle().
-		Bold(true).
-		Foreground(common.PrimaryColor).
-		MarginBottom(1)
-	b.WriteString(titleStyle.Render("Exercise Templates"))
-	b.WriteString("\n\n")
+	if m.layout.title {
+		b.WriteString(lipgloss.NewStyle().Bold(true).Foreground(common.PrimaryColor).Render("Exercise Templates"))
+		b.WriteString("\n" + gap + gap)
+	}
 
 	// Search input
 	if m.labelled() {
@@ -317,38 +398,50 @@ func (m TableModel) View() string {
 		b.WriteString(label)
 	}
 	b.WriteString(m.textInput.View())
-	b.WriteString("\n\n")
+	b.WriteString("\n" + gap)
 
 	// Loading or error state
 	if m.loading {
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render("Loading exercises..."))
-		b.WriteString("\n")
+		b.WriteString(muted.Render("Loading exercises..."))
+		b.WriteString(gap)
 	} else if m.err != nil {
 		b.WriteString(common.ErrorStyle.Render("Error: " + output.SanitizeLines(m.err.Error())))
-		b.WriteString("\n")
+		b.WriteString(gap)
 	} else {
 		// Count
-		countStyle := lipgloss.NewStyle().Foreground(common.MutedColor)
-		b.WriteString(countStyle.Render(fmt.Sprintf("%d exercise(s)", len(m.filtered))))
-		b.WriteString("\n\n")
+		if m.layout.count {
+			b.WriteString(muted.Render(fmt.Sprintf("%d exercise(s)", len(m.filtered))))
+			b.WriteString("\n" + gap)
+		}
 
 		// Table
-		b.WriteString(m.table.View())
+		rows := m.table.View()
+		if !m.layout.headings {
+			rows = strings.SplitN(rows, "\n", headingLines+1)[headingLines]
+		}
+		b.WriteString(rows)
 	}
 
 	// Help
-	b.WriteString("\n")
-	help := tableRowKeys
-	if m.searchFocus {
-		help = tableSearchKeys
-	} else if len(m.filtered) == 0 {
-		// While loading, after a load error and without a match there is no row
-		// to move to or select.
-		help = tableKeys
+	if m.layout.help {
+		b.WriteString("\n" + gap)
+		b.WriteString(muted.Render(common.JoinHelp(m.helpKeys(), m.width)))
 	}
-	b.WriteString(common.HelpStyle.Render(common.JoinHelp(help, m.width)))
 
 	return b.String()
+}
+
+// helpKeys returns the keys of the help bar.
+func (m TableModel) helpKeys() []string {
+	if m.searchFocus {
+		return tableSearchKeys
+	}
+	if len(m.filtered) == 0 {
+		// While loading, after a load error and without a match there is no row
+		// to move to or select.
+		return tableKeys
+	}
+	return tableRowKeys
 }
 
 // GetResult returns the table result

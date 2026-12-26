@@ -39,13 +39,3 @@ func fillLines(parts []string, separator string, columns int) []string {
 	}
 	return lines
 }
-
-// ExtraHelpLines is how many lines the highest of these help bars needs beyond the
-// two that a screen has room for. The caller makes its list that much shorter.
-func ExtraHelpLines(columns int, bars ...[]string) int {
-	extra := 0
-	for _, keys := range bars {
-		extra = max(extra, lipgloss.Height(JoinHelp(keys, columns))-2)
-	}
-	return extra
-}
