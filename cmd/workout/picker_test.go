@@ -45,5 +45,11 @@ func TestWorkoutDescription(t *testing.T) {
 
 	assert.Equal(t, "Jul 1, 2026 07:30 • 0 exercises • aaaaaaaa", workoutDescription(morning))
 	assert.NotEqual(t, workoutDescription(morning), workoutDescription(evening))
-	assert.Equal(t, "Jan 1, 0001 00:00 • 0 exercises • w1", workoutDescription(api.Workout{ID: "w1"}), "short IDs are kept whole")
+	morning.ID = "w1"
+	assert.Equal(t, "Jul 1, 2026 07:30 • 0 exercises • w1", workoutDescription(morning), "short IDs are kept whole")
+}
+
+// HEV-287: the API can leave out start_time.
+func TestWorkoutDescription_ShowsDashForMissingStartTime(t *testing.T) {
+	assert.Equal(t, "- • 0 exercises • w1", workoutDescription(api.Workout{ID: "w1"}))
 }
