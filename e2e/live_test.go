@@ -1,5 +1,3 @@
-//go:build live
-
 package e2e
 
 import (
@@ -8,7 +6,6 @@ import (
 	"math"
 	"net/url"
 	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strconv"
@@ -17,7 +14,8 @@ import (
 	"time"
 )
 
-// The live suite. Run it with "make e2e-live"; AGENTS.md says when.
+// The checks of the live suite. TestLive in run_live_test.go runs them against
+// the real API; a normal "go test ./..." runs some against a made-up account.
 //
 // It reads the account twice, once with plain GET requests (the API side) and
 // once through the built binary (the CLI side), and compares the two. It never
@@ -37,57 +35,21 @@ const (
 	noMatch   = "no-such-exercise-zzz"
 )
 
-func TestLive(t *testing.T) {
-	key := os.Getenv("HEVYCLI_API_KEY")
-	if key == "" {
-		t.Skip("SKIPPED, nothing was tested: HEVYCLI_API_KEY is not set. " +
-			"Set it to a Hevy API key (https://hevy.com/settings?developer) and run again.")
-	}
+// newSuite reads the account behind the API at base and gets ready to compare it
+// with the output of the binary bin.
+func newSuite(t *testing.T, base, key, bin string) *suite {
+	t.Helper()
 	loc, err := time.LoadLocation(zone)
 	if err != nil {
 		t.Fatal(err)
 	}
-
-	// HEVYCLI_E2E_REPO points the suite at another checkout.
-	repo := os.Getenv("HEVYCLI_E2E_REPO")
-	if repo == "" {
-		repo = ".."
-	}
-	bin := filepath.Join(t.TempDir(), "hevycli")
-	if err := Build(repo, bin); err != nil {
-		t.Fatal(err)
-	}
-
 	limit := newRateLimit(t, time.Sleep)
-	s := &suite{key: key, loc: loc, limit: limit, api: apiClient{apiURL, key, limit}, home: t.TempDir(), bin: bin}
+	s := &suite{key: key, loc: loc, limit: limit, api: apiClient{base, key, limit}, home: t.TempDir(), bin: bin}
 	s.workouts = s.api.all(t, "/workouts", "workouts", 10)
 	s.routines = s.api.all(t, "/routines", "routines", 10)
 	s.folders = s.api.all(t, "/routine_folders", "routine_folders", 10)
 	s.exercises = s.api.all(t, "/exercise_templates", "exercise_templates", 100)
-	t.Logf("account has %d workouts, %d routines, %d folders, %d exercise templates",
-		len(s.workouts), len(s.routines), len(s.folders), len(s.exercises))
-
-	t.Run("workout count", s.workoutCount)
-	t.Run("workout list", s.workoutList)
-	t.Run("workout get", s.workoutGet)
-	t.Run("workout events", s.workoutEvents)
-	t.Run("routine list", s.routineList)
-	t.Run("routine get", s.routineGet)
-	t.Run("folder list", s.folderList)
-	t.Run("folder get", s.folderGet)
-	t.Run("exercise list", s.exerciseList)
-	t.Run("exercise get", s.exerciseGet)
-	t.Run("exercise search", s.exerciseSearch)
-	t.Run("stats summary", s.statsSummary)
-	t.Run("stats progress", s.statsProgress)
-	t.Run("stats records", s.statsRecords)
-	t.Run("config show", s.configShow)
-	t.Run("local commands", s.localCommands)
-	t.Run("errors", s.errors)
-
-	if d := s.dropped.sorted(); len(d) > 0 {
-		t.Logf("fields the API returns that the CLI's JSON leaves out:\n  %s", strings.Join(d, "\n  "))
-	}
+	return s
 }
 
 type suite struct {
@@ -609,6 +571,9 @@ func (s *suite) run(t *testing.T, args ...string) Result {
 func (s *suite) runAs(t *testing.T, key string, args ...string) Result {
 	t.Helper()
 	env := []string{"HOME=" + s.home, "USERPROFILE=" + s.home, "TZ=" + zone, "NO_COLOR=1", "HEVYCLI_API_KEY=" + key}
+	if s.api.base != apiURL { // a live run tests the binary's own default
+		env = append(env, "HEVYCLI_API_BASE_URL="+s.api.base)
+	}
 	for _, name := range []string{"HTTPS_PROXY", "https_proxy", "NO_PROXY", "no_proxy", "SSL_CERT_FILE", "SSL_CERT_DIR", "SYSTEMROOT"} {
 		if v, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+v)
