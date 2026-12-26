@@ -509,7 +509,7 @@ func (m SessionModel) View() string {
 
 	// Layout
 	leftPanel := lipgloss.NewStyle().Width(25).Render(exerciseList)
-	rightPanel := lipgloss.NewStyle().Width(m.width - 30).Render(exerciseDetail)
+	rightPanel := lipgloss.NewStyle().Width(m.detailWidth()).Render(exerciseDetail)
 
 	b.WriteString(lipgloss.JoinHorizontal(lipgloss.Top, leftPanel, rightPanel))
 
@@ -555,6 +555,11 @@ func (m SessionModel) renderExerciseList() string {
 	return b.String()
 }
 
+// detailWidth is the width of the exercise detail beside the exercise list
+func (m SessionModel) detailWidth() int {
+	return m.width - 30
+}
+
 // renderExerciseDetail renders the current exercise detail
 func (m SessionModel) renderExerciseDetail() string {
 	if m.currentExercise >= len(m.exercises) {
@@ -578,14 +583,22 @@ func (m SessionModel) renderExerciseDetail() string {
 	b.WriteString(m.setsTable.View())
 	b.WriteString("\n\n")
 
-	// Input fields for the current set
+	// Input fields for the current set. A field that does not fit on the line goes
+	// on the next one, because the panel would wrap it in the middle of its label.
+	lineWidth := 0
 	for i, field := range m.fields {
 		label := field.label
 		if field.hint != "" {
 			label += " (" + field.hint + ")"
 		}
-		b.WriteString("  " + label + ": ")
-		b.WriteString(m.inputs[i].View())
+		input := "  " + label + ": " + m.inputs[i].View()
+		width := lipgloss.Width(input)
+		if i > 0 && lineWidth+width > m.detailWidth() {
+			b.WriteString("\n")
+			lineWidth = 0
+		}
+		b.WriteString(input)
+		lineWidth += width
 	}
 	if m.inputError != "" {
 		b.WriteString("\n\n  ")
