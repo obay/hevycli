@@ -478,7 +478,13 @@ func (m searchSelectModel) View() string {
 
 	// Help
 	b.WriteString("\n")
-	b.WriteString(common.HelpStyle.Render(m.config.Help + " • ↑/↓ navigate • enter select • esc cancel"))
+	helpText := "esc cancel"
+	if len(m.filtered) > 0 {
+		// While loading, after a load error and without a match there is no row
+		// to move to or select.
+		helpText = "↑/↓ navigate • enter select • " + helpText
+	}
+	b.WriteString(common.HelpStyle.Render(m.config.Help + " • " + helpText))
 
 	return b.String()
 }
