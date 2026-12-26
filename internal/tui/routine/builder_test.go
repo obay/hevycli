@@ -988,6 +988,25 @@ func TestBuilderTypedNamesOfUnusedKeysDoNothing(t *testing.T) {
 	}
 }
 
+// HEV-476: nor does a key's name in a spelling that Bubble Tea does not print.
+func TestBuilderTypedOtherSpellingsOfKeyNamesDoNothing(t *testing.T) {
+	for _, name := range []string{
+		"space", "escape", "del", "pagedown", "Esc", "Space",
+		"alt+space", "ctrl+space", "shift+a", "shift+enter", "ctrl+alt+d", "cmd+s", "option+a",
+	} {
+		t.Run(name, func(t *testing.T) {
+			titles := []string{"Bench Press", "Dead Bug", "Plank"}
+			m := builderWithExercises(t, titles...)
+
+			after, cmd := m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune(name)})
+
+			assert.Nil(t, cmd, "the text starts nothing")
+			assert.Equal(t, titles, exerciseTitles(after))
+			assert.Equal(t, m.View(), after.View(), "the text changes nothing on screen")
+		})
+	}
+}
+
 // HEV-424: letters pressed quickly, or a key held down, can arrive as one message.
 // Each letter must act as if it had arrived on its own.
 func TestBuilderShortcutsArrivingTogetherAllAct(t *testing.T) {
