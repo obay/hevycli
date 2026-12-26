@@ -2,6 +2,7 @@ package workout
 
 import (
 	"bufio"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -28,6 +29,10 @@ var startCmd = &cobra.Command{
 
 You can start a blank workout or use an existing routine as a template.
 When you finish the workout, it will be saved to Hevy automatically.
+
+With --routine, each exercise asks for what it measures: weight and reps, time,
+distance in meters, floors or steps. Enter a time as m:ss, h:mm:ss or a number of
+seconds. A field you leave empty is not saved.
 
 Examples:
   hevycli workout start                           # Start blank workout
@@ -132,11 +137,37 @@ func runRoutineSession(client *api.Client, routineID string, opts ...tea.Program
 	if err != nil {
 		return nil, fmt.Errorf("failed to load routine: %w", err)
 	}
-	result, err := tuiWorkout.RunSessionFromRoutine(routine, opts...)
+	types, err := loadExerciseTypes(client, routine)
+	if err != nil {
+		return nil, err
+	}
+	result, err := tuiWorkout.RunSessionFromRoutine(routine, types, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("error running workout session: %w", err)
 	}
 	return result, nil
+}
+
+// loadExerciseTypes returns the type of each of the routine's exercises by template
+// ID. The type says what a set measures, and the routine does not carry it. A
+// template that no longer exists is left out, so its sets are logged as weight and
+// reps.
+func loadExerciseTypes(client *api.Client, routine *api.Routine) (map[string]string, error) {
+	types := make(map[string]string)
+	for _, ex := range routine.Exercises {
+		if _, ok := types[ex.ExerciseTemplateID]; ok {
+			continue
+		}
+		template, err := client.GetExerciseTemplate(ex.ExerciseTemplateID)
+		if errors.Is(err, api.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("failed to load exercise %q: %w", ex.Title, err)
+		}
+		types[ex.ExerciseTemplateID] = template.Type
+	}
+	return types, nil
 }
 
 // saveWorkoutToHevy converts the session result to an API request and saves it
@@ -149,12 +180,13 @@ func saveWorkoutToHevy(client *api.Client, result *tuiWorkout.SessionResult) (*a
 		completedSets := make([]api.CreateWorkoutSet, 0)
 		for _, s := range ex.Sets {
 			if s.Complete {
-				weight := s.Weight
-				reps := s.Reps
 				completedSets = append(completedSets, api.CreateWorkoutSet{
-					Type:     s.SetType,
-					WeightKg: &weight,
-					Reps:     &reps,
+					Type:            s.SetType,
+					WeightKg:        s.Weight,
+					Reps:            s.Reps,
+					DistanceMeters:  s.DistanceMeters,
+					DurationSeconds: s.DurationSeconds,
+					CustomMetric:    s.CustomMetric,
 				})
 			}
 		}
