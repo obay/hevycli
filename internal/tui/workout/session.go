@@ -520,7 +520,7 @@ func (m SessionModel) View() string {
 		b.WriteString("\n")
 	}
 	b.WriteString(common.HelpStyle.Render(
-		"tab switch field • enter save set • ↑↓ sets • ←→ exercises • n new set • f finish • esc quit"))
+		"tab field • enter save • ↑↓ set • ←→ exercise • n new set • f finish • esc quit"))
 
 	return b.String()
 }
