@@ -103,6 +103,9 @@ func (m SearchModel) Init() tea.Cmd {
 func (m SearchModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
 
+	// The search box always has focus.
+	msg = common.AsText(msg)
+
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
 		switch msg.String() {
