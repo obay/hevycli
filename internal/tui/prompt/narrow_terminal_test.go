@@ -2,6 +2,7 @@ package prompt
 
 import (
 	"fmt"
+	"strings"
 	"testing"
 
 	tea "github.com/charmbracelet/bubbletea"
@@ -203,4 +204,45 @@ func TestSelectMarksCutTitleAndHelpInNarrowTerminals(t *testing.T) {
 
 	m, _ = m.Update(tea.WindowSizeMsg{Width: 30, Height: 40})
 	assert.Contains(t, onScreen(m, 30), "↓/j down …")
+}
+
+// HEV-543: a terminal with no size reports 0 columns and 0 rows. The lists took
+// that as their size and drew no option, although Bubble Tea does not cut such a
+// screen: they must look as they do before any size arrives.
+func TestSelectShowsOptionsWithoutATerminalSize(t *testing.T) {
+	options := []SelectOption{{ID: "1", Title: "Squat"}, {ID: "2", Title: "Lunge"}, {ID: "3", Title: "Row"}}
+	// The rest of each line is blank, and its width does not matter.
+	shown := func(m tea.Model) string {
+		lines := strings.Split(m.View(), "\n")
+		for i, line := range lines {
+			lines[i] = strings.TrimRight(line, " ")
+		}
+		return strings.Join(lines, "\n")
+	}
+	screens := map[string]func() tea.Model{
+		"select": func() tea.Model { return newSelectModel("Exercise", options, "enter select") },
+		"select with the filter box open": func() tea.Model {
+			m, _ := newSelectModel("Exercise", options, "enter select").Update(typed("/"))
+			return m
+		},
+		"search": func() tea.Model {
+			m, _ := newSearchSelectModel(SearchSelectConfig{Title: "Exercise"}).Update(optionsLoadedMsg{options: options})
+			return m
+		},
+	}
+	for name, open := range screens {
+		t.Run(name, func(t *testing.T) {
+			before := shown(open())
+			for _, option := range options[:2] { // the select list has the third on its next page
+				assert.Contains(t, before, option.Title)
+			}
+
+			m, _ := open().Update(tea.WindowSizeMsg{})
+			assert.Equal(t, before, shown(m))
+
+			m, _ = open().Update(tea.WindowSizeMsg{Width: 80, Height: 24})
+			m, _ = m.Update(tea.WindowSizeMsg{})
+			assert.Equal(t, before, shown(m), "after a size was known")
+		})
+	}
 }
