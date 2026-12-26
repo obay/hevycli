@@ -768,3 +768,123 @@ func TestSessionAlwaysShowsTheCurrentSet(t *testing.T) {
 		check("enter", set, sets)
 	}
 }
+
+// longListSession starts a session on n exercises named "Exercise 1" and so on, each
+// with one set. With templates it can also add exercises, which takes more help.
+func longListSession(n int, templates []api.ExerciseTemplate) tea.Model {
+	exercises := make([]ExerciseData, n)
+	for i := range exercises {
+		exercises[i] = ExerciseData{
+			Template: api.ExerciseTemplate{Title: fmt.Sprintf("Exercise %d", i+1), Type: "weight_reps"},
+			Sets:     []SetData{{SetType: api.SetTypeNormal}},
+		}
+	}
+	session := NewSessionModel("Workout", exercises)
+	session.templates = templates
+	return session
+}
+
+// listedExercise is a line of the exercise list: the mark of the current exercise, if
+// it is that one, and the exercise's number.
+var listedExercise = regexp.MustCompile(`^(→ |  )[○●✓] Exercise (\d+) `)
+
+// hiddenExercises is a line of the exercise list that counts the ones not shown.
+var hiddenExercises = regexp.MustCompile(`^  ([↑↓]) (\d+) more `)
+
+// HEV-511: from 17 exercises the list made the screen higher than 24 lines, and the
+// title scrolled off. The list shows the exercises that fit, always with the current
+// one, and counts those above and below.
+func TestSessionWithManyExercisesFitsTheTerminal(t *testing.T) {
+	templates := []api.ExerciseTemplate{{Title: "Exercise", Type: "weight_reps"}}
+	for _, canAdd := range []bool{false, true} {
+		for _, size := range []tea.WindowSizeMsg{{Width: 70, Height: 24}, {Width: 80, Height: 24}, {Width: 120, Height: 24}, {Width: 80, Height: 30}} {
+			for _, total := range []int{1, 15, 16, 17, 18, 20, 40} {
+				t.Run(fmt.Sprintf("%d exercises at %dx%d, can add %v", total, size.Width, size.Height, canAdd), func(t *testing.T) {
+					var added []api.ExerciseTemplate
+					if canAdd {
+						added = templates
+					}
+					m, _ := longListSession(total, added).Update(size)
+					for current := 1; current <= total; current++ {
+						screen := m.View()
+						require.LessOrEqual(t, lipgloss.Height(screen), size.Height, "the screen must not be higher than the terminal:\n%s", screen)
+
+						var shown, marked []int
+						hidden := map[string]int{}
+						for _, line := range strings.Split(screen, "\n") {
+							if row := listedExercise.FindStringSubmatch(line); row != nil {
+								number, _ := strconv.Atoi(row[2])
+								shown = append(shown, number)
+								if row[1] == "→ " {
+									marked = append(marked, number)
+								}
+							}
+							if row := hiddenExercises.FindStringSubmatch(line); row != nil {
+								hidden[row[1]], _ = strconv.Atoi(row[2])
+							}
+						}
+						require.Equal(t, []int{current}, marked, "the current exercise:\n%s", screen)
+						require.Equal(t, shown[0]-1, hidden["↑"], "exercises above:\n%s", screen)
+						require.Equal(t, total-shown[len(shown)-1], hidden["↓"], "exercises below:\n%s", screen)
+						if total <= 15 {
+							require.Len(t, shown, total, "all fit:\n%s", screen)
+						}
+						m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRight})
+					}
+				})
+			}
+		}
+	}
+}
+
+// HEV-511: notes of several lines, or one long line that wraps, also made the screen
+// too high. They are cut to the lines that fit, ending in "...", and the sets, the
+// fields and an input error stay whole.
+func TestSessionWithLongNotesFitsTheTerminal(t *testing.T) {
+	lines := func(n int) string {
+		all := make([]string, n)
+		for i := range all {
+			all[i] = fmt.Sprintf("Note line %d", i+1)
+		}
+		return strings.Join(all, "\n")
+	}
+	tests := []struct {
+		name, notes string
+		cut         bool // in 24 lines without an input error
+	}{
+		{"two lines", lines(2), false},
+		{"6 lines", lines(6), true},
+		{"30 lines", lines(30), true},
+		{"one long line", "Note line 1 " + strings.Repeat("keep the back straight ", 40), true},
+		{"one long word", "Note line 1 " + strings.Repeat("x", 900), true},
+	}
+	for _, tt := range tests {
+		for _, width := range []int{48, 70, 80, 120} {
+			for _, keys := range []string{"", "x\r"} {
+				t.Run(fmt.Sprintf("%s at %d columns, keys %q", tt.name, width, keys), func(t *testing.T) {
+					m := longListSession(1, nil)
+					m.(SessionModel).exercises[0].Notes = tt.notes
+					m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: 24})
+					screen := typeKeys(m, keys).View()
+
+					assert.LessOrEqual(t, lipgloss.Height(screen), 24, "the screen must not be higher than the terminal:\n%s", screen)
+					assert.Contains(t, screen, "Note line 1")
+					assert.Contains(t, screen, "Weight (kg): > ")
+					assert.Contains(t, screen, "Reps: > ")
+					assert.Contains(t, screen, "esc quit")
+					if keys != "" {
+						assert.Contains(t, screen, "Cannot read weight")
+					} else {
+						assert.Equal(t, tt.cut, strings.Contains(screen, "..."), "cut notes end in ...:\n%s", screen)
+					}
+					for _, line := range strings.Split(screen, "\n") {
+						assert.LessOrEqual(t, lipgloss.Width(line), width, "Bubble Tea cuts the line %q", line)
+					}
+
+					m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: 80})
+					assert.NotContains(t, m.View(), "...", "a higher terminal shows all the notes")
+				})
+			}
+		}
+	}
+}
