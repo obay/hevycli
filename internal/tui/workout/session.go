@@ -2,6 +2,7 @@ package workout
 
 import (
 	"fmt"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -523,8 +524,6 @@ func (m SessionModel) View() string {
 		return m.picker.View()
 	}
 
-	var b strings.Builder
-
 	// Header
 	duration := time.Since(m.startTime)
 	header := fmt.Sprintf(" %s    Duration: %s    %d/%d exercises ",
@@ -533,26 +532,31 @@ func (m SessionModel) View() string {
 		m.countCompleteExercises(),
 		len(m.exercises))
 
-	b.WriteString(common.HeaderStyle.Width(m.width - 2).Render(header))
-	b.WriteString("\n\n")
-
-	// Current exercise detail, right of the exercise list if there is room for both
-	panel := lipgloss.NewStyle().Width(m.detailWidth()).Render(m.renderExerciseDetail())
-	if m.showsExerciseList() {
-		exerciseList := lipgloss.NewStyle().Width(exerciseListWidth).Render(m.renderExerciseList())
-		panel = lipgloss.JoinHorizontal(lipgloss.Top, exerciseList, panel)
-	}
-	b.WriteString(panel)
+	top := common.HeaderStyle.Width(m.width-2).Render(header) + "\n\n"
 
 	// Help bar
-	b.WriteString("\n\n")
 	keys := []string{"tab field", "enter save", "↑↓ set", "←→ exercise", "n new set", "f finish", "esc quit"}
 	if m.templates != nil {
 		keys = append([]string{"a add exercise"}, keys...)
 	}
-	b.WriteString(common.HelpStyle.Render(joinHelp(keys, m.width)))
+	bottom := "\n\n" + common.HelpStyle.Render(joinHelp(keys, m.width))
 
-	return b.String()
+	// Bubble Tea drops the top lines of a screen higher than the terminal, so the
+	// exercises and the notes get only the lines that the rest leaves. A terminal
+	// with no size reports 0 lines, and Bubble Tea does not drop any.
+	room := math.MaxInt
+	if m.height > 0 {
+		room = m.height - strings.Count(top+bottom, "\n")
+	}
+
+	// Current exercise detail, right of the exercise list if there is room for both
+	panel := m.renderExerciseDetail(room)
+	if m.showsExerciseList() {
+		exerciseList := lipgloss.NewStyle().Width(exerciseListWidth).Render(m.renderExerciseList(room))
+		panel = lipgloss.JoinHorizontal(lipgloss.Top, exerciseList, panel)
+	}
+
+	return top + panel + bottom
 }
 
 // joinHelp joins the keys of a help bar into lines of at most width columns, because
@@ -579,13 +583,37 @@ func joinHelp(keys []string, width int) string {
 	return b.String()
 }
 
-// renderExerciseList renders the exercise sidebar
-func (m SessionModel) renderExerciseList() string {
-	var b strings.Builder
-	b.WriteString(common.SubtitleStyle.Render("Exercises"))
-	b.WriteString("\n")
+// renderExerciseList renders the exercise sidebar in at most room lines. Of a list
+// that does not fit it shows the part around the current exercise, and counts the
+// exercises above and below.
+func (m SessionModel) renderExerciseList(room int) string {
+	lines := []string{common.SubtitleStyle.Render("Exercises")}
+	room = max(1, room-lipgloss.Height(lines[0]))
 
-	for i, ex := range m.exercises {
+	total := len(m.exercises)
+	first, last := 0, total // the exercises to show, without last
+	if total > room {
+		first = max(0, min(m.currentExercise-room/2, total-room))
+		last = first + room
+	}
+	// The counts take the place of the outer exercises. With less than 3 lines, one
+	// of those can be the current exercise.
+	above, below := "", ""
+	if room >= 3 && first > 0 {
+		first++
+		above = fmt.Sprintf("  ↑ %d more", first)
+	}
+	if room >= 3 && last < total {
+		last--
+		below = fmt.Sprintf("  ↓ %d more", total-last)
+	}
+
+	muted := lipgloss.NewStyle().Foreground(common.MutedColor)
+	if above != "" {
+		lines = append(lines, muted.Render(above))
+	}
+	for i := first; i < last; i++ {
+		ex := m.exercises[i]
 		prefix := "  "
 		style := common.NormalItemStyle
 
@@ -603,10 +631,13 @@ func (m SessionModel) renderExerciseList() string {
 
 		name := output.Truncate(output.Sanitize(ex.Template.Title), 18)
 
-		b.WriteString(fmt.Sprintf("%s%s %s\n", prefix, status, style.Render(name)))
+		lines = append(lines, fmt.Sprintf("%s%s %s", prefix, status, style.Render(name)))
+	}
+	if below != "" {
+		lines = append(lines, muted.Render(below))
 	}
 
-	return b.String()
+	return strings.Join(lines, "\n")
 }
 
 const (
@@ -634,23 +665,18 @@ func (m SessionModel) detailWidth() int {
 	return max(minDetailWidth, m.width-exerciseListWidth-5)
 }
 
-// renderExerciseDetail renders the current exercise detail
-func (m SessionModel) renderExerciseDetail() string {
+// renderExerciseDetail renders the current exercise detail. Its notes are cut to the
+// lines that the rest of it leaves of room.
+func (m SessionModel) renderExerciseDetail(room int) string {
 	if m.currentExercise >= len(m.exercises) {
 		return ""
 	}
 
 	ex := m.exercises[m.currentExercise]
+	panel := lipgloss.NewStyle().Width(m.detailWidth())
+	title := panel.Render(common.TitleStyle.Render(output.Sanitize(ex.Template.Title))) + "\n"
+
 	var b strings.Builder
-
-	// Exercise title
-	b.WriteString(common.TitleStyle.Render(output.Sanitize(ex.Template.Title)))
-	b.WriteString("\n")
-
-	if ex.Notes != "" {
-		b.WriteString(lipgloss.NewStyle().Foreground(common.MutedColor).Render(output.SanitizeLines(ex.Notes)))
-		b.WriteString("\n")
-	}
 	b.WriteString("\n")
 
 	// Sets table using Bubbles table component
@@ -680,8 +706,34 @@ func (m SessionModel) renderExerciseDetail() string {
 		b.WriteString("\n")
 		b.WriteString(common.WarningStyle.PaddingLeft(2).Width(m.detailWidth()).Render(m.inputError))
 	}
+	rest := panel.Render(b.String())
 
-	return b.String()
+	notes := ""
+	if ex.Notes != "" {
+		notes = m.renderNotes(ex.Notes, room-lipgloss.Height(title+rest))
+	}
+	return title + notes + rest
+}
+
+// renderNotes renders the notes of an exercise in at most room lines, each with its
+// line break. Notes that do not fit end in "...".
+func (m SessionModel) renderNotes(notes string, room int) string {
+	const more = "..."
+	if room <= 0 {
+		return ""
+	}
+	// Wrapped before they are cut, because a long line takes several on the screen.
+	width := m.detailWidth()
+	lines := strings.Split(lipgloss.NewStyle().Width(width).Render(output.SanitizeLines(notes)), "\n")
+	if len(lines) > room {
+		lines = lines[:room]
+		end := strings.TrimRight(lines[room-1], " ")
+		if width > 0 {
+			end = lipgloss.NewStyle().MaxWidth(width - len(more)).Render(end)
+		}
+		lines[room-1] = end + more
+	}
+	return lipgloss.NewStyle().Foreground(common.MutedColor).Width(width).Render(strings.Join(lines, "\n")) + "\n"
 }
 
 // renderSummary renders the workout summary
