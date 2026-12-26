@@ -37,3 +37,15 @@ func TestGetCommandsRefuseBlankID(t *testing.T) {
 		})
 	}
 }
+
+func TestUpdateCommandsRefuseBlankID(t *testing.T) {
+	files := map[string]string{
+		"workout": `{"workout":{"title":"Leg Day","start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z","is_private":true,"exercises":[]}}`,
+		"routine": `{"routine":{"title":"Push Day","exercises":[]}}`,
+	}
+	for kind, content := range files {
+		t.Run(kind, func(t *testing.T) {
+			assertBlankIDRefused(t, kind, "update", "--file", inputFile(t, content))
+		})
+	}
+}
