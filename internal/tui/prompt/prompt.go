@@ -150,13 +150,18 @@ func Select(title string, options []SelectOption, help string) (*SelectOption, e
 	}
 
 	if m, ok := finalModel.(selectModel); ok {
-		if m.cancelled {
-			return nil, fmt.Errorf("cancelled")
-		}
-		return m.selected, nil
+		return m.result()
 	}
 
 	return nil, fmt.Errorf("unexpected model type")
+}
+
+// result returns the selection, or an error when the picker was cancelled.
+func (m selectModel) result() (*SelectOption, error) {
+	if m.cancelled {
+		return nil, fmt.Errorf("cancelled")
+	}
+	return m.selected, nil
 }
 
 // selectModel is the Bubble Tea model for selection
