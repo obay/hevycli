@@ -13,6 +13,7 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/output"
 	"github.com/obay/hevycli/internal/tui/common"
+	"github.com/obay/hevycli/internal/tui/exercise"
 )
 
 // SetData represents a single set being logged. A measurement is nil when nothing
@@ -50,6 +51,8 @@ type SessionModel struct {
 	inputs          []textinput.Model // one for each field
 	inputError      string            // why the entered set was not saved
 	setsTable       table.Model
+	templates       []api.ExerciseTemplate // the exercises that can be added; nil when none can
+	picker          *exercise.SearchModel  // open while the user chooses an exercise to add
 	quitting        bool
 	finished        bool
 	width           int
@@ -84,6 +87,15 @@ func NewSessionModel(title string, exercises []ExerciseData) SessionModel {
 
 	// Show the first exercise's fields and sets
 	m.loadCurrentSet()
+	return m
+}
+
+// NewBlankSession creates a session without exercises, which starts with the choice
+// of the first one from templates. More can be added while it runs.
+func NewBlankSession(title string, templates []api.ExerciseTemplate) SessionModel {
+	m := NewSessionModel(title, nil)
+	m.templates = templates
+	m.openPicker()
 	return m
 }
 
@@ -131,6 +143,10 @@ func (m SessionModel) Init() tea.Cmd {
 // Update handles messages
 func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var cmds []tea.Cmd
+
+	if m.picker != nil {
+		return m.updatePicker(msg)
+	}
 
 	switch msg := msg.(type) {
 	case tea.KeyMsg:
@@ -190,6 +206,13 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.addSet()
 			return m, nil // the key is not part of the new set's value
 
+		case "a":
+			// Add an exercise
+			if m.templates != nil {
+				m.openPicker()
+				return m, textinput.Blink
+			}
+
 		case "f":
 			// Finish workout
 			m.finished = true
@@ -210,6 +233,74 @@ func (m SessionModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	cmds = append(cmds, cmd)
 
 	return m, tea.Batch(cmds...)
+}
+
+// openPicker shows the choice of an exercise to add.
+func (m *SessionModel) openPicker() {
+	escHelp := "back to workout"
+	if len(m.exercises) == 0 {
+		escHelp = "cancel workout"
+	}
+	picker := exercise.NewPickerModel(m.templates, escHelp)
+	m.picker = &picker
+	if m.width > 0 {
+		m.passToPicker(tea.WindowSizeMsg{Width: m.width, Height: m.height})
+	}
+}
+
+// passToPicker updates the open picker with msg.
+func (m *SessionModel) passToPicker(msg tea.Msg) tea.Cmd {
+	model, cmd := m.picker.Update(msg)
+	picker := model.(exercise.SearchModel)
+	m.picker = &picker
+	return cmd
+}
+
+// updatePicker handles messages while the picker is open. A chosen exercise is
+// added and becomes the current one. Leaving the picker goes back to the workout,
+// or cancels it when it has no exercise to log.
+func (m SessionModel) updatePicker(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tickMsg:
+		return m, tickCmd()
+	case tea.WindowSizeMsg:
+		m.width = msg.Width
+		m.height = msg.Height
+	case tea.KeyMsg:
+		if msg.Type == tea.KeyCtrlC {
+			m.quitting = true
+			return m, tea.Quit
+		}
+	}
+
+	cmd := m.passToPicker(msg)
+	if !m.picker.Done() {
+		return m, cmd
+	}
+	selected := m.picker.Selected()
+	m.picker = nil
+	if selected != nil {
+		m.addExercise(*selected)
+	} else if len(m.exercises) == 0 {
+		m.quitting = true
+		return m, tea.Quit
+	}
+	return m, textinput.Blink
+}
+
+// addExercise adds an exercise with three empty sets and makes it the current one
+func (m *SessionModel) addExercise(template api.ExerciseTemplate) {
+	m.exercises = append(m.exercises, ExerciseData{
+		Template: template,
+		Sets: []SetData{
+			{SetType: api.SetTypeNormal},
+			{SetType: api.SetTypeNormal},
+			{SetType: api.SetTypeNormal},
+		},
+	})
+	m.currentExercise = len(m.exercises) - 1
+	m.currentSet = 0
+	m.loadCurrentSet()
 }
 
 // saveCurrentSet saves the current input to the set data. When a value cannot be
@@ -358,6 +449,9 @@ func (m SessionModel) View() string {
 	if m.finished {
 		return m.renderSummary()
 	}
+	if m.picker != nil {
+		return m.picker.View()
+	}
 
 	var b strings.Builder
 
@@ -386,6 +480,10 @@ func (m SessionModel) View() string {
 
 	// Help bar
 	b.WriteString("\n\n")
+	if m.templates != nil {
+		b.WriteString(common.HelpStyle.Render("a add exercise"))
+		b.WriteString("\n")
+	}
 	b.WriteString(common.HelpStyle.Render(
 		"tab switch field • enter save set • ↑↓ sets • ←→ exercises • n new set • f finish • esc quit"))
 
@@ -557,10 +655,10 @@ type SessionResult struct {
 	Finished  bool
 }
 
-// RunSession starts the interactive workout session. opts are added to the
-// program's options.
-func RunSession(title string, exercises []ExerciseData, opts ...tea.ProgramOption) (*SessionResult, error) {
-	return runModel(NewSessionModel(title, exercises), opts...)
+// RunBlankSession starts a session without exercises, with templates as in
+// NewBlankSession. opts are added to the program's options.
+func RunBlankSession(title string, templates []api.ExerciseTemplate, opts ...tea.ProgramOption) (*SessionResult, error) {
+	return runModel(NewBlankSession(title, templates), opts...)
 }
 
 // RunSessionFromRoutine starts a session from a routine, with types as in
