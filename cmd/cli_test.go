@@ -209,10 +209,7 @@ func respond(status int, body string) http.HandlerFunc {
 	}
 }
 
-// refusedURL returns a base URL that refuses every connection.
-func refusedURL(t *testing.T) string {
-	t.Helper()
-	server := httptest.NewServer(http.NotFoundHandler())
-	server.Close()
-	return server.URL
-}
+// refusedURL is a base URL that refuses every connection. No server can listen on
+// port 0: asking for it gives a free port instead. The port of a closed server is
+// no substitute, because the next server can get it and answer (HEV-552).
+const refusedURL = "http://127.0.0.1:0"

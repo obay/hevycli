@@ -388,10 +388,9 @@ func TestRequestError_BodyReadStaysNetwork(t *testing.T) {
 }
 
 func TestRequestError_Network(t *testing.T) {
-	srv := newJSONServer(t, nil)
-	url := srv.URL
-	srv.Close()
-	c := NewClient("k", WithBaseURL(url))
+	// No server can listen on port 0. The port of a closed server is free again,
+	// so another one can take it and answer (HEV-552).
+	c := NewClient("k", WithBaseURL("http://127.0.0.1:0"))
 
 	_, err := c.GetRoutineFolders(1, 10)
 	require.Error(t, err)

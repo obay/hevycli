@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -43,8 +42,6 @@ func TestWriteThatEndsInANetworkErrorSaysWhetherItMayBeSaved(t *testing.T) {
 		w.(http.Flusher).Flush()
 		panic(http.ErrAbortHandler)
 	})
-	refused := httptest.NewServer(http.NotFoundHandler())
-	refused.Close()
 
 	servers := []struct {
 		name string
@@ -53,7 +50,7 @@ func TestWriteThatEndsInANetworkErrorSaysWhetherItMayBeSaved(t *testing.T) {
 	}{
 		{"dropped before the answer", noAnswer.URL, true},
 		{"dropped inside the answer", halfAnswer.URL, true},
-		{"connection refused", refused.URL, false},
+		{"connection refused", refusedURL, false},
 	}
 	for _, command := range commands {
 		for _, server := range servers {

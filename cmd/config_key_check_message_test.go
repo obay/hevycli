@@ -47,11 +47,11 @@ func TestConfigSaysWhyTheKeyCheckFailed(t *testing.T) {
 	for _, command := range commands {
 		for _, check := range checks {
 			t.Run(command.name+"/"+check.name, func(t *testing.T) {
-				server := newFakeAPI(t, check.handler)
-				if check.handler == nil {
-					server.Close()
+				url := refusedURL
+				if check.handler != nil {
+					url = newFakeAPI(t, check.handler).URL
 				}
-				c := newCLI(t, server.URL)
+				c := newCLI(t, url)
 				c.stdin = command.stdin
 				before := readConfig(t, c)
 
