@@ -64,12 +64,12 @@ func NewSearchModel(client *api.Client) SearchModel {
 	ti.TextStyle = common.NormalItemStyle
 
 	l := list.New([]list.Item{}, exerciseDelegate(searchLayouts[0]), listWidth, listHeight)
-	l.Title = "Exercise Templates"
-	l.SetShowStatusBar(true)
+	// The search draws its own title and number of exercises above the list.
+	l.SetShowTitle(false)
+	l.SetShowStatusBar(false)
 	l.SetFilteringEnabled(false)
 	// The list's own help line names keys that type into the search field here.
 	l.SetShowHelp(false)
-	l.Styles.Title = common.TitleStyle
 
 	return SearchModel{
 		client:    client,
@@ -96,18 +96,16 @@ func exerciseDelegate(layout searchLayout) common.WideDelegate {
 // searchLayout says which parts of the screen show. The search box and one
 // exercise always do.
 type searchLayout struct {
-	listHeader bool // the list's own title and number of items
-	gaps       bool // the empty lines, and the list's page marker
-	count      bool // the number of exercises found
-	title      bool
-	details    bool // the muscle group and equipment below each exercise
-	help       bool
+	gaps    bool // the empty lines, and the list's page marker
+	count   bool // the number of exercises found
+	title   bool
+	details bool // the muscle group and equipment below each exercise
+	help    bool
 }
 
 // searchLayouts are the layouts from the highest to the lowest. Each leaves out
 // one more part, those that matter least first.
 var searchLayouts = []searchLayout{
-	{listHeader: true, gaps: true, count: true, title: true, details: true, help: true},
 	{gaps: true, count: true, title: true, details: true, help: true},
 	{count: true, title: true, details: true, help: true},
 	{title: true, details: true, help: true},
@@ -144,9 +142,6 @@ func (l searchLayout) minList() int {
 	if l.gaps {
 		lines++ // the page marker
 	}
-	if l.listHeader {
-		lines += 5 // the title and the number of items, with the empty lines below them
-	}
 	return lines
 }
 
@@ -167,8 +162,6 @@ func (m *SearchModel) fitTerminal() {
 		}
 	}
 
-	m.list.SetShowTitle(m.layout.listHeader)
-	m.list.SetShowStatusBar(m.layout.listHeader)
 	m.list.SetShowPagination(m.layout.gaps)
 	m.list.SetDelegate(exerciseDelegate(m.layout))
 	m.list.SetSize(
@@ -177,20 +170,11 @@ func (m *SearchModel) fitTerminal() {
 	m.markCutListLines()
 }
 
-// markCutListLines makes the list end its number of items and its "No items" lines
-// in "…" where the terminal is too narrow for them: the list itself does not fit
-// them to its width.
+// markCutListLines makes the list end its "No items." line in "…" where the
+// terminal is too narrow for it: the list itself does not fit it to its width.
 func (m *SearchModel) markCutListLines() {
-	defaults := list.DefaultStyles()
-	indent := defaults.StatusBar.GetPaddingLeft()
-	if m.width > 0 {
-		indent = min(indent, m.width-1) // leave a column for the "…"
-	}
 	width := m.width
-	room := width - indent // 0 or less only in a terminal with no size
-	m.list.Styles.StatusBar = defaults.StatusBar.PaddingLeft(indent).
-		Transform(func(line string) string { return common.CutLine(line, room) })
-	m.list.Styles.NoItems = defaults.NoItems.
+	m.list.Styles.NoItems = list.DefaultStyles().NoItems.
 		Transform(func(line string) string { return common.CutLine(line, width) })
 }
 
