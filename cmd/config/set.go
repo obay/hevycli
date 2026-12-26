@@ -55,8 +55,8 @@ func init() {
 }
 
 func runSet(cmd *cobra.Command, args []string) error {
-	// Locate and load the file before prompting, so a failure does not cost
-	// the user the answers they typed.
+	// Locate, load and check the file before prompting, so a failure does not
+	// cost the user the answers they typed.
 	cfgPath, err := writableConfigFile(cmd)
 	if err != nil {
 		return err
@@ -75,6 +75,12 @@ func runSet(cmd *cobra.Command, args []string) error {
 			return cmdutil.InvalidInput(err)
 		}
 		return err
+	}
+
+	if len(args) < 2 {
+		if err := config.CheckWritable(cfgPath); err != nil {
+			return fmt.Errorf("failed to save config: %w", err)
+		}
 	}
 
 	var key, value string

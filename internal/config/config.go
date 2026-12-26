@@ -338,6 +338,46 @@ func SaveTo(cfg *Config, path string) error {
 	return nil
 }
 
+// CheckWritable returns an error if SaveTo could not write the file at path. It
+// leaves nothing behind and does not change the file, so it can run before the
+// user is asked for anything. SaveTo can still fail afterwards.
+func CheckWritable(path string) error {
+	// Without O_CREATE and O_TRUNC, opening the file does not change it.
+	f, err := os.OpenFile(path, os.O_WRONLY, 0)
+	if err == nil {
+		return f.Close()
+	}
+	if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("failed to write config file: %w", err)
+	}
+	// SaveTo creates the target of a link to a missing file. Which directory
+	// that is in is not worked out here: SaveTo reports it if it fails.
+	if _, err := os.Lstat(path); err == nil {
+		return nil
+	}
+
+	// SaveTo creates the file and any missing directories, so the closest
+	// directory that exists has to accept a new entry. Only trying tells that
+	// on every system: permission bits leave out ACLs and read-only disks.
+	missing, dir := path, filepath.Dir(path)
+	for dir != filepath.Dir(dir) {
+		if _, err := os.Lstat(dir); !errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		missing, dir = dir, filepath.Dir(dir)
+	}
+	probe, err := os.MkdirTemp(dir, ".hevycli-check-")
+	if err == nil {
+		return os.Remove(probe)
+	}
+	// Name what SaveTo would create, not the probe.
+	var pathErr *os.PathError
+	if errors.As(err, &pathErr) {
+		err = pathErr.Err
+	}
+	return fmt.Errorf("failed to create %s: %w", missing, err)
+}
+
 // writePrivate replaces the content of the file at path and leaves it readable
 // and writable by its owner only. os.WriteFile applies its mode only to a file
 // it creates, so an existing file would keep looser permissions. The mode
