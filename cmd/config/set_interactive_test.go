@@ -179,3 +179,86 @@ func TestInteractiveConfigSetWithOnlyAnUnknownKeyFailsBeforePrompting(t *testing
 		})
 	}
 }
+
+// HEV-400: Enter at the empty prompt saved an empty value over the existing one.
+func TestInteractiveConfigSetWithAnEmptyAnswerChangesNothing(t *testing.T) {
+	const before = "api:\n  key: saved-key\ndisplay:\n  date_format: 02/01/2006\n  time_format: 3PM\n"
+	tests := []struct {
+		name   string
+		args   []string
+		choice string // picked in the list of keys; empty when args name the key
+		typed  string
+		want   string
+	}{
+		{"api-key", []string{"api-key"}, "", "", "api-key"},
+		{"apikey", []string{"apikey"}, "", "", "api-key"},
+		{"key", []string{"key"}, "", "", "api-key"},
+		{"api-key picked in the list", nil, "api-key", "", "api-key"},
+		{"api-key with only spaces", []string{"api-key"}, "", "  ", "api-key"},
+		{"date-format", []string{"date-format"}, "", "", "date-format"},
+		{"date-format picked in the list", nil, "date-format", "", "date-format"},
+		{"time-format", []string{"time-format"}, "", "", "time-format"},
+		{"time-format picked in the list", nil, "time-format", "", "time-format"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			validate := validateKey
+			t.Cleanup(func() { validateKey = validate })
+			validateKey = false // no request to the Hevy API
+			path := filepath.Join(home, ".hevycli", "config.yaml")
+			require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+			require.NoError(t, os.WriteFile(path, []byte(before), 0o600))
+			var choices []string
+			if tt.choice != "" {
+				choices = []string{tt.choice}
+			}
+			answerPrompts(t, tt.typed, choices...)
+
+			err := setCmd.RunE(setCmd, tt.args)
+
+			assert.ErrorContains(t, err, "no value entered for "+tt.want)
+			var coded interface{ Code() string }
+			if assert.ErrorAs(t, err, &coded) {
+				assert.Equal(t, "INVALID_INPUT", coded.Code())
+			}
+			after, err := os.ReadFile(path)
+			require.NoError(t, err)
+			assert.Equal(t, before, string(after), "the config file should not change")
+		})
+	}
+}
+
+// An empty base URL is an answer: it means the default address.
+func TestInteractiveConfigSetWithAnEmptyBaseURLRestoresTheDefault(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".hevycli", "config.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	require.NoError(t, os.WriteFile(path, []byte("api:\n  base_url: http://localhost:8080\n"), 0o600))
+	answerPrompts(t, "")
+
+	require.NoError(t, setCmd.RunE(setCmd, []string{"base-url"}))
+
+	saved, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.NotContains(t, string(saved), "localhost")
+}
+
+// An empty argument is not an empty answer: it is how to clear the saved key.
+func TestConfigSetWithAnEmptyAPIKeyArgumentClearsTheKey(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	path := filepath.Join(home, ".hevycli", "config.yaml")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o700))
+	require.NoError(t, os.WriteFile(path, []byte("api:\n  key: saved-key\n"), 0o600))
+	shown := answerPrompts(t, "")
+
+	require.NoError(t, setCmd.RunE(setCmd, []string{"api-key", ""}))
+
+	assert.Empty(t, *shown)
+	saved, err := os.ReadFile(path)
+	require.NoError(t, err)
+	assert.NotContains(t, string(saved), "saved-key")
+}
