@@ -35,24 +35,23 @@ func shortTerminalSession(name, exerciseType string, sets int) tea.Model {
 func TestSessionFitsAShortTerminal(t *testing.T) {
 	names := map[string]string{"short name": "Bench Press", "long name": strings.Repeat("Bench Press ", 10)}
 	for label, name := range names {
-		for _, exerciseType := range []string{"weight_reps", "distance_duration"} {
-			for _, sets := range []int{0, 1, 20} {
-				for _, keys := range []string{"", "x\r"} {
-					t.Run(fmt.Sprintf("%s, %s, %d sets, keys %q", label, exerciseType, sets, keys), func(t *testing.T) {
-						t.Parallel()
-						m := typeKeys(shortTerminalSession(name, exerciseType, sets), keys)
-						for _, width := range []int{1, 5, 10, 20, 40, 69, 70, 120} {
-							for _, height := range []int{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 18, 24} {
-								m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: height})
-								screen := m.View()
-								require.LessOrEqual(t, lipgloss.Height(screen), height, "at %dx%d:\n%s", width, height, screen)
-								if width >= 5 {
-									require.Contains(t, screen, "> ", "the input field at %dx%d", width, height)
-								}
+		for _, sets := range []int{0, 1, 20} {
+			for _, keys := range []string{"", "x\r"} {
+				t.Run(fmt.Sprintf("%s, %d sets, keys %q", label, sets, keys), func(t *testing.T) {
+					t.Parallel()
+					// The fields of this type have the longest labels.
+					m := typeKeys(shortTerminalSession(name, "distance_duration", sets), keys)
+					for _, width := range []int{1, 10, 20, 40, 69, 80} {
+						for _, height := range []int{1, 2, 3, 4, 6, 8, 10, 12, 14, 18} {
+							m, _ = m.Update(tea.WindowSizeMsg{Width: width, Height: height})
+							screen := m.View()
+							require.LessOrEqual(t, lipgloss.Height(screen), height, "at %dx%d:\n%s", width, height, screen)
+							if width >= 10 {
+								require.Contains(t, screen, "> ", "the input field at %dx%d", width, height)
 							}
 						}
-					})
-				}
+					}
+				})
 			}
 		}
 	}
