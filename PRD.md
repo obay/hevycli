@@ -418,12 +418,14 @@ On hevycli itself, without a command:
 hevycli config init
 
 # Show current configuration
-hevycli config show
+hevycli config show [flags]
+  --show-secrets     Show sensitive values like the API key
 
 # Set configuration value
 hevycli config set api-key <key>
 hevycli config set default-output json
 hevycli config set units metric|imperial
+  --validate         Validate the API key before saving, for api-key only (default: true)
 ```
 
 ### 6.3 Workout Commands
@@ -463,6 +465,9 @@ hevycli workout start [flags]
 hevycli workout events [flags]
   --since string     Events since date (YYYY-MM-DD)
   --type string      Filter by event type: updated, deleted
+  --limit int        Fetch one page: events per page, 1-10 (default: 10)
+  --page int         Fetch one page: page number (default: 1)
+  --all              Fetch every event
 ```
 
 ### 6.4 Routine Commands
@@ -470,7 +475,10 @@ hevycli workout events [flags]
 ```bash
 # List routines
 hevycli routine list [flags]
-  --folder int       Filter by folder ID
+  --limit int        Fetch one page: routines per page, 1-10 (default: 10)
+  --page int         Fetch one page: page number (default: 1)
+  --all              Fetch every routine
+  --folder int       Fetch every routine in the folder with this ID
 
 # Get single routine
 hevycli routine get <routine-id>
@@ -506,13 +514,28 @@ hevycli exercise get <exercise-id>
 hevycli exercise search <query> [flags]
   --muscle string    Filter by muscle group
   --equipment string Filter by equipment type
+  --limit int        Maximum number of results (default: 20)
+
+# Browse and search exercises interactively (TUI)
+hevycli exercise interactive
+
+# Create custom exercise from a JSON file or from flags
+hevycli exercise create [flags]
+  --file string      JSON file with exercise data
+  --title string     Exercise title (required without --file)
+  --muscle string    Primary muscle group (required without --file)
+  --type string      Exercise type (default: weight_reps)
+  --equipment string Equipment category (default: none)
 ```
 
 ### 6.6 Folder Commands
 
 ```bash
 # List routine folders
-hevycli folder list
+hevycli folder list [flags]
+  --limit int        Fetch one page: folders per page, 1-10 (default: 10)
+  --page int         Fetch one page: page number (default: 1)
+  --all              Fetch every folder
 
 # Get folder details
 hevycli folder get <folder-id>
@@ -537,6 +560,16 @@ hevycli stats progress <exercise-name> [flags]
 hevycli stats records [flags]
   --exercise string  Filter by exercise
   --limit int        Number of records to show
+```
+
+### 6.8 Other Commands
+
+```bash
+# Print the version number
+hevycli version
+
+# Generate a completion script for bash, zsh, fish or powershell
+hevycli completion <shell>
 ```
 
 ---
