@@ -541,12 +541,36 @@ func (m SessionModel) View() string {
 
 	// Help bar
 	b.WriteString("\n\n")
-	help := "tab field • enter save • ↑↓ set • ←→ exercise • n new set • f finish • esc quit"
+	keys := []string{"tab field", "enter save", "↑↓ set", "←→ exercise", "n new set", "f finish", "esc quit"}
 	if m.templates != nil {
-		help = "a add exercise\n" + help // one block: the help style puts an empty line above each
+		keys = append([]string{"a add exercise"}, keys...)
 	}
-	b.WriteString(common.HelpStyle.Render(help))
+	b.WriteString(common.HelpStyle.Render(joinHelp(keys, m.width)))
 
+	return b.String()
+}
+
+// joinHelp joins the keys of a help bar into lines of at most width columns, because
+// Bubble Tea cuts longer ones. It breaks only between keys, so that each stays beside
+// what it does. A width of 0 means that the terminal has no known size: one line.
+func joinHelp(keys []string, width int) string {
+	const separator = " • "
+	var b strings.Builder
+	lineWidth := 0
+	for i, key := range keys {
+		keyWidth := lipgloss.Width(key)
+		switch {
+		case i == 0:
+		case width > 0 && lineWidth+lipgloss.Width(separator)+keyWidth > width:
+			b.WriteString("\n")
+			lineWidth = 0
+		default:
+			b.WriteString(separator)
+			lineWidth += lipgloss.Width(separator)
+		}
+		b.WriteString(key)
+		lineWidth += keyWidth
+	}
 	return b.String()
 }
 
