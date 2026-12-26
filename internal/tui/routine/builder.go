@@ -738,7 +738,7 @@ func (m BuilderModel) renderInput(label string, input textinput.Model) string {
 	if m.besideLabel(label) {
 		return label + input.View()
 	}
-	return strings.TrimSpace(label) + "\n" + input.View()
+	return m.wrap(lipgloss.NewStyle(), strings.TrimSpace(label)) + "\n" + input.View()
 }
 
 func (m BuilderModel) renderTitleMode() string {
