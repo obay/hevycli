@@ -213,3 +213,30 @@ func TestTableModelSearchTypesKeyNames(t *testing.T) {
 		})
 	}
 }
+
+// HEV-369: the help line names the keys that work now. In the search box, q and /
+// type, the arrows do nothing, and enter and esc only leave the box.
+func TestTableModelHelpNamesWorkingKeys(t *testing.T) {
+	const tableHelp = "↑/↓ navigate • enter select • / search • esc clear/quit • q quit"
+	const searchHelp = "type to search • enter/esc back to table • ctrl+c quit"
+	helpLine := func(m tea.Model) string {
+		lines := strings.Split(strings.TrimSpace(m.View()), "\n")
+		return strings.TrimSpace(lines[len(lines)-1])
+	}
+
+	for _, leave := range []tea.KeyType{tea.KeyEnter, tea.KeyEsc} {
+		t.Run(leave.String(), func(t *testing.T) {
+			var m tea.Model = NewTableModel(nil)
+			m, _ = m.Update(tableExercisesLoadedMsg{exercises: []api.ExerciseTemplate{{ID: "T1", Title: "Squat"}}})
+			assert.Equal(t, tableHelp, helpLine(m))
+
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("/")})
+			assert.Equal(t, searchHelp, helpLine(m), "the search box is empty")
+			m, _ = m.Update(tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("squat")})
+			assert.Equal(t, searchHelp, helpLine(m), "the search box has text")
+
+			m, _ = m.Update(tea.KeyMsg{Type: leave})
+			assert.Equal(t, tableHelp, helpLine(m), "back in the table")
+		})
+	}
+}
