@@ -842,6 +842,64 @@ func TestSessionAlwaysShowsTheCurrentSet(t *testing.T) {
 	}
 }
 
+// hiddenSets is a line of the exercise detail that counts the sets not shown.
+var hiddenSets = regexp.MustCompile(`([↑↓]) (\d+) more\b`)
+
+// HEV-528: the sets table shows at most 7 sets, fewer in a low or narrow terminal, and
+// nothing said that there were others. It counts the sets above and below it, in the
+// order of the screen, without making the screen higher than the terminal.
+func TestSessionCountsTheSetsNotShown(t *testing.T) {
+	templates := []api.ExerciseTemplate{{Title: "Exercise", Type: "weight_reps"}}
+	sizes := []tea.WindowSizeMsg{{Width: 80, Height: 24}, {Width: 45, Height: 24}, {Width: 30, Height: 24}, {Width: 80, Height: 20}, {}}
+	for _, size := range sizes {
+		for _, total := range []int{0, 1, 7, 8, 20} {
+			for _, keys := range []string{"", "x\r"} { // with an input error the table has less room
+				t.Run(fmt.Sprintf("%d sets at %dx%d, keys %q", total, size.Width, size.Height, keys), func(t *testing.T) {
+					for current := 1; current <= max(1, total); current++ {
+						session := NewSessionModel("Workout", []ExerciseData{{
+							Template: templates[0],
+							Sets:     slices.Repeat([]SetData{{SetType: api.SetTypeNormal}}, total),
+						}})
+						session.templates = templates // for the longest help bar
+						m, _ := tea.Model(session).Update(size)
+						for i := 1; i < current; i++ {
+							m, _ = m.Update(tea.KeyMsg{Type: tea.KeyDown})
+						}
+						screen := typeKeys(m, keys).View()
+						if size.Height > 0 {
+							require.LessOrEqual(t, lipgloss.Height(screen), size.Height, "the screen must not be higher than the terminal:\n%s", screen)
+						}
+
+						var got, want []string // the counts, with the sets between them
+						for _, line := range strings.Split(screen, "\n") {
+							if row := hiddenSets.FindString(line); row != "" {
+								got = append(got, row)
+							} else if row := setRow.FindStringSubmatch(line); row != nil {
+								got = append(got, row[1])
+							}
+						}
+
+						shown, _ := shownSets(screen)
+						if total > 0 {
+							require.Contains(t, shown, strconv.Itoa(current), "the current set:\n%s", screen)
+							first, _ := strconv.Atoi(shown[0])
+							last, _ := strconv.Atoi(shown[len(shown)-1])
+							if first > 1 {
+								want = append(want, fmt.Sprintf("↑ %d more", first-1))
+							}
+							want = append(want, shown...)
+							if last < total {
+								want = append(want, fmt.Sprintf("↓ %d more", total-last))
+							}
+						}
+						require.Equal(t, want, got, "at set %d of %d:\n%s", current, total, screen)
+					}
+				})
+			}
+		}
+	}
+}
+
 // longListSession starts a session on n exercises named "Exercise 1" and so on, each
 // with one set. With templates it can also add exercises, which takes more help.
 func longListSession(n int, templates []api.ExerciseTemplate) tea.Model {
