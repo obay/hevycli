@@ -474,8 +474,13 @@ func (m *SessionModel) updateSetsTable() {
 	// before the columns change.
 	m.setsTable.SetRows(nil)
 	m.setsTable.SetColumns(columns)
-	m.setsTable.SetRows(rows)
-	m.setsTable.SetCursor(m.currentSet)
+
+	// The table gets only the sets that fit, with the current one in the middle where
+	// possible: SetCursor does not scroll, so a set further down would not be shown.
+	height := m.setsTable.Height()
+	first := max(0, min(m.currentSet-height/2, len(rows)-height))
+	m.setsTable.SetRows(rows[first:min(first+height, len(rows))])
+	m.setsTable.SetCursor(m.currentSet - first)
 }
 
 // moveToNextSet moves to the next incomplete set or exercise
