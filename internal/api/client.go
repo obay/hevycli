@@ -134,7 +134,7 @@ func (c *Client) GetWorkout(id string) (*Workout, error) {
 	var result Workout
 	resp, err := c.httpClient.R().
 		SetResult(&result).
-		Get("/workouts/" + id)
+		Get("/workouts/" + url.PathEscape(id))
 
 	if err != nil {
 		return nil, requestError("fetch workout", err)
@@ -210,7 +210,7 @@ func (c *Client) GetRoutine(id string) (*Routine, error) {
 	}
 	resp, err := c.httpClient.R().
 		SetResult(&result).
-		Get("/routines/" + id)
+		Get("/routines/" + url.PathEscape(id))
 
 	if err != nil {
 		return nil, requestError("fetch routine", err)
@@ -352,7 +352,7 @@ func (c *Client) UpdateWorkout(id string, req *UpdateWorkoutRequest) (*Workout, 
 	resp, err := c.httpClient.R().
 		SetBody(req).
 		SetResult(&result).
-		Put("/workouts/" + id)
+		Put("/workouts/" + url.PathEscape(id))
 
 	if err != nil {
 		return nil, requestError("update workout", err)
@@ -400,7 +400,7 @@ func (c *Client) UpdateRoutine(id string, req *UpdateRoutineRequest) (*Routine, 
 	resp, err := c.httpClient.R().
 		SetBody(req).
 		SetResult(&result).
-		Put("/routines/" + id)
+		Put("/routines/" + url.PathEscape(id))
 
 	if err != nil {
 		return nil, requestError("update routine", err)
