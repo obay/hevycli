@@ -385,8 +385,12 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		}
 
 	case "up", "down":
-		if m.mode == ModeAddExercise {
-			var cmd tea.Cmd
+		var cmd tea.Cmd
+		switch m.mode {
+		case ModeExerciseList:
+			m.exerciseList, cmd = m.exerciseList.Update(msg)
+			return m, cmd
+		case ModeAddExercise:
 			m.templateList, cmd = m.templateList.Update(msg)
 			return m, cmd
 		}
@@ -538,13 +542,17 @@ func (m *BuilderModel) updateTemplateList() {
 	m.templateList.SetItems(items)
 }
 
-// updateExerciseList updates the exercise list items
+// updateExerciseList updates the exercise list items and keeps the selected
+// position. If that is past the new end, it selects the last exercise: the list
+// itself would stay past its end or jump to the top of the page before
 func (m *BuilderModel) updateExerciseList() {
 	items := make([]list.Item, len(m.exercises))
 	for i, ex := range m.exercises {
 		items[i] = exerciseListItem{exercise: ex, index: i}
 	}
+	selected := m.exerciseList.Index()
 	m.exerciseList.SetItems(items)
+	m.exerciseList.Select(max(0, min(selected, len(items)-1)))
 }
 
 // View renders the model
@@ -623,7 +631,7 @@ func (m BuilderModel) renderExerciseListMode() string {
 	// Help
 	help := "[a] add exercise"
 	if len(m.exercises) > 0 {
-		help += " • [enter] edit • [d] delete • [s] save routine"
+		help = "↑/↓ navigate • " + help + " • [enter] edit • [d] delete • [s] save routine"
 	}
 	help += " • [esc] back"
 	b.WriteString(common.HelpStyle.Render(help))
