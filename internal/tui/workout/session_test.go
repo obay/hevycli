@@ -327,6 +327,61 @@ func TestSessionSavesACorrectionAfterASaveThatStaysOnTheSet(t *testing.T) {
 	})
 }
 
+// newSessionWithoutSets starts a session from a routine whose first exercise has no
+// sets.
+func newSessionWithoutSets() tea.Model {
+	var m tea.Model = NewSessionFromRoutine(&api.Routine{Title: "Push", Exercises: []api.Exercise{
+		{Title: "Bench press"},
+		{Title: "Squat", Sets: []api.Set{{SetType: api.SetTypeNormal}}},
+	}}, nil)
+	m, _ = m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
+	return m
+}
+
+// HEV-450: values typed for an exercise without sets become its first set.
+func TestSessionSavesTypedValuesForAnExerciseWithoutSets(t *testing.T) {
+	tests := []struct {
+		name     string
+		key      tea.KeyMsg
+		wantSets int
+	}{
+		{"enter", tea.KeyMsg{Type: tea.KeyEnter}, 1},
+		{"right", tea.KeyMsg{Type: tea.KeyRight}, 1},
+		{"f", tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("f")}, 1},
+		{"n", tea.KeyMsg{Type: tea.KeyRunes, Runes: []rune("n")}, 2}, // and an empty one
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			m, _ := typeKeys(newSessionWithoutSets(), "60\t8").Update(tt.key)
+
+			ex := m.(SessionModel).GetExercises()[0]
+			if !assert.Len(t, ex.Sets, tt.wantSets) {
+				return
+			}
+			weight, reps := 60.0, 8
+			assert.Equal(t, SetData{Weight: &weight, Reps: &reps, SetType: api.SetTypeNormal, Complete: true}, ex.Sets[0])
+			assert.Equal(t, tt.wantSets == 1, ex.Done)
+		})
+	}
+}
+
+// HEV-450: a value that cannot be read is reported there too, and adds no set.
+func TestSessionRefusesAnUnreadableValueForAnExerciseWithoutSets(t *testing.T) {
+	m := typeKeys(newSessionWithoutSets(), "60,5\r")
+
+	assert.Contains(t, m.View(), "Cannot read weight")
+	assert.Contains(t, m.View(), "60,5")
+	assert.Empty(t, m.(SessionModel).GetExercises()[0].Sets)
+}
+
+// HEV-450: an exercise without sets gets none when no value was typed for it.
+func TestSessionAddsNoSetWithoutAValue(t *testing.T) {
+	for _, keys := range []string{"\r", " \r", "f", " f"} {
+		m := typeKeys(newSessionWithoutSets(), keys)
+		assert.Empty(t, m.(SessionModel).GetExercises()[0].Sets, "%q", keys)
+	}
+}
+
 // HEV-389: several letters can arrive as one message, and text that spells a key's
 // name is not that key. It goes into the focused field like any other text.
 func TestSessionTypedKeyNamesAreNotKeys(t *testing.T) {
