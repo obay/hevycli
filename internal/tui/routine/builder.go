@@ -83,7 +83,8 @@ type BuilderModel struct {
 	editErr        error // why the edit screen refused its input
 	loading        bool  // the exercise templates are being fetched
 	saving         bool  // the create request is running
-	err            error
+	err            error // the failure shown on screen
+	failure        error // the last failed load or save, until a save works
 	saved          bool
 	createdRoutine *api.Routine
 	quitting       bool
@@ -258,6 +259,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case routineCreatedMsg:
 		m.createdRoutine = msg.routine
+		m.failure = nil
 		m.saved = true
 		m.saving = false
 		m.quitting = true
@@ -265,6 +267,7 @@ func (m BuilderModel) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 	case errMsg:
 		m.err = msg.err
+		m.failure = msg.err
 		m.loading = false
 		m.saving = false
 	}
@@ -726,7 +729,9 @@ var errLeftDuringSave = errors.New("stopped while saving: the routine may have b
 
 // Run starts the interactive routine builder. opts are added to the program's
 // options. It returns no routine and no error if the user leaves without saving,
-// and errLeftDuringSave if they leave while the routine is being saved.
+// and errLeftDuringSave if they leave while the routine is being saved. If
+// loading the exercises or saving the routine failed and no later save worked, it
+// returns that error once the user leaves.
 func Run(client *api.Client, opts ...tea.ProgramOption) (*api.Routine, error) {
 	model := NewBuilderModel(client)
 	p := tea.NewProgram(model, append([]tea.ProgramOption{tea.WithAltScreen()}, opts...)...)
@@ -744,6 +749,9 @@ func Run(client *api.Client, opts ...tea.ProgramOption) (*api.Routine, error) {
 		return nil, err
 	}
 	if ok {
+		if m.failure != nil {
+			return nil, m.failure
+		}
 		return m.CreatedRoutine(), nil
 	}
 
