@@ -349,8 +349,10 @@ func (m BuilderModel) handleKeyPress(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 			m.filterTemplates()
 		case ModeEditSets:
 			m.editErr = nil
-			m.mode = ModeAddExercise
-			m.templateSearch.Focus()
+			m.mode = ModeExerciseList
+			m.setsInput.Blur()
+			m.restInput.Blur()
+			m.notesInput.Blur()
 		case ModeConfirm:
 			// Only a failed save can leave an error here, and it ends with the screen.
 			m.err = nil
