@@ -3,6 +3,7 @@ package routine
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -257,6 +258,47 @@ func TestBuilderShowsNoFewerExercisesInATallerTerminal(t *testing.T) {
 						before = shown
 					}
 					assert.Positive(t, before, "exercises at 60 rows")
+				})
+			}
+		}
+	}
+}
+
+// HEV-601: the last page of a list held only the exercises left over from the pages
+// before it, so with one more exercise on each page it could show fewer.
+func TestBuilderShowsNoFewerExercisesOnTheLastPageInATallerTerminal(t *testing.T) {
+	screens := []struct {
+		name string
+		open func(m tea.Model, total int) tea.Model
+	}{
+		{"exercise list", func(m tea.Model, total int) tea.Model { return press(m, tea.KeyDown, total) }},
+		{"add exercise", func(m tea.Model, total int) tea.Model {
+			return press(typeText(m, "a"), tea.KeyDown, total)
+		}},
+	}
+	for _, screen := range screens {
+		for _, total := range []int{3, 4, 5, 8, 30} {
+			titles := make([]string, total)
+			for i := range titles {
+				titles[i] = fmt.Sprintf("Row%02d", i+1)
+			}
+			for _, width := range []int{14, 20, 80} {
+				t.Run(fmt.Sprintf("%s with %d exercises at %d columns", screen.name, total, width), func(t *testing.T) {
+					t.Parallel()
+					m := screen.open(builderWithExercises(t, titles...), total)
+					before := 0
+					for height := 1; height <= 60; height++ {
+						view := resized(m, tea.WindowSizeMsg{Width: width, Height: height}).View()
+						shown := regexp.MustCompile(`Row\d+`).FindAllString(view, -1)
+						assert.GreaterOrEqual(t, len(shown), before, "exercises at %d rows:\n%s", height, view)
+						assert.Equal(t, titles[total-len(shown):], shown, "the last exercises, in order, at %d rows", height)
+						assert.Regexp(t, fmt.Sprintf(`(?m)^(\d+\. )?Row%02d`, total), view, "the selected exercise, not indented, at %d rows", height)
+						assert.LessOrEqual(t, lipgloss.Height(view), height, "rows of the screen")
+						if strings.Contains(view, " items") {
+							assert.Contains(t, view, fmt.Sprintf(" %d items", total))
+						}
+						before = len(shown)
+					}
 				})
 			}
 		}
