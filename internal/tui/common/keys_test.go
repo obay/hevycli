@@ -13,11 +13,21 @@ func TestIsKeyName(t *testing.T) {
 		// Spellings that Bubble Tea does not print.
 		"space", "escape", "return", "del", "ins", "pageup", "pagedown", "pgdn",
 		"Esc", "ENTER", "PgDown", "Ctrl+C", "alt+space", "ctrl+space", "shift+a", "shift+enter",
-		"ctrl+alt+d", "control+c", "option+a", "cmd+s", "command+s", "meta+d", "super+d", "alt++",
+		"ctrl+alt+d", "control+c", "option+a", "cmd+s", "command+s", "meta+d", "super+d", "alt++", "alt+ ",
+		// Other names, on keyboards of a PC or a Mac.
+		"spacebar", "space bar", "capslock", "caps lock", "Caps_Lock", "numlock", "scroll lock",
+		"print screen", "prtsc", "pause", "break", "menu", "back space", "bksp", "backtab",
+		"page up", "page-down", "pgdown", "pg dn", "up arrow", "arrow left", "ArrowDown",
+		// Other modifiers, other ways to join them, and modifiers on their own.
+		"win+d", "windows+d", "opt+a", "ctl+c", "hyper+a", "fn+d", "fn+page down",
+		"ctrl-d", "shift-tab", "ctrl-alt-del", "Ctrl + D", "ctrl d", "ctrl_c", "alt--", "alt+-",
+		"ctrl", "Shift", "alt", "option", "cmd", "win",
 	} {
 		assert.True(t, IsKeyName(name), name)
 	}
-	for _, text := range []string{"", "d", "dd", "JJ", "Jd", "f21", "runes", "spaces", "alt", "alt+", "alt+dd", "d+d", "+"} {
+	for _, text := range []string{"", "d", "dd", "JJ", "Jd", "f21", "runes", "spaces", "alt+", "alt+dd", "d+d", "+",
+		"  ", "-", "d-d", "a d", "ctrl-", "win+dd", "fn", "sad", "page", "arrow", "ctrld", "60-n",
+	} {
 		assert.False(t, IsKeyName(text), text)
 	}
 }
