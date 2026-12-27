@@ -6,6 +6,7 @@ Changes that people and scripts using hevycli need to know about. The generated 
 
 - **`--since` and `--until` use local days.** `workout list --since`/`--until` and `workout events --since` now start at midnight in your time zone, and `--until` includes the whole local day. Before, they meant UTC days, so a workout near midnight could be missing from the day it is listed under. If a script asks for one day more on each side to work around this, remove that.
 - **`routine get` shows the weight and reps of each set,** or the rep range, in table and plain output. Before, it showed only the set number and type. In plain output, each set line now has two more fields: `1|normal|60.0 kg|8-12`. JSON output is unchanged.
+- **JSON output has an exercise's separate notes.** Workout and routine exercises now have `pinned_notes`, a list of notes with `id`, `content` and `created_at`. It is left out when there are none. `notes` is still there, with all of them joined into one string. If a script edits `notes` in the output of `get` and sends it with `update`, change it to edit `pinned_notes`, or to remove `pinned_notes` from the exercise. Hevy ignores `notes` when `pinned_notes` is sent, so the edit would be lost without an error.
 
 ## v0.4.2
 

@@ -45,38 +45,29 @@ func (w *Workout) TotalSets() int {
 
 // Exercise represents an exercise within a workout or routine.
 type Exercise struct {
-	Index              int    `json:"index"`
-	Title              string `json:"title"`
-	Notes              string `json:"notes,omitempty"`
-	ExerciseTemplateID string `json:"exercise_template_id"`
-	SupersetID         *int   `json:"superset_id,omitempty"`
+	Index int    `json:"index"`
+	Title string `json:"title"`
+	// Notes is deprecated by the API: it is all PinnedNotes joined into one
+	// string.
+	Notes string `json:"notes,omitempty"`
+	// PinnedNotes are the separate notes, oldest first. They must survive a
+	// get-edit-update round trip, because Notes alone would merge them into one.
+	PinnedNotes        []ExerciseNote `json:"pinned_notes,omitempty"`
+	ExerciseTemplateID string         `json:"exercise_template_id"`
+	SupersetID         *int           `json:"superset_id,omitempty"`
 	// RestSeconds is only returned for routine exercises. It must survive a
 	// get-edit-update round trip, because routine updates replace the whole
 	// routine.
 	RestSeconds *int  `json:"rest_seconds,omitempty"`
 	Sets        []Set `json:"sets"`
-	// PinnedNotes are the separate notes, in order; Notes joins them into one
-	// string. They are read from the API but not printed as JSON.
-	PinnedNotes []ExerciseNote `json:"-"`
 }
 
-// ExerciseNote is one note on an exercise in a workout or routine
+// ExerciseNote is one note on an exercise in a workout or routine. The API
+// recreates notes with new IDs on every update of the workout or routine.
 type ExerciseNote struct {
-	Content string `json:"content"`
-}
-
-// UnmarshalJSON also reads pinned_notes, which the JSON output leaves out.
-func (e *Exercise) UnmarshalJSON(data []byte) error {
-	type plain Exercise // a defined type, so this UnmarshalJSON is not called again
-	aux := struct {
-		*plain
-		PinnedNotes []ExerciseNote `json:"pinned_notes"`
-	}{plain: (*plain)(e)}
-	if err := json.Unmarshal(data, &aux); err != nil {
-		return err
-	}
-	e.PinnedNotes = aux.PinnedNotes
-	return nil
+	ID        string    `json:"id"`
+	Content   string    `json:"content"`
+	CreatedAt time.Time `json:"created_at,omitzero"`
 }
 
 // Set represents a single set of an exercise
