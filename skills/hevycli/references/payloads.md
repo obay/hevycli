@@ -89,7 +89,7 @@ Which value fields to fill depends on the template's exercise type (see `exercis
 | `distance_duration` | `distance_meters` (integer), `duration_seconds` |
 | `short_distance_weight` | `distance_meters`, `weight_kg` |
 
-Optional on workout sets: `rpe` (6–10, half steps), `custom_metric`.
+Optional on workout sets: `rpe` (one of 6, 7, 7.5, 8, 8.5, 9, 9.5, 10; Hevy does not accept 6.5), `custom_metric`.
 
 Units: `weight_kg` is kilograms even for imperial users. 225 lb → 102.06 kg. Round to two decimals.
 
@@ -107,7 +107,7 @@ File form: `{"exercise": {"title": "...", "exercise_type": "weight_reps", "muscl
 Muscle groups: chest, shoulders, biceps, triceps, forearms, lats, upper_back, traps, lower_back, abdominals, quadriceps, hamstrings, glutes, calves, abductors, adductors, cardio, neck, full_body, other.
 Equipment: none, barbell, dumbbell, kettlebell, machine, plate, resistance_band, suspension, other.
 
-Search first - creating a duplicate of a built-in exercise splits the user's history.
+Search first, with a short query too (see "Exercise names" in `SKILL.md`): creating a duplicate of a built-in exercise splits the user's history.
 
 ## Converting a `workout get` response into an update payload
 

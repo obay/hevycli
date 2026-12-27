@@ -33,9 +33,9 @@ Use this skill for any request that touches the user's Hevy account, for example
    | `INVALID_API_KEY` | 3 | Key missing or wrong (HTTP 401). | Ask the user to check the API key and authenticate the CLI again: `hevycli config set api-key <key>`, or export `HEVYCLI_API_KEY`. A key is at <https://hevy.com/settings?developer>. Do not guess a key. |
    | `FORBIDDEN` | 1 | Not allowed (HTTP 403): no Hevy Pro, or a free account's limit is reached. | Report the `message` to the user. The API requires Hevy Pro. |
    | `NOT_FOUND` | 6 | The ID does not exist. | Get the correct ID from the matching `list` command, then try again with that ID. |
-   | `RATE_LIMITED` | 4 | Too many requests (HTTP 429). | Wait 60 seconds (`sleep 60`), then retry. Do not tell the user. |
+   | `RATE_LIMITED` | 4 | Too many requests (HTTP 429). | Wait 60 seconds (`sleep 60`), then retry, at most 5 times. If the last retry fails too, stop and tell the user that Hevy's rate limit has not lifted. |
    | `API_ERROR` | 1 | Any other HTTP error. The message has the status and the API response body. | Report the error to the user. Wait for the user to tell you what to do. |
-   | `NETWORK_ERROR` | 5 | Connection failure. | Report the error to the user. |
+   | `NETWORK_ERROR` | 5 | Connection failure. | Report the error to the user. After a `create` or `update`, the write may have been applied: check with `get` or `list` before you run it again. |
    | `DECODE_ERROR` | 1 | The CLI could not decode the API response. | Report the error to the user. Do not retry. After a `create` or `update`, the write may have been applied: check with `get` or `list` before you run it again. |
    | `INVALID_INPUT` | 1 | An argument, flag, value or input file is missing or not valid. | Fix the command or the file; do not retry it unchanged. |
    | `GENERAL_ERROR` | 1 | Any other failure. | Report the `message` to the user. |
@@ -70,12 +70,12 @@ Use this skill for any request that touches the user's Hevy account, for example
 | Create a routine | `hevycli routine create --file r.json -o json` |
 | Edit a routine | `hevycli routine update <id> --file r.json -o json` |
 | Folders | `hevycli folder list --all -o json`, `folder get <folder-id> -o json`, `folder create "Name" -o json` |
-| Find a template ID | `hevycli exercise search "incline press" [--muscle chest] [--equipment dumbbell] -o json` |
+| Find a template ID | `hevycli exercise search "incline bench press" [--muscle chest] [--equipment dumbbell] -o json` |
 | Template details | `hevycli exercise get <template-id> -o json` |
 | Custom template | `hevycli exercise create --title "..." --type weight_reps --muscle chest --equipment machine -o json` |
 | Summary stats | `hevycli stats summary --period week\|month\|year\|all -o json` |
 | Progress on one lift | `hevycli stats progress "<title>" --metric weight\|volume\|reps\|1rm --period ... -o json` |
-| Personal records | `hevycli stats records [--exercise "<title>"] [--limit 20] -o json` |
+| Personal records | `hevycli stats records [--exercise "<title>"] --limit 1000 -o json` (without `--limit`, only 10; see "Exercise names") |
 
 Run `hevycli <command> --help` for flags that are not in this table.
 
@@ -89,7 +89,7 @@ Run `hevycli <command> --help` for flags that are not in this table.
 - `routine list --folder <id>`: every routine in that folder; it pages internally. Do not combine with `--all`, `--page` or `--limit`.
 - `workout list --since DATE --until DATE`: every workout in the range; it pages internally. Do not combine with `--all`, `--page` or `--limit`. `--since` stops paging after the first page holding an older workout, relying on the API's newest-first order.
 - For `workout list`, the default page is enough for questions about recent workouts.
-- An empty result gives an empty list, for example `{"workouts": [], "count": 0}`, not an error.
+- An empty result gives an empty list, for example `{"workouts": [], "count": 0}`, not an error. The exception is `stats progress`: when no exercise matches, it fails with `GENERAL_ERROR` and "no data found for exercise".
 - In a terminal, a bare `exercise list` opens a TUI unless `-o json`, config `output_format: json`, `HEVYCLI_OUTPUT_FORMAT=json`, or `--all`/`--page`/`--limit` is given.
 - Fetching every page (`--all`, `--since`/`--until`, `--folder`) is not a consistent snapshot: an item added while paging can shift another onto the next page (returned once) and an item can be missed. Run the command again to check; this cannot be ruled out. If the number of pages changes on the way, the CLI starts the fetch again once; if it changes again, the command fails, so run it again.
 - Date-range results are sorted newest first. `--until` alone scans every page; `--since` stops early.
@@ -119,7 +119,8 @@ Run `hevycli <command> --help` for flags that are not in this table.
   2. Check whether any other title in the user's history contains that title.
   3. If no other title contains it, run `stats progress "<exact title>"`.
   4. If another title contains it, compute the values from `workout list --all -o json`. Filter exercises by `exercise_template_id`.
-- `stats records` keeps a separate record for each matching title. Filter the results by exact `exercise` title.
+- `stats records` keeps separate records for each matching title, up to two per exercise (`weight` and `estimated_1rm`). It returns the 10 highest values unless you pass `--limit`, and it applies the limit before you can filter, so a lighter exercise can be missing. Pass the full title and a high limit, for example `--exercise "Bench Press (Barbell)" --limit 1000`, then filter the results by exact `exercise` title. Pass a high limit also when the user asks for all their records.
+- `exercise search` matches the query as one continuous piece of the title, ignoring case. `"incline press"` does not find `Incline Bench Press (Dumbbell)`, but `"incline bench press"` does. When a search returns nothing, retry with a shorter query, such as `"incline"`, before you conclude that the exercise does not exist or create a custom one.
 
 ### Cost of each command
 
