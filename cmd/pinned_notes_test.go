@@ -81,3 +81,76 @@ func TestPinnedNotesInFileAreSent(t *testing.T) {
 		}
 	}
 }
+
+// The API's notes field joins an exercise's notes into one string, so without
+// pinned_notes a get-edit-update round trip would merge them.
+func TestPinnedNotesAreInGetJSON(t *testing.T) {
+	const notes = `[{"id":"n1","content":"Elbows tucked","created_at":"2026-12-01T09:00:00Z"},` +
+		`{"id":"n2","content":"Pause on the chest","created_at":"2026-12-02T09:00:00Z"}]`
+	const exercises = `"exercises":[
+		{"index":0,"title":"Bench Press","exercise_template_id":"79D0BB3A","notes":"Elbows tucked\nPause on the chest","pinned_notes":` + notes + `,"sets":[]},
+		{"index":1,"title":"Squat","exercise_template_id":"D04AC939","notes":"","pinned_notes":[],"sets":[]}]`
+	tests := []struct {
+		kind string
+		body string
+	}{
+		{"workout", `{"id":"x1","title":"Leg Day","start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z",` + exercises + `}`},
+		{"routine", `{"routine":{"id":"x1","title":"Push Day",` + exercises + `}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.kind+" get", func(t *testing.T) {
+			server := newFakeAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = io.WriteString(w, tt.body)
+			})
+
+			res := newCLI(t, server.URL).run(tt.kind, "get", "x1", "-o", "json")
+
+			var got struct {
+				Exercises []map[string]json.RawMessage `json:"exercises"`
+			}
+			require.NoError(t, json.Unmarshal([]byte(res.stdout), &got), "stderr: %s", res.stderr)
+			require.Len(t, got.Exercises, 2)
+			assert.JSONEq(t, notes, string(got.Exercises[0]["pinned_notes"]))
+			assert.JSONEq(t, `"Elbows tucked\nPause on the chest"`, string(got.Exercises[0]["notes"]))
+			assert.NotContains(t, got.Exercises[1], "pinned_notes", "no notes")
+		})
+	}
+}
+
+// The JSON from get, sent back with update, must keep an exercise's notes
+// separate.
+func TestPinnedNotesSurviveGetThenUpdate(t *testing.T) {
+	const exercises = `"exercises":[{"index":0,"title":"Bench Press","exercise_template_id":"79D0BB3A",` +
+		`"notes":"Elbows tucked\nPause on the chest","pinned_notes":[` +
+		`{"id":"n1","content":"Elbows tucked","created_at":"2026-12-01T09:00:00Z"},` +
+		`{"id":"n2","content":"Pause on the chest","created_at":"2026-12-02T09:00:00Z"}],"sets":[]}]`
+	tests := []struct {
+		kind string
+		body string // the API's reply to get
+	}{
+		{"workout", `{"id":"x1","title":"Leg Day","start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z",` + exercises + `}`},
+		{"routine", `{"routine":{"id":"x1","title":"Push Day",` + exercises + `}}`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.kind, func(t *testing.T) {
+			server := newFakeAPI(t, respond(http.StatusOK, tt.body))
+			res := newCLI(t, server.URL).run(tt.kind, "get", "x1", "-o", "json")
+			require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+			var record map[string]any
+			require.NoError(t, json.Unmarshal([]byte(res.stdout), &record))
+			if tt.kind == "workout" {
+				record["is_private"] = true // required by update, not returned by get
+			}
+			file, err := json.Marshal(map[string]any{tt.kind: record})
+			require.NoError(t, err)
+
+			exercise := sentExercise(t, tt.kind, tt.kind, "update", "x1", "--file", inputFile(t, string(file)))
+
+			assert.Equal(t, []any{
+				map[string]any{"content": "Elbows tucked"},
+				map[string]any{"content": "Pause on the chest"},
+			}, exercise["pinned_notes"])
+		})
+	}
+}
