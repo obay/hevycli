@@ -16,6 +16,7 @@ What the API offers, and every gap named below, comes from [api-parity.md](api-p
 ## Summary
 
 - **Commands:** the 16 that call the API stay and get fixed, 12 are added, and all 28 operations are then covered. 3 screens and every prompt go.
+- **First step:** [the repository baseline](#first-step-repository-baseline), added on 2026-12-28. It comes before every increment that is not finished, except the removal of the screens, which runs beside it.
 - **Order:** 11 increments, 0 to 10. The security release goes first, then the outside contributions, then the removal, and only then new work.
 - **Blocked on the maintainer:** increments 6 to 9 need a separate Hevy Pro test account, which only the maintainer can create. See [What the maintainer has to do](#what-the-maintainer-has-to-do).
 - **Not blocked:** increments 0 to 5, which hold every read command.
@@ -218,6 +219,7 @@ An arrow means "has to be finished first". Increments without an arrow between t
 
 ```mermaid
 flowchart TD
+    BASE["First step: repository baseline"]
     I0["0: Release v0.4.2"]
     I1["1: Outside contributions"]
     I2["2: Remove the screens"]
@@ -233,6 +235,7 @@ flowchart TD
 
     I0 --> I1
     I1 --> I2
+    BASE --> I3
     I2 --> I3
     I3 --> I4
     I3 --> I5
@@ -249,6 +252,7 @@ flowchart TD
 
 Why this order:
 
+- **The baseline first.** The maintainer decided on 2026-12-28 that hevycli meets the xRepo repository baseline before new work starts. Increments 0 and 1 were already under way then, and the maintainer had the screens removed at the same time instead of afterwards.
 - **Contributions before the removal.** Three pull requests are finished or nearly so. Removing the screens first would make the contributor redo them.
 - **Removal before the agent contract.** Otherwise the contract has to be built into code that is about to go.
 - **Contract before new commands.** The 12 new commands are then written once, in the final shape.
@@ -267,6 +271,18 @@ Why this order:
 Increment 7 makes some input files an error that were accepted before (K5, K6, K9, K19). The v0.7.0 notes list them. K20 does the same in v0.5.0.
 
 ## Increments
+
+### First step: Repository baseline
+
+- **Scope:** every file, command and setting that the xRepo repository baseline asks for: the documents under `docs/`, `CONTRIBUTING.md`, `SECURITY.md` and `CODEOWNERS`; the commands in the Makefile; secret scanning on GitHub and in CI; private vulnerability reports. AGENTS.md describes the repository, and the rules for contributing move to CONTRIBUTING.md. PRD.md becomes [PRD-0001](prd/PRD-0001-hevycli.md).
+- **Out of scope:** any change to what hevycli does. The controls that cannot be met yet are [exceptions](policy/repository-policy.md#exceptions).
+- **Depends on:** no other increment. It merges after increment 2, because both change the same documents.
+- **Requirements touched:** D1.
+- **Exit evidence:**
+  - Test method: `make build`, `test`, `lint`, `scan`, `package`, `smoke`, `version` and `docs` pass in a fresh clone, and CI runs them. The secret scan was shown to fail on a made-up key, and the document check on a missing file, a broken link and a template marker.
+  - GitHub reports secret scanning, push protection and private vulnerability reports as enabled, and no error in `CODEOWNERS`.
+  - Every unmet control has an exception with an owner, a task and an end date.
+- **Status:** in review.
 
 ### Increment 0: Release v0.4.2
 
@@ -343,7 +359,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
 
 ### Increment 6: Write suite and open questions
 
-- **Scope:** the write suite against the test account, with its guards, as described under [Testing strategy](#testing-strategy). Run the existing write commands in it. Answer the open questions and record the answers in api-parity.md. Add the rules for the suite to AGENTS.md.
+- **Scope:** the write suite against the test account, with its guards, as described under [Testing strategy](#testing-strategy). Run the existing write commands in it. Answer the open questions and record the answers in api-parity.md. Add the rules for the suite to CONTRIBUTING.md.
 - **Out of scope:** fixing what it finds; that is increment 7.
 - **Depends on:** increment 3, and the maintainer's STEP.
 - **Requirements touched:** T2, T3, T4, B10, F7 (the two checks), D1.
@@ -390,12 +406,12 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
 
 ### Increment 10: Agent skill and documents
 
-- **Scope:** the skill from #146, rewritten for the final commands on top of alewkinr's commits. README.md and PRD.md describe the finished tool.
+- **Scope:** the skill from #146, rewritten for the final commands on top of alewkinr's commits. README.md and the product requirements describe the finished tool.
 - **Out of scope:** new behaviour.
 - **Depends on:** increments 7 and 9. Choice 6.
 - **Requirements touched:** F5, D1.
 - **Exit evidence:**
-  - Test method: a test compares every command and flag named in the skill, README.md and PRD.md with the real command tree. An agent that is given only the skill then does four tasks on the test account: log a workout, raise the weights of a routine, record a body weight, and pin a note.
+  - Test method: a test compares every command and flag named in the skill, README.md and the product requirements with the real command tree. An agent that is given only the skill then does four tasks on the test account: log a workout, raise the weights of a routine, record a body weight, and pin a note.
   - #146 is merged, or closed with a link to the merged version.
 - **Status:** not started.
 
@@ -524,7 +540,7 @@ The maintainer's Hevy account is personal training history. **Nothing is ever cr
 | T1  | Live, read-only      | The real account, `GET` only | That every read command matches the API                   | Review of any change to API calls or output, and releases |
 | T2  | Live, writes         | The test account             | That every write does what it reports, by reading it back | Review of any change to a write, and releases             |
 
-- **T1 exists:** `make e2e-live`, described in [AGENTS.md](../AGENTS.md#live-read-only-tests). It takes the key from 1Password through `op run`, and its allowlist stops anything that is not a read. New read commands join the allowlist, and write commands never do.
+- **T1 exists:** `make e2e-live`, described in [CONTRIBUTING.md](../CONTRIBUTING.md#live-read-only-tests). It takes the key from 1Password through `op run`, and its allowlist stops anything that is not a read. New read commands join the allowlist, and write commands never do.
 - **T2 is new:** `make e2e-write`. No change to what a write sends merges before it has passed there. A fake server cannot show what Hevy does with a request.
 
 ### Guards of the write suite
