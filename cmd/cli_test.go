@@ -89,18 +89,45 @@ func writeConfig(t *testing.T, path, apiKey, baseURL string) {
 // instead of reaching the real Hevy API.
 func (c *cli) run(args ...string) cliResult {
 	c.t.Helper()
+	cmd, cleanUp := c.command(args...)
+
+	var stdout, stderr bytes.Buffer
+	cmd.Stdin = strings.NewReader(c.stdin)
+	if c.stdinFile != nil {
+		cmd.Stdin = c.stdinFile
+	}
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+
+	err := cmd.Run()
+	var exitErr *exec.ExitError
+	if err != nil && !errors.As(err, &exitErr) {
+		require.NoError(c.t, err)
+	}
+	cleanUp()
+	return cliResult{
+		exitCode: cmd.ProcessState.ExitCode(),
+		stdout:   stdout.String(),
+		stderr:   stderr.String(),
+	}
+}
+
+// command returns hevycli with args, ready to start, as run describes it. The
+// caller calls cleanUp once the process has ended.
+func (c *cli) command(args ...string) (cmd *exec.Cmd, cleanUp func()) {
+	c.t.Helper()
 
 	proxy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		http.Error(w, "refused by the test proxy", http.StatusBadGateway)
 	}))
-	defer proxy.Close()
+	c.t.Cleanup(proxy.Close)
 
 	rawArgs, err := json.Marshal(args)
 	require.NoError(c.t, err)
 	exe, err := os.Executable()
 	require.NoError(c.t, err)
 
-	cmd := exec.Command(exe)
+	cmd = exec.Command(exe)
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
 		if !strings.HasPrefix(name, "HEVYCLI_") && !strings.HasSuffix(strings.ToUpper(name), "_PROXY") {
@@ -123,26 +150,7 @@ func (c *cli) run(args ...string) cliResult {
 		cmd.Env = append(cmd.Env, "GOCOVERDIR="+dir)
 	}
 	cmd.Env = append(cmd.Env, c.env...)
-
-	var stdout, stderr bytes.Buffer
-	cmd.Stdin = strings.NewReader(c.stdin)
-	if c.stdinFile != nil {
-		cmd.Stdin = c.stdinFile
-	}
-	cmd.Stdout = &stdout
-	cmd.Stderr = &stderr
-
-	err = cmd.Run()
-	var exitErr *exec.ExitError
-	if err != nil && !errors.As(err, &exitErr) {
-		require.NoError(c.t, err)
-	}
-	collectCoverage()
-	return cliResult{
-		exitCode: cmd.ProcessState.ExitCode(),
-		stdout:   stdout.String(),
-		stderr:   stderr.String(),
-	}
+	return cmd, collectCoverage
 }
 
 // privateCoverDir returns a coverage directory for one child process, and a
