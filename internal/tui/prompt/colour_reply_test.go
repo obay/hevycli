@@ -8,7 +8,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/obay/hevycli/internal/tui/ttytest"
+	"github.com/obay/hevycli/internal/ttytest"
 )
 
 // HEV-491: a terminal that answers the colour query late sends the reply while a
