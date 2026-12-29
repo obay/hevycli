@@ -24,13 +24,13 @@ These fail when you run them. Nothing makes you run them before a push, but CI r
 
 CI runs on every pull request to `main` and on every push to it (`.github/workflows/ci.yaml`):
 
-| Job               | What it runs                                                                                                                                                                              | Required to merge? |
-| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `test`            | The secret scan first, before any code of the change runs. Then `go build ./...`, `go test -race ./...`, and the tests that compare text again with colour forced on (`CLICOLOR_FORCE=1`) | Yes                |
-| `lint`            | `golangci-lint`, also on the live suite                                                                                                                                                   | Yes                |
-| `markdown`        | `make docs`, on every Markdown file except those ignored in `.markdownlint-cli2.yaml`                                                                                                     | Yes                |
-| `vulnerabilities` | `make scan-vulnerabilities`                                                                                                                                                               | No                 |
-| `package`         | `make package` and `make smoke`                                                                                                                                                           | No, exception E4   |
+| Job               | What it runs                                                                                                                                                                          | Required to merge? |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `test`            | The secret scan first, before the build and the tests. Then `go build ./...`, `go test -race ./...`, and the tests that compare text again with colour forced on (`CLICOLOR_FORCE=1`) | Yes                |
+| `lint`            | `golangci-lint`, also on the live suite                                                                                                                                               | Yes                |
+| `markdown`        | `make docs`, on every Markdown file except those ignored in `.markdownlint-cli2.yaml`                                                                                                 | Yes                |
+| `vulnerabilities` | `make scan-vulnerabilities`                                                                                                                                                           | No                 |
+| `package`         | `make package` and `make smoke`                                                                                                                                                       | No, exception E4   |
 
 - **The required checks are matched by job name.** Renaming or removing a job in `ci.yaml` blocks every pull request until the ruleset is changed to match.
 - **`vulnerabilities` can fail without a fault in the change**, when a vulnerability is published. That is why it does not block. A failure still needs a task.

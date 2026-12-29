@@ -26,8 +26,7 @@ jobs:
         with:
           go-version: stable
 
-      # In this job because it is required, and first so that no code of the
-      # change has run yet.
+      # In this job because it is required, and before the build and the tests.
       - name: Scan for secrets
         run: make scan-secrets
 
