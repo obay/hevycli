@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"net/http"
 	"os"
 	"path/filepath"
 	"testing"
@@ -95,34 +94,6 @@ func TestConfigSetAcceptsEverySettingItReads(t *testing.T) {
 			if content != "" {
 				assert.Contains(t, got, "key: file-key")
 			}
-		})
-	}
-}
-
-// HEV-85: config init asked only about a file that has an API key or does not
-// load, and replaced any other without a question.
-func TestConfigInitAsksBeforeReplacingAnyFile(t *testing.T) {
-	for name, content := range map[string]string{
-		"another program's file":     "services:\n  web:\n    image: nginx\n",
-		"hevycli config without key": "display:\n  color: false\n  date_format: 02/01/2006\n",
-		"empty file":                 "",
-	} {
-		t.Run(name, func(t *testing.T) {
-			server := newFakeAPI(t, respond(http.StatusOK, emptyWorkouts))
-			c := newCLI(t, defaultURL)
-			c.env = []string{"HEVYCLI_API_KEY=env-key", "HEVYCLI_API_BASE_URL=" + server.URL}
-			// "n" to the question; without one, it is taken as the API key.
-			c.stdin = "n\nmetric\ntable\n"
-			other := filepath.Join(t.TempDir(), "other.yml")
-			require.NoError(t, os.WriteFile(other, []byte(content), 0o600))
-
-			res := c.run("config", "init", "--config", other)
-
-			assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-			assert.Contains(t, res.stdout, "Do you want to overwrite it?")
-			assert.Contains(t, res.stdout, "Configuration unchanged.")
-			assert.Equal(t, content, readFile(t, other))
-			assert.Empty(t, server.requestKeys())
 		})
 	}
 }

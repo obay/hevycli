@@ -46,21 +46,17 @@ var ReadCommands = map[string]ReadCommand{
 
 // NotRun lists the commands the suite never runs, and why.
 var NotRun = map[string]string{
-	"workout create":       "writes to the account",
-	"workout update":       "writes to the account",
-	"workout delete":       "writes to the account",
-	"workout start":        "writes to the account",
-	"routine create":       "writes to the account",
-	"routine update":       "writes to the account",
-	"routine delete":       "writes to the account",
-	"routine builder":      "writes to the account",
-	"folder create":        "writes to the account",
-	"folder update":        "writes to the account",
-	"folder delete":        "writes to the account",
-	"exercise create":      "writes to the account",
-	"exercise interactive": "reads only, but needs a terminal",
-	"config init":          "writes the config file",
-	"config set":           "writes the config file",
+	"workout create":  "writes to the account",
+	"workout update":  "writes to the account",
+	"workout delete":  "writes to the account",
+	"routine create":  "writes to the account",
+	"routine update":  "writes to the account",
+	"routine delete":  "writes to the account",
+	"folder create":   "writes to the account",
+	"folder update":   "writes to the account",
+	"folder delete":   "writes to the account",
+	"exercise create": "writes to the account",
+	"config set":      "writes the config file",
 }
 
 // CheckReadOnly returns an error unless args is an allowlisted read command
@@ -130,8 +126,7 @@ type Result struct {
 // Run checks args against the allowlist and only then starts the binary. A
 // non-zero exit is reported in Result, not as an error, except for a rate
 // limit: Run waits that out and starts the command again. It also starts the
-// command once more after a network failure. Stdin is empty, so a command that
-// would prompt fails instead of waiting.
+// command once more after a network failure. Stdin is empty.
 func (r Runner) Run(args ...string) (Result, error) {
 	if err := CheckReadOnly(args); err != nil {
 		return Result{}, err

@@ -10,7 +10,6 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/output"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var (
@@ -47,7 +46,7 @@ Examples:
 func init() {
 	updateCmd.Flags().StringVarP(&routineUpdateFile, "file", "f", "", "JSON file with routine data (required)")
 	updateCmd.Flags().StringVar(&routineUpdateTitle, "title", "", "Update routine title (overrides file)")
-	updateCmd.MarkFlagRequired("file")
+	cobra.CheckErr(updateCmd.MarkFlagRequired("file"))
 }
 
 func runRoutineUpdate(cmd *cobra.Command, args []string) error {
@@ -56,25 +55,7 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var routineID string
-	if len(args) > 0 {
-		routineID = args[0]
-	} else {
-		// Interactive mode - let user select from routines
-		selected, err := prompt.SearchSelect(prompt.SearchSelectConfig{
-			Title:       "Select Routine to Update",
-			Placeholder: "Search routines...",
-			Help:        "Type to filter by routine title",
-			LoadFunc: func() ([]prompt.SelectOption, error) {
-				return loadRoutineOptions(client)
-			},
-		})
-		if err != nil {
-			return err
-		}
-		routineID = selected.ID
-	}
-
+	routineID := args[0]
 	if err := cmdutil.CheckID("routine", routineID); err != nil {
 		return err
 	}

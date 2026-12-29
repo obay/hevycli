@@ -5,9 +5,6 @@ import (
 	"os"
 
 	"github.com/spf13/cobra"
-
-	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 // Cmd is the completion command
@@ -56,10 +53,6 @@ PowerShell:
 	ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},
 	Args: func(cmd *cobra.Command, args []string) error {
 		if len(args) == 0 {
-			// Allow interactive mode to handle it
-			if cmdutil.IsInteractive() {
-				return nil
-			}
 			return fmt.Errorf("please specify a shell: bash, zsh, fish, or powershell\n\nExample: hevycli completion bash")
 		}
 		if len(args) > 1 {
@@ -76,27 +69,7 @@ PowerShell:
 }
 
 func runCompletion(cmd *cobra.Command, args []string) error {
-	var shell string
-
-	if len(args) == 0 {
-		// Interactive mode - prompt for shell selection
-		options := []prompt.SelectOption{
-			{ID: "bash", Title: "Bash", Description: "GNU Bourne-Again SHell"},
-			{ID: "zsh", Title: "Zsh", Description: "Z shell (macOS default)"},
-			{ID: "fish", Title: "Fish", Description: "Friendly Interactive SHell"},
-			{ID: "powershell", Title: "PowerShell", Description: "Microsoft PowerShell"},
-		}
-
-		selected, err := prompt.Select("Select your shell", options, "Choose the shell for completion scripts")
-		if err != nil {
-			return err
-		}
-		shell = selected.ID
-	} else {
-		shell = args[0]
-	}
-
-	switch shell {
+	switch args[0] {
 	case "bash":
 		return cmd.Root().GenBashCompletion(os.Stdout)
 	case "zsh":

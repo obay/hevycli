@@ -29,7 +29,6 @@ func TestNetworkAndDecodeErrorsSayWhatFailedOnce(t *testing.T) {
 		{[]string{"workout", "events", "--all"}, "failed to fetch workout events: "},
 		{[]string{"workout", "create", "--file", workoutFile}, "failed to create workout: "},
 		{[]string{"workout", "update", "w1", "--file", workoutFile}, "failed to update workout: "},
-		{[]string{"workout", "start", "--routine", "r1"}, "failed to load routine: "},
 		{[]string{"routine", "list"}, "failed to fetch routines: "},
 		{[]string{"routine", "get", "r1"}, "failed to fetch routine: "},
 		{[]string{"routine", "create", "--file", routineFile}, "failed to create routine: "},

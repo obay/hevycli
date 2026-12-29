@@ -16,7 +16,7 @@ import (
 func TestMissingConfigFlagFileIsAnError(t *testing.T) {
 	lines := map[string][]string{"config show": {"config", "show"}}
 	for path := range apiCommands {
-		if path != "config init" && path != "config set" { // these create the file
+		if path != "config set" { // this creates the file
 			lines[path] = commandLine(t, path)
 		}
 	}
@@ -67,19 +67,4 @@ func TestMissingDefaultConfigFileIsNotAnError(t *testing.T) {
 	assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
 	assert.Contains(t, res.stdout, "42")
 	assert.Equal(t, 0, c.run("config", "show").exitCode)
-}
-
-// config init creates the file that --config names; for config set, see
-// TestConfigSetCreatesConfigFlagFile.
-func TestConfigInitCreatesConfigFlagFile(t *testing.T) {
-	server := newFakeAPI(t, respond(http.StatusOK, `{"page":1,"page_count":1,"workouts":[]}`))
-	c := newCLI(t, defaultURL)
-	c.env = []string{"HEVYCLI_API_BASE_URL=" + server.URL}
-	c.stdin = "typed-key\nimperial\njson\n"
-	other := filepath.Join(t.TempDir(), "new-dir", "new.yaml")
-
-	res := c.run("config", "init", "--config", other)
-
-	require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-	assert.Contains(t, readFile(t, other), "key: typed-key")
 }

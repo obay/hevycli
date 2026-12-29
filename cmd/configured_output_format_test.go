@@ -113,31 +113,16 @@ func TestEmptyConfiguredOutputFormatIsTheDefault(t *testing.T) {
 
 // hevycli itself must be able to repair a bad value.
 func TestUnknownConfiguredOutputFormatCanBeRepaired(t *testing.T) {
-	tests := []struct {
-		name  string
-		args  []string
-		stdin string
-	}{
-		{"config set", []string{"config", "set", "default-output", "json"}, ""},
-		{"config init", []string{"config", "init"}, "y\nnew-key\nmetric\njson\n"},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			// the count, and the list that config init checks the key with
-			server := newFakeAPI(t, respond(http.StatusOK,
-				`{"workout_count": 42, "page": 1, "page_count": 1, "workouts": []}`))
-			c := newCLI(t, server.URL)
-			setFileFormat(t, c, "xml")
-			c.stdin = tt.stdin
+	server := newFakeAPI(t, respond(http.StatusOK, `{"workout_count": 42}`))
+	c := newCLI(t, server.URL)
+	setFileFormat(t, c, "xml")
 
-			res := c.run(tt.args...)
-			require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+	res := c.run("config", "set", "default-output", "json")
+	require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
 
-			res = c.run("workout", "count")
-			assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-			assert.True(t, strings.HasPrefix(res.stdout, "{"), "stdout: %s", res.stdout)
-		})
-	}
+	res = c.run("workout", "count")
+	assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+	assert.True(t, strings.HasPrefix(res.stdout, "{"), "stdout: %s", res.stdout)
 }
 
 // Commands that never use the format keep working. A shell runs completion at

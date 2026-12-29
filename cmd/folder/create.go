@@ -9,7 +9,6 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/output"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var createCmd = &cobra.Command{
@@ -29,22 +28,7 @@ func init() {
 }
 
 func runFolderCreate(cmd *cobra.Command, args []string) error {
-	var title string
-	if len(args) > 0 {
-		title = args[0]
-	} else {
-		// Interactive mode - prompt for folder title
-		var err error
-		title, err = prompt.TextInput(
-			"Create Folder",
-			"Enter folder name...",
-			"enter to confirm",
-		)
-		if err != nil {
-			return err
-		}
-	}
-	title, err := cmdutil.CleanTitle("folder", title)
+	title, err := cmdutil.CleanTitle("folder", args[0])
 	if err != nil {
 		return err
 	}

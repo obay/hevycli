@@ -11,7 +11,6 @@ import (
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var getCmd = &cobra.Command{
@@ -32,25 +31,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var workoutID string
-	if len(args) > 0 {
-		workoutID = args[0]
-	} else {
-		// Interactive mode - let user select from recent workouts
-		selected, err := prompt.SearchSelect(prompt.SearchSelectConfig{
-			Title:       "Select a Workout",
-			Placeholder: "Search workouts...",
-			Help:        "Type to filter by workout title",
-			LoadFunc: func() ([]prompt.SelectOption, error) {
-				return loadWorkoutOptions(client)
-			},
-		})
-		if err != nil {
-			return err
-		}
-		workoutID = selected.ID
-	}
-
+	workoutID := args[0]
 	if err := cmdutil.CheckID("workout", workoutID); err != nil {
 		return err
 	}

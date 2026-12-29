@@ -81,35 +81,3 @@ func TestConfigSetChecksTheKeyWithTheEnvironmentAddress(t *testing.T) {
 	assert.Contains(t, saved, "key: new-key\n")
 	assert.Contains(t, saved, "base_url: "+fromFile.URL+"\n")
 }
-
-// HEV-74: config init saved HEVYCLI_API_BASE_URL.
-func TestConfigInitSavesNoEnvironmentValues(t *testing.T) {
-	const answers = "new-key\nmetric\ntable\n"
-	const display = `display: {output_format: table, color: true, units: metric, date_format: "2006-01-02", time_format: "15:04"}`
-
-	t.Run("over an existing file", func(t *testing.T) {
-		server := newFakeAPI(t, respond(http.StatusOK, emptyWorkouts))
-		c := newCLI(t, "https://file.example.invalid")
-		c.env = envSettings(server.URL)
-		c.stdin = "y\n" + answers
-
-		res := c.run("config", "init")
-
-		require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-		assert.Equal(t, []string{"new-key"}, server.requestKeys())
-		assert.YAMLEq(t, "api: {key: new-key, base_url: \"https://file.example.invalid\"}\n"+display, readConfig(t, c))
-	})
-
-	// A key in the environment is not an existing configuration to overwrite.
-	t.Run("into a new file", func(t *testing.T) {
-		server := newFakeAPI(t, respond(http.StatusOK, emptyWorkouts))
-		c := &cli{t: t, home: t.TempDir(), env: envSettings(server.URL), stdin: answers}
-
-		res := c.run("config", "init")
-
-		require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-		assert.NotContains(t, res.stdout, "Existing configuration found")
-		assert.Equal(t, []string{"new-key"}, server.requestKeys())
-		assert.YAMLEq(t, "api: {key: new-key, base_url: \"https://api.hevyapp.com/v1\"}\n"+display, readConfig(t, c))
-	})
-}

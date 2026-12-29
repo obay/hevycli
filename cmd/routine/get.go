@@ -11,7 +11,6 @@ import (
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var getCmd = &cobra.Command{
@@ -32,25 +31,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var routineID string
-	if len(args) > 0 {
-		routineID = args[0]
-	} else {
-		// Interactive mode - let user select from routines
-		selected, err := prompt.SearchSelect(prompt.SearchSelectConfig{
-			Title:       "Select a Routine",
-			Placeholder: "Search routines...",
-			Help:        "Type to filter by routine title",
-			LoadFunc: func() ([]prompt.SelectOption, error) {
-				return loadRoutineOptions(client)
-			},
-		})
-		if err != nil {
-			return err
-		}
-		routineID = selected.ID
-	}
-
+	routineID := args[0]
 	if err := cmdutil.CheckID("routine", routineID); err != nil {
 		return err
 	}

@@ -21,7 +21,6 @@ func TestCommandsRefuseDotID(t *testing.T) {
 	}{
 		{"workout get", "workout", func(id string) []string { return []string{"workout", "get", id} }},
 		{"workout update", "workout", func(id string) []string { return []string{"workout", "update", id, "--file", workoutFile} }},
-		{"workout start", "routine", func(id string) []string { return []string{"workout", "start", "--routine", id} }},
 		{"routine get", "routine", func(id string) []string { return []string{"routine", "get", id} }},
 		{"routine update", "routine", func(id string) []string { return []string{"routine", "update", id, "--file", routineFile} }},
 		{"exercise get", "exercise", func(id string) []string { return []string{"exercise", "get", id} }},

@@ -70,14 +70,14 @@ func TestLooseConfigFileWarns(t *testing.T) {
 	}
 }
 
-// Every command that uses the key warns, once. config init and config set are
-// left out: they make the file private when they save it.
+// Every command that uses the key warns, once. config set is left
+// out: it makes the file private when it saves it.
 func TestLooseConfigFileWarnsOncePerCommand(t *testing.T) {
 	skipWithoutPermissionBits(t)
 	server := newFakeAPI(t, respond(http.StatusUnauthorized, `{}`))
 	lines := map[string][]string{"config show": {"config", "show"}}
 	for path := range apiCommands {
-		if path != "config init" && path != "config set" {
+		if path != "config set" {
 			lines[path] = commandLine(t, path)
 		}
 	}

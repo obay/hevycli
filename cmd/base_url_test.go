@@ -15,7 +15,6 @@ import (
 // apiCommands holds arguments that make each command call the Hevy API, by
 // command path. BODY stands for a JSON file that every write command accepts.
 var apiCommands = map[string][]string{
-	"config init":     {},
 	"config set":      {"api-key", "typed-key"},
 	"exercise create": {"--title", "Fly", "--muscle", "chest"},
 	"exercise get":    {"ABC123"},
@@ -36,17 +35,14 @@ var apiCommands = map[string][]string{
 	"workout events":  {"--all"},
 	"workout get":     {"w1"},
 	"workout list":    {},
-	"workout start":   {"--routine", "r1"},
 	"workout update":  {"w1", "--file", "BODY"},
 }
 
 // otherCommands are the commands apiCommands leaves out, and why.
 var otherCommands = map[string]string{
-	"completion":           "does not call the API",
-	"config show":          "does not call the API",
-	"version":              "does not call the API",
-	"exercise interactive": "needs a terminal before it calls the API",
-	"routine builder":      "needs a terminal before it calls the API",
+	"completion":  "does not call the API",
+	"config show": "does not call the API",
+	"version":     "does not call the API",
 }
 
 // leafCommands returns the path, without "hevycli", of every command that
@@ -56,7 +52,7 @@ func leafCommands(parent *cobra.Command, prefix string) []string {
 	for _, c := range parent.Commands() {
 		if c.HasSubCommands() {
 			paths = append(paths, leafCommands(c, prefix+c.Name()+" ")...)
-		} else if c.Name() != "help" {
+		} else if c.Name() != "help" && !c.Hidden { // a hidden one was removed
 			paths = append(paths, prefix+c.Name())
 		}
 	}
@@ -97,7 +93,6 @@ func TestCommandsUseConfiguredBaseURL(t *testing.T) {
 			t.Parallel()
 			server := newFakeAPI(t, respond(http.StatusUnauthorized, `{"error":"no"}`))
 			c := newCLI(t, server.URL)
-			c.stdin = "y\ntyped-key\n" // config init: overwrite, then the key
 
 			res := c.run(commandLine(t, path)...)
 

@@ -53,7 +53,7 @@ func TestConfigFromRedirectedFileIsUsed(t *testing.T) {
 	writeConfig(t, other, "other-key", server.URL)
 	f, err := os.Open(other)
 	assert.NoError(t, err)
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	c.stdinFile = f
 
 	res := c.run("workout", "count", "-o", "json", "--config", "/dev/stdin")
@@ -69,14 +69,6 @@ func TestConfigSetRefusesPipe(t *testing.T) {
 	c := newPipeCLI(t, "api:\n  key: pipe-key\n")
 
 	res := c.run("config", "set", "units", "imperial", "--config", "/dev/stdin", "-o", "json")
-
-	assertRefusesPipe(t, res)
-}
-
-func TestConfigInitRefusesPipeBeforeAsking(t *testing.T) {
-	c := newPipeCLI(t, "api:\n  key: pipe-key\n")
-
-	res := c.run("config", "init", "--config", "/dev/stdin", "-o", "json")
 
 	assertRefusesPipe(t, res)
 }

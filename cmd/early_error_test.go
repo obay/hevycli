@@ -98,20 +98,6 @@ func TestEarlyErrorsStayTextWithoutOutputFlag(t *testing.T) {
 	}
 }
 
-// config init skips the setup that other commands run first, so the errors it
-// returns itself were plain text too. Its prompts stay on stdout.
-func TestConfigInitErrorsAreJSON(t *testing.T) {
-	c := newCLI(t, defaultURL)
-	c.stdin = "y\n\n" // overwrite, then no key
-
-	res := c.run("config", "init", "-o", "json")
-
-	assert.Equal(t, 1, res.exitCode)
-	var got output.ErrorResponse
-	require.NoError(t, json.Unmarshal([]byte(res.stderr), &got), "stderr: %s", res.stderr)
-	assert.Equal(t, "API key is required", got.Error.Message)
-}
-
 // cobra rejects an unknown top-level command before it defines --help, and
 // an undefined --help makes pflag print a usage list and stop parsing.
 func TestUnknownCommandWithHelpPrintsOnlyTheError(t *testing.T) {

@@ -9,17 +9,9 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var validateKey bool
-
-// The prompts config set shows for a missing key or value. Tests
-// replace them, because the real ones need a terminal.
-var (
-	selectPrompt = prompt.Select
-	textPrompt   = prompt.TextInput
-)
 
 var setCmd = &cobra.Command{
 	Use:   "set <key> <value>",
@@ -34,8 +26,6 @@ Available keys:
   date-format      Date format (Go format string, e.g., "2006-01-02"; "" for the default)
   time-format      Time format (Go format string, e.g., "15:04"; "" for the default)
   base-url         Hevy API base URL (empty for the default)
-
-In a terminal, hevycli asks for the key or value that you leave out.
 
 A config file with settings that hevycli does not know, or with more
 than one YAML document, is left unchanged.
@@ -55,8 +45,6 @@ func init() {
 }
 
 func runSet(cmd *cobra.Command, args []string) error {
-	// Locate, load and check the file before prompting, so a failure does not
-	// cost the user the answers they typed.
 	cfgPath, err := writableConfigFile(cmd)
 	if err != nil {
 		return err
@@ -77,31 +65,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if len(args) < 2 {
-		if err := config.CheckWritable(cfgPath); err != nil {
-			return fmt.Errorf("failed to save config: %w", err)
-		}
-	}
-
-	var key, value string
-
-	if len(args) > 0 {
-		key = strings.ToLower(args[0])
-	} else {
-		key, err = askKey()
-		if err != nil {
-			return err
-		}
-	}
-
-	if len(args) > 1 {
-		value = args[1]
-	} else {
-		value, err = askValue(key)
-		if err != nil {
-			return err
-		}
-	}
+	key, value := strings.ToLower(args[0]), args[1]
 
 	// Map key to config field
 	switch key {
@@ -181,88 +145,6 @@ func checkNothingLost(cfg *config.Config, path string) error {
 			path, strings.Join(cfg.UnknownSettings, ", "))
 	}
 	return nil
-}
-
-// askKey lets the user pick the setting to change.
-func askKey() (string, error) {
-	selected, err := selectPrompt("Select configuration key", []prompt.SelectOption{
-		{ID: "api-key", Title: "API Key", Description: "Your Hevy API key"},
-		{ID: "default-output", Title: "Default Output", Description: "Output format (json, table, plain)"},
-		{ID: "units", Title: "Units", Description: "Measurement units (metric, imperial)"},
-		{ID: "color", Title: "Color", Description: "Enable/disable colored output"},
-		{ID: "date-format", Title: "Date Format", Description: "Date format (Go format string)"},
-		{ID: "time-format", Title: "Time Format", Description: "Time format (Go format string)"},
-		{ID: "base-url", Title: "Base URL", Description: "Hevy API base URL (empty for the default)"},
-	}, "Choose a setting to configure...")
-	if err != nil {
-		return "", err
-	}
-	return selected.ID, nil
-}
-
-// askValue asks for the value of key, which can be any name that config set
-// accepts. An unknown key is an error before anything is asked.
-func askValue(key string) (string, error) {
-	var title, help string
-	var options []prompt.SelectOption
-
-	switch key {
-	case "default-output", "output-format", "output":
-		title, help = "Select output format", "Choose a format..."
-		options = []prompt.SelectOption{
-			{ID: "table", Title: "Table", Description: "Formatted table output (default)"},
-			{ID: "json", Title: "JSON", Description: "Raw JSON output"},
-			{ID: "plain", Title: "Plain", Description: "Plain text output"},
-		}
-
-	case "units":
-		title, help = "Select measurement units", "Choose units..."
-		options = []prompt.SelectOption{
-			{ID: "metric", Title: "Metric", Description: "Kilograms and kilometers"},
-			{ID: "imperial", Title: "Imperial", Description: "Pounds and miles"},
-		}
-
-	case "color":
-		title, help = "Enable colored output?", "Choose..."
-		options = []prompt.SelectOption{
-			{ID: "true", Title: "Enabled", Description: "Show colored output"},
-			{ID: "false", Title: "Disabled", Description: "Plain monochrome output"},
-		}
-
-	case "api-key", "apikey", "key":
-		return askNonEmpty("api-key", "Enter your Hevy API key...")
-
-	case "date-format":
-		return askNonEmpty("date-format", "e.g., 2006-01-02")
-
-	case "time-format":
-		return askNonEmpty("time-format", "e.g., 15:04")
-
-	case "base-url", "baseurl":
-		return textPrompt("Enter base-url", "empty for the default", "enter to confirm")
-
-	default:
-		return "", unknownKeyError(key)
-	}
-
-	selected, err := selectPrompt(title, options, help)
-	if err != nil {
-		return "", err
-	}
-	return selected.ID, nil
-}
-
-// askNonEmpty asks for a typed value for key. An empty answer is an error, so
-// that Enter at an empty prompt does not erase the saved value.
-func askNonEmpty(key, placeholder string) (string, error) {
-	value, err := textPrompt("Enter "+key, placeholder, "enter to confirm")
-	if err != nil {
-		return "", err
-	}
-	if strings.TrimSpace(value) == "" {
-		return "", cmdutil.InvalidInputf("no value entered for %s; nothing was changed", key)
-	}
-	return value, nil
 }
 
 func unknownKeyError(key string) error {

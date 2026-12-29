@@ -21,8 +21,7 @@ Examples:
   hevycli folder create "Name"    # Create new folder`,
 }
 
-// parseFolderID parses a folder ID given on the command line or returned by
-// the interactive picker. Folder IDs are positive integers.
+// parseFolderID parses a folder ID given on the command line. Folder IDs are positive integers.
 func parseFolderID(s string) (int, error) {
 	id, err := strconv.Atoi(s)
 	if err != nil || id <= 0 {
