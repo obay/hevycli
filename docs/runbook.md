@@ -1,0 +1,158 @@
+# Runbook
+
+For releasing hevycli, checking a release and finding out why the program or a release fails, when the person who built it is not available.
+
+hevycli is a program on its users' machines, not a service. There is nothing to start, stop or restart, no dashboard, no alert and no data to back up. What can be operated is the release.
+
+## Service and environments
+
+| What          | Identifier                                                                                  | Holds                      |
+| ------------- | ------------------------------------------------------------------------------------------- | -------------------------- |
+| Source and CI | [obay/hevycli](https://github.com/obay/hevycli)                                             | Code, workflows, rules     |
+| Releases      | [GitHub releases](https://github.com/obay/hevycli/releases)                                 | Archives and checksums     |
+| Homebrew      | [obay/homebrew-tap](https://github.com/obay/homebrew-tap), `Casks/hevycli.rb`               | Address and checksum       |
+| Scoop         | [obay/scoop-bucket](https://github.com/obay/scoop-bucket), `hevycli.json`                   | Address and checksum       |
+| Hevy API      | `https://api.hevyapp.com/v1`, described at [api.hevyapp.com](https://api.hevyapp.com/docs/) | Belongs to Hevy, not to us |
+
+## Support
+
+- **Questions and bugs:** [GitHub issues](https://github.com/obay/hevycli/issues).
+- **Security problems:** only as [SECURITY.md](../SECURITY.md) says.
+- **Owner and only escalation point:** the maintainer, [@obay](https://github.com/obay). There is no on-call and there are no support hours.
+- **Problems of the Hevy API itself:** Hevy. This repository knows no support contact for its API.
+
+## Access prerequisites
+
+| To do this                   | You need                                                                                                                                                               |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Diagnose                     | Nothing special                                                                                                                                                        |
+| Release, or undo a release   | Write access to this repository, and to the tap and the bucket. Only the maintainer has it                                                                             |
+| Repair the token for the tap | Admin access to the `obay-tap-publisher` GitHub App and to this repository's Actions secrets `TAP_APP_CLIENT_ID` and `TAP_APP_PRIVATE_KEY`. Only the maintainer has it |
+
+## Release
+
+The steps are in [CONTRIBUTING.md](../CONTRIBUTING.md#release).
+
+## Release verification
+
+- **Precondition:** the tag is pushed.
+- **Action:** watch the workflow, then check what users get. Replace the version.
+
+```bash
+gh run list --repo obay/hevycli --workflow release.yaml --limit 1
+gh release view v1.0.0 --repo obay/hevycli --json assets --jq '.assets[].name'
+brew update && brew upgrade --cask hevycli
+hevycli version
+```
+
+- **Expected result:** the run is `completed success` (about 2 to 3 minutes so far). The release has `checksums.txt`, 5 `.tar.gz` and 2 `.zip` files. `hevycli version` prints the new version.
+- **If that fails:** go to [the release workflow failed](#the-release-workflow-failed).
+- **Escalate to:** the maintainer.
+
+## Diagnostics by symptom
+
+Start with the error code and the exit code. `-o json` shows both the code and the details:
+
+```bash
+hevycli workout count -o json; echo "exit code $?"
+```
+
+### Every command says that the API key is missing or invalid
+
+Exit code 3, `INVALID_API_KEY`.
+
+- **Action:** run `hevycli config show`. It shows whether a key is set, without printing it in full.
+- **Expected result:** the key you expect. `HEVYCLI_API_KEY` wins over the config file, so an old variable hides a new key.
+- **If that fails:** create a new key in [Hevy's developer settings](https://hevy.com/settings?developer). It needs Hevy Pro.
+- **Escalate to:** Hevy, for the subscription.
+
+### Commands stop with exit code 4
+
+`RATE_LIMITED`. Hevy allows 1,000 requests in 5 minutes for one IP address, and fewer for some writes; see [api-parity.md](api-parity.md).
+
+- **Action:** wait 5 minutes and run it again. Look for another program on the same network that uses the API.
+- **Expected result:** the command works.
+- **Escalate to:** nobody. The limit is Hevy's.
+
+### Commands stop with exit code 5
+
+`NETWORK_ERROR`.
+
+- **Action:** check that the API answers at all. This sends no key:
+
+```bash
+curl -sS -o /dev/null -w "%{http_code}\n" https://api.hevyapp.com/v1/workouts/count
+```
+
+- **Expected result:** a number from 400 to 499. The API answers and refuses the request, because it has no key. Then run the command again.
+- **If it was a create or update:** read the error's `details` before you repeat it. It may have been saved, and a workout cannot be deleted through the API.
+- **If `curl` fails too:** the network or Hevy is down.
+
+### Commands stop with `REDIRECTED`
+
+The API address redirects to another host, or to `http`, so hevycli kept the key back.
+
+- **Action:** run `hevycli config show` and look at the address. Reset it with `hevycli config set base-url ""`, and check `HEVYCLI_API_BASE_URL`.
+- **Expected result:** the address is `https://api.hevyapp.com/v1`, and commands work.
+- **If the default address redirects:** do not work around it. Escalate to the maintainer.
+
+### Commands stop with `DECODE_ERROR`
+
+The answer was not what hevycli expects. Either Hevy changed its API, or something else answered, such as a proxy.
+
+- **Action:** check the address as above. Then, with a key for an account you may read, run the [live read-only tests](../CONTRIBUTING.md#live-read-only-tests).
+- **Expected result:** the suite names the command and the field that differ.
+- **Escalate to:** the maintainer, with the names of the fields and never their values.
+
+### macOS stops hevycli after a Homebrew installation
+
+The binary is not signed. The cask removes the quarantine flag, but an installation from v0.3.1 or older, or by hand, does not.
+
+- **Action:** `xattr -d com.apple.quarantine "$(which hevycli)"`
+- **Expected result:** `hevycli version` prints the version.
+- **Escalate to:** the maintainer.
+
+### The release workflow failed
+
+- **Action:** read the failed step with `gh run view --repo obay/hevycli --log-failed <run-id>`.
+
+| Failed step                              | Cause                                                         | What to do                                                                                         |
+| ---------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Take the release notes from CHANGELOG.md | No section for the tag, or an empty one. Nothing is public    | Add the section through a pull request, then release it as the next version                        |
+| Get a token for the tap and the bucket   | The GitHub App's key or its access is gone. Nothing is public | Repair the App or the two secrets, then run the workflow again                                     |
+| Run GoReleaser                           | Look at the log. The GitHub release may already be public     | If the release exists but the tap or the bucket does not have it, escalate before you run it again |
+
+- **Never** move or reuse the tag.
+- **Escalate to:** the maintainer.
+
+## Known failure modes
+
+- **2026-12-24, fixed in the release configuration:** macOS stopped hevycli after a Homebrew installation, because the unsigned binary carried the quarantine flag. The cask now removes it.
+- **2026-12-25, fixed in the release workflow:** GitHub releases did not contain the section of `CHANGELOG.md`, only the list of commits. The workflow now puts it on top and stops without one.
+- **v0.4.1 and older:** a redirect could send the API key to another host. Users have to update to v0.4.2 or later.
+
+## Rollback
+
+**This procedure has never been carried out.** A published version is not withdrawn: users who have it keep it.
+
+1. **Preferred:** fix the problem and release the next version. Expect the time of a pull request plus about 3 minutes for the workflow.
+2. **When a fix takes longer:** revert the commit "Brew cask update for hevycli version v1.0.0" in the tap, and "Scoop manifest update for hevycli version v1.0.0" in the bucket. New installations then get the version before.
+3. Mark the GitHub release as a pre-release, so that it is no longer the latest: `gh release edit v1.0.0 --repo obay/hevycli --prerelease`.
+
+- **Expected result:** a new installation gives the previous version.
+- **Cost:** users who already updated stay on the bad version until the next one.
+- **Not affected:** `go install github.com/obay/hevycli@v1.0.0` keeps working, because the Go module proxy keeps every version.
+
+## Backup, restore and recovery
+
+- **hevycli keeps no user data.** Training data is with Hevy.
+- **The source** is on GitHub and in every clone. No other backup is known.
+- **The key of the GitHub App** can be created again by the maintainer. Nothing depends on the old one.
+
+## Communications
+
+A problem that users have to act on goes into `CHANGELOG.md` and the notes of the release that fixes it. A security problem is not discussed in public before its fix is released.
+
+## Evidence to retain
+
+The number of the workflow run, its log, and the version and checksum of the affected archive go into the issue or task. GitHub deletes workflow logs after a while, so copy what matters.
