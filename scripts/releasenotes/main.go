@@ -38,9 +38,9 @@ func run(args []string, in io.Reader, out io.Writer) error {
 	return err
 }
 
-// section returns the text between the heading "## <version>" and the next
-// heading of that level, without the heading itself: the release already has
-// the version as its title.
+// section returns the text between the heading "## <version>", or
+// "## <version> - <date>", and the next heading of that level, without the
+// heading itself: the release already has the version as its title.
 func section(changelog, version string) (string, error) {
 	var notes []string
 	found, inCode := false, false
@@ -52,7 +52,8 @@ func section(changelog, version string) (string, error) {
 			if found {
 				break
 			}
-			found = version != "" && strings.TrimSpace(heading) == version
+			name, _, _ := strings.Cut(strings.TrimSpace(heading), " - ")
+			found = version != "" && name == version
 			continue
 		}
 		if found {
