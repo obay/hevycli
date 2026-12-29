@@ -59,7 +59,7 @@ func init() {
 	createCmd.Flags().StringVarP(&createFile, "file", "f", "", "JSON file with workout data (required)")
 	createCmd.Flags().StringVar(&createTitle, "title", "", "Workout title (overrides file)")
 	createCmd.Flags().BoolVar(&createPrivate, "private", false, "Make workout private")
-	createCmd.MarkFlagRequired("file")
+	cobra.CheckErr(createCmd.MarkFlagRequired("file"))
 }
 
 func runCreate(cmd *cobra.Command, args []string) error {

@@ -67,5 +67,5 @@ func Print(f Formatter, data interface{}, w io.Writer) error {
 // PrintError outputs the formatted error to stderr
 func PrintError(f Formatter, err error) {
 	output := f.FormatError(err)
-	io.WriteString(os.Stderr, output+"\n")
+	_, _ = io.WriteString(os.Stderr, output+"\n")
 }

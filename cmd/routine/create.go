@@ -61,7 +61,7 @@ func init() {
 	createCmd.Flags().StringVarP(&routineCreateFile, "file", "f", "", "JSON file with routine data (required)")
 	createCmd.Flags().StringVar(&routineCreateTitle, "title", "", "Routine title (overrides file)")
 	createCmd.Flags().IntVar(&routineCreateFolder, "folder", 0, "Folder ID to place routine in")
-	createCmd.MarkFlagRequired("file")
+	cobra.CheckErr(createCmd.MarkFlagRequired("file"))
 }
 
 func runRoutineCreate(cmd *cobra.Command, args []string) error {

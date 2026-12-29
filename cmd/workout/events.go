@@ -126,7 +126,8 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	filteredEvents := filterEventsByType(res.WorkoutEvents, eventsType)
 
 	// Output based on format
-	if outputFmt == "json" {
+	switch outputFmt {
+	case "json":
 		result := map[string]interface{}{
 			"events": filteredEvents,
 			"pagination": map[string]interface{}{
@@ -139,15 +140,14 @@ func runEvents(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		fmt.Println(out)
-	} else if outputFmt == "plain" {
+	case "plain":
 		for _, event := range filteredEvents {
 			fmt.Printf("%s|%s|%s\n",
 				output.Sanitize(string(event.Type)),
 				output.Sanitize(event.WorkoutID()),
 				formatEventTime(event, time.RFC3339))
 		}
-	} else {
-		// Table format
+	default: // table
 		if len(filteredEvents) == 0 {
 			if eventsSince != "" {
 				fmt.Println("No workout events found since", eventsSince)
@@ -160,9 +160,10 @@ func runEvents(cmd *cobra.Command, args []string) error {
 		rows := make([][]string, len(filteredEvents))
 		for i, event := range filteredEvents {
 			typeStr := output.Sanitize(string(event.Type))
-			if event.Type == api.EventTypeUpdated {
+			switch event.Type {
+			case api.EventTypeUpdated:
 				typeStr = lipgloss.NewStyle().Foreground(lipgloss.Color("12")).Render("updated")
-			} else if event.Type == api.EventTypeDeleted {
+			case api.EventTypeDeleted:
 				typeStr = lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("deleted")
 			}
 

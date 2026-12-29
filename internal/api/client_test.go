@@ -31,7 +31,7 @@ func TestValidateAuth_Success(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(WorkoutsResponse{
+		_ = json.NewEncoder(w).Encode(WorkoutsResponse{
 			Page:      1,
 			PageCount: 0,
 			Workouts:  []Workout{},
@@ -97,7 +97,7 @@ func TestGetWorkouts(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(WorkoutsResponse{
+		_ = json.NewEncoder(w).Encode(WorkoutsResponse{
 			Page:      1,
 			PageCount: 5,
 			Workouts: []Workout{
@@ -123,7 +123,7 @@ func TestGetWorkout(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(Workout{
+		_ = json.NewEncoder(w).Encode(Workout{
 			ID:    "test-id-123",
 			Title: "Leg Day",
 		})
@@ -174,7 +174,7 @@ func TestGetRoutines(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(RoutinesResponse{
+		_ = json.NewEncoder(w).Encode(RoutinesResponse{
 			Page:      1,
 			PageCount: 1,
 			Routines: []Routine{
@@ -197,7 +197,7 @@ func TestGetExerciseTemplates(t *testing.T) {
 
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(ExerciseTemplatesResponse{
+		_ = json.NewEncoder(w).Encode(ExerciseTemplatesResponse{
 			Page:      1,
 			PageCount: 10,
 			ExerciseTemplates: []ExerciseTemplate{
