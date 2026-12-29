@@ -1,3 +1,63 @@
+# The command contract. README.md says what each command needs and prints.
+# Pinned tools: change a version here and nowhere else.
+GITLEAKS     := go run github.com/zricethezav/gitleaks/v8@v8.30.1
+# CI names the same version of the linter in ci.yaml.
+GOLANGCI     := go run github.com/golangci/golangci-lint/v2/cmd/golangci-lint@v2.16.0
+GOVULNCHECK  := go run golang.org/x/vuln/cmd/govulncheck@v1.11.0
+PRETTIER     := npx --yes prettier@3.10.3
+MARKDOWNLINT := npx --yes markdownlint-cli2@0.25.0
+GORELEASER   ?= goreleaser
+
+# The release identity: the tag without its v, or the tag, the number of
+# commits since and the commit. "-dirty" means uncommitted changes.
+VERSION = $(shell git describe --tags --always --dirty | sed 's/^v//')
+
+.PHONY: build
+build:
+	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/obay/hevycli/cmd.Version=$(VERSION)" -o hevycli .
+
+# The second run forces colour on, as a colour terminal does: these tests
+# compare plain text and must pass there too.
+.PHONY: test
+test:
+	go test -race ./...
+	CLICOLOR_FORCE=1 TERM=xterm-256color go test ./cmd/...
+
+.PHONY: lint
+lint:
+	$(GOLANGCI) run --timeout=5m --build-tags=live
+
+.PHONY: scan
+scan: scan-secrets scan-vulnerabilities
+
+# Every commit of this branch. Known test values: .gitleaksignore
+.PHONY: scan-secrets
+scan-secrets:
+	$(GITLEAKS) git --redact --no-banner --log-opts=HEAD .
+
+.PHONY: scan-vulnerabilities
+scan-vulnerabilities:
+	$(GOVULNCHECK) ./...
+
+# The release archives, unpublished, in dist/.
+.PHONY: package
+package:
+	$(GORELEASER) release --snapshot --clean
+
+.PHONY: smoke
+smoke:
+	sh scripts/smoke.sh
+
+.PHONY: version
+version:
+	@echo $(VERSION)
+
+.PHONY: docs
+docs:
+	$(PRETTIER) --prose-wrap never --print-width Infinity --check $$(git ls-files '*.md')
+	$(MARKDOWNLINT) "**/*.md"
+	go run ./scripts/doccheck
+
 # Run the live, read-only suite against the real Hevy API. Needs HEVYCLI_API_KEY.
 # It waits out Hevy's rate limit for up to 10 minutes in total.
 # REPO=/path/to/checkout tests the hevycli of another checkout.
