@@ -1,6 +1,6 @@
 // Package e2e holds the live, read-only test suite: it runs the read commands
 // of a built hevycli against the real Hevy API and checks their output against
-// what the API returns. See live_test.go for the suite and AGENTS.md for when
+// what the API returns. See live_test.go for the suite and CONTRIBUTING.md for when
 // to run it.
 //
 // This file is the guard. The real account is somebody's training history, so
