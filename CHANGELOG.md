@@ -1,6 +1,6 @@
 # Changelog
 
-Changes that people and scripts using hevycli need to know about. The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
+Changes that people and scripts using hevycli need to know about, by version and release date (UTC). The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
 ## Unreleased
 
@@ -11,7 +11,7 @@ Changes that people and scripts using hevycli need to know about. The generated 
 - **`routine get` shows the weight and reps of each set,** or the rep range, in table and plain output. Before, it showed only the set number and type. In plain output, each set line now has two more fields: `1|normal|60.0 kg|8-12`. JSON output is unchanged.
 - **JSON output has an exercise's separate notes.** Workout and routine exercises now have `pinned_notes`, a list of notes with `id`, `content` and `created_at`. It is left out when there are none. `notes` is still there, with all of them joined into one string. If a script edits `notes` in the output of `get` and sends it with `update`, change it to edit `pinned_notes`, or to remove `pinned_notes` from the exercise. Hevy ignores `notes` when `pinned_notes` is sent, so the edit would be lost without an error.
 
-## v0.4.2
+## v0.4.2 - 2026-12-27
 
 ### Security
 
@@ -75,7 +75,7 @@ Changes that people and scripts using hevycli need to know about. The generated 
 
 - **`--since` and `--until` use UTC days, but lists show local dates.** A workout near midnight can be missing from the day it is listed under, or show up on the day before or after. To be safe, ask for one day more on each side.
 
-## v0.4.1
+## v0.4.1 - 2026-12-26
 
 ### Changes scripts may notice
 
@@ -97,7 +97,7 @@ Changes that people and scripts using hevycli need to know about. The generated 
 
 - **`--since` and `--until` use UTC days, but lists show local dates.** A workout near midnight can be missing from the day it is listed under, or show up on the day before or after. To be safe, ask for one day more on each side.
 
-## v0.4.0
+## v0.4.0 - 2026-12-24
 
 ### Breaking changes
 
