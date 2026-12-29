@@ -2,7 +2,25 @@
 
 [![Go Version](https://img.shields.io/github/go-mod/go-version/obay/hevycli)](https://go.dev/) [![License](https://img.shields.io/github/license/obay/hevycli)](LICENSE) [![Release](https://img.shields.io/github/v/release/obay/hevycli)](https://github.com/obay/hevycli/releases/latest) [![CI](https://github.com/obay/hevycli/actions/workflows/ci.yaml/badge.svg)](https://github.com/obay/hevycli/actions/workflows/ci.yaml)
 
-A powerful command-line interface for the [Hevy](https://www.hevyapp.com/) fitness tracking platform.
+A command-line interface for the [Hevy](https://www.hevyapp.com/) fitness tracking platform, for AI agents, scripts and people.
+
+| Field           | Value                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| Identifier      | `github.com/obay/hevycli`                                                                           |
+| Business owner  | The maintainer, [@obay](https://github.com/obay)                                                    |
+| Technical owner | The maintainer, [@obay](https://github.com/obay)                                                    |
+| Baseline        | xRepo repository baseline 1, with [exceptions](docs/policy/repository-policy.md#exceptions)         |
+| State           | Active                                                                                              |
+| Support         | [GitHub issues](https://github.com/obay/hevycli/issues); [security problems](SECURITY.md) privately |
+| Last verified   | 2026-12-28                                                                                          |
+
+## Purpose and boundaries
+
+hevycli lets a program or a person read and write a Hevy account: workouts, routines, folders and exercises, and statistics calculated from them. It is the gateway for an AI agent, for example one that acts as a personal trainer.
+
+It is **not** an interactive tool, a server or a copy of your data. It stores nothing except its settings, has no command that sends a raw API request, and cannot do what the Hevy API does not offer, such as deleting a workout.
+
+**It depends on** the public [Hevy API](https://api.hevyapp.com/docs/), version `v1`, and nothing else at run time. **Others depend on** its commands, its JSON output, its [error codes](#error-codes) and its [exit codes](#exit-codes). [CHANGELOG.md](CHANGELOG.md) names every change to them. What of the API is covered is in the [API comparison](docs/api-parity.md).
 
 ## Features
 
@@ -302,28 +320,79 @@ With `--output json`, a failure is reported as `{"error": {"code": ..., "message
 
 ## Development
 
-### Build from Source
+[CONTRIBUTING.md](CONTRIBUTING.md) says how to make a change, and [onboarding](docs/onboarding.md) leads there from a clean machine.
+
+### Build, test and check
+
+These run from a clean checkout. All but `make e2e-live` work without a Hevy account.
 
 ```bash
 git clone https://github.com/obay/hevycli.git
 cd hevycli
-go build -o hevycli .
+make build
 ```
 
-### Run Tests
+| Command         | Does                                                                             | Successful result                                           |
+| --------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `make build`    | Builds the program                                                               | The file `hevycli`                                          |
+| `make test`     | Runs all tests, and those that compare text again with colour forced on          | `ok` for every package that has tests                       |
+| `make scan`     | Looks for secrets in the branch's commits and for known vulnerabilities          | `no leaks found` and `No vulnerabilities found.`            |
+| `make package`  | Builds the release archives without publishing. Needs [GoReleaser][goreleaser] 2 | Archives and `checksums.txt` in `dist/`                     |
+| `make smoke`    | Checks these archives and starts the program from the one for this machine       | `smoke: hevycli_… is in order`                              |
+| `make version`  | Prints the version, derived from the Git tag                                     | Such as `0.4.2`, or `0.4.2-3-g2d8d2e8` after 3 more commits |
+| `make docs`     | Checks the documents. Needs Node.js                                              | `0 issues` and `doccheck: … are in order`                   |
+| `make e2e-live` | Compares hevycli with the real Hevy API, [only reading][live]                    | `PASS`                                                      |
 
-```bash
-go test ./...
-```
+[goreleaser]: https://goreleaser.com/install/
+[live]: CONTRIBUTING.md#live-read-only-tests
+
+### Repository map
+
+| Path        | Holds                                                         |
+| ----------- | ------------------------------------------------------------- |
+| `cmd/`      | The commands                                                  |
+| `internal/` | API client, configuration, output and what the commands share |
+| `e2e/`      | The live, read-only tests                                     |
+| `scripts/`  | Checks and release helpers                                    |
+| `docs/`     | Everything listed below                                       |
+
+Nothing is vendored or generated, except `go.sum`. `dist/` and the file `hevycli` are build output and not in Git.
+
+### Documents
+
+- [Architecture](docs/architecture.md), [runbook](docs/runbook.md) and [onboarding](docs/onboarding.md)
+- [Build plan](docs/plan.md): what gets built next
+- [Requirements](docs/prd/README.md), [designs](docs/tdd/README.md) and [decisions](docs/adr/README.md)
+- [Repository policy](docs/policy/repository-policy.md): what is enforced, and what is not
+- [AGENTS.md](AGENTS.md): facts for automated contributors
 
 ### Release
 
-Releases are automated via GoReleaser on version tags. The tagged commit needs a section for the version in `CHANGELOG.md`, with the tag as its heading, such as `## v1.0.0`. The Release workflow puts that section above the commit list of the GitHub release, and stops before it publishes anything if the section is missing or empty.
+A pushed version tag such as `v1.0.0` makes GoReleaser build the archives, publish the GitHub release, and update the Homebrew tap and the Scoop bucket. Nothing is deployed anywhere: users install the new version. The steps are in [CONTRIBUTING.md](CONTRIBUTING.md#release), and checking or undoing a release is in the [runbook](docs/runbook.md#release-verification).
 
-```bash
-git tag v1.0.0
-git push origin v1.0.0
-```
+### Major technology versions
+
+| Technology                                                     | Version                                    | Support, checked 2026-12-28                                                     | Action                                                      |
+| -------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Go                                                             | 1.24 or later to build; CI uses the latest | Go supports its two newest versions, now 1.27 and 1.26. Releases use the latest | None                                                        |
+| [Cobra](https://github.com/spf13/cobra), commands              | 1.8.1                                      | 1.10.2 is available. Support for 1.8 is not known                               | None planned                                                |
+| [Viper](https://github.com/spf13/viper), configuration         | 1.19.0                                     | 1.21.0 is available. Support for 1.19 is not known                              | None planned                                                |
+| [Resty](https://github.com/go-resty/resty), HTTP               | 2.16.2                                     | 2.17.2 is available. Support for 2.16 is not known                              | None planned                                                |
+| [Lip Gloss](https://github.com/charmbracelet/lipgloss), tables | 1.1.0                                      | 1.1.1 is available. Support for 1.1.0 is not known                              | None planned                                                |
+| GoReleaser                                                     | The latest 2.x                             | Current                                                                         | [Exception E3](docs/policy/repository-policy.md#exceptions) |
+
+`go.mod` has every dependency. `make scan` found no known vulnerability in the code that hevycli uses.
+
+### Known constraints
+
+- The Hevy API needs a Hevy Pro subscription and [limits requests](docs/api-parity.md).
+- The API cannot delete workouts, routines, folders or exercises, so a wrong write has to be removed in the app.
+- The macOS and Windows programs are not signed.
+
+**Open items,** which the repository cannot answer for itself. The maintainer owns them:
+
+- Which versions get security fixes, and how soon a report is answered: decide by 2027-01-29.
+- A second owner or an owning group: decide by 2027-03-31.
 
 ## Requirements
 
