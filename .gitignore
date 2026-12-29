@@ -6,3 +6,6 @@
 
 # Go test coverage profile
 /coverage.out
+
+# Packages built by `make package`
+/dist/

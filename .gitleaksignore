@@ -1,0 +1,4 @@
+# Values that look like keys but are made up for tests. One finding per line:
+# commit:file:rule:line
+54bccefbdc5227c282caba31f29a02cb6d4955f4:e2e/failure_test.go:generic-api-key:13
+42707611bd175b58d40ddfadd7f9d69b571218d3:internal/config/config_test.go:generic-api-key:31
