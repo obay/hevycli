@@ -1,70 +1,90 @@
-# AGENTS.md
+# hevycli: facts for automated contributors
 
-Local facts for anyone, person or agent, changing hevycli. General engineering practice lives elsewhere; this file records only what is specific to this repository.
+What this repository is and where things are. How to change it is in [CONTRIBUTING.md](CONTRIBUTING.md): read it before the first commit, because every pull request goes through the [merge procedure](CONTRIBUTING.md#merge-procedure) there. This file does not repeat those rules.
 
-## Merge procedure
+## What this repository is
 
-Every change reaches `main` through a pull request. Nothing is pushed to `main` directly, and nothing merges on CI alone.
+hevycli is a command-line gateway between an AI agent, a script or a person and the [Hevy](https://www.hevyapp.com/) fitness app. It reads and writes the account that an API key belongs to, through Hevy's public API, and prints JSON, tables or plain text.
 
-The same path applies to every pull request, whether it comes from an outside contributor or from the maintainer's own working sessions:
+**Outside its boundaries:**
 
-1. **The author opens the pull request and gets CI green.** The author does not merge it.
-2. **A fresh reviewer session reviews it independently.** The reviewer is never the session or person that wrote the change. It checks:
-   - **Code**: it is correct and does what the pull request says.
-   - **Tests**: a fix or a behaviour change comes with tests that fail without it.
-   - **Trust**: new dependencies, network calls, credentials, and anything that reaches the user's Hevy account.
-   - **Behaviour**: any change that users or scripts will notice.
-   - **Documents**: they still match what the code does.
-   - **Live read-only suite**: run for any change to API calls, decoding or output, as described in [Live read-only tests](#live-read-only-tests).
-3. **The reviewer posts a verdict where the author will read it: APPROVE, or the changes needed.** The verdict names the commit it reviewed. If changes are needed, the author makes them and the pull request goes back to step 2. Where the verdict goes depends on who opened the pull request:
-   - **The maintainer or one of the maintainer's sessions**: on the author's xTasks task, the maintainer's private task tracker, and not on GitHub.
-   - **An outside contributor**: on the pull request, because they cannot see xTasks. The comment stands on its own: it lists every change needed and does not refer to a task for the details.
-4. **On APPROVE, the reviewer merges it with a rebase merge, at the commit it reviewed.** CI must be green on that commit. `gh pr merge <N> --rebase --match-head-commit <sha>` refuses to merge if the branch has moved. If `main` has moved since the review, the pull request is rebased onto it first; the reviewer then checks the new commit and waits for its CI before merging.
+- It is not interactive: no screens and no prompts ([ADR-0001](docs/adr/0001-hevycli-is-not-interactive.md)).
+- It has no command that passes a raw request through to the API.
+- It is not a server and receives no webhooks.
+- It has no service, database or telemetry of its own. The Hevy API is the only thing it talks to.
 
-**Nobody asks the maintainer whether to merge.** The independent review and the tests decide. This applies to outside contributions too.
+What gets built next, and what does not, is in the [build plan](docs/plan.md).
 
-### AI trailers in outside contributions
+## Commands
 
-An outside contributor's commit messages are their own statement about how the change was made. Trailers such as `Co-Authored-By: Claude …` or a `Claude-Session:` link are accepted as written:
+Run these, not something inferred from the build files. CI runs the same ones.
 
-- **The reviewer does not ask for them to be removed or added**, and does not block a pull request because of them.
-- **The merge does not rewrite them.** The rebase merge keeps each commit message as the contributor wrote it; nobody squashes or edits a contributor's message to drop a trailer.
-- **They change nothing about review.** The person who opens the pull request owns the change, and an AI-assisted change gets the same review as any other.
+| Command         | Does                                                                                         |
+| --------------- | -------------------------------------------------------------------------------------------- |
+| `make build`    | Builds `./hevycli`                                                                           |
+| `make test`     | Runs every test, then those that compare text again with colour forced on                    |
+| `make lint`     | Runs golangci-lint, also on the live suite                                                   |
+| `make scan`     | Looks for secrets in every commit of the branch, and for known vulnerabilities that are used |
+| `make package`  | Builds the release archives in `dist/` without publishing. Needs GoReleaser                  |
+| `make smoke`    | Checks the archives in `dist/` and starts the one for this machine                           |
+| `make version`  | Prints the version, derived from the Git tag                                                 |
+| `make docs`     | Checks the documents: formatting, lint, required files, links, template markers              |
+| `make e2e-live` | Reads a real Hevy account. Only as described in [Live read-only tests][live]                 |
 
-New commits from the maintainer and the maintainer's sessions carry no AI trailers; that rule binds them, not outside contributors. Commits already on `main` stay as they are: published history is never rewritten.
+[live]: CONTRIBUTING.md#live-read-only-tests
 
-## What CI checks, and what enforces it
+## Component map
 
-CI runs on every pull request to `main` (`.github/workflows/ci.yaml`):
+| Path                    | Owns                                                                                                     |
+| ----------------------- | -------------------------------------------------------------------------------------------------------- |
+| `main.go`, `cmd/`       | The command tree, one package per group. `cmd/root.go` holds the global flags, error output, exit codes  |
+| `internal/api/`         | The only code that talks to Hevy: requests, one retry for reads, redirects, API types, error codes       |
+| `internal/cmdutil/`     | What commands share: loading the configuration, making the client, paging, checking IDs and titles       |
+| `internal/config/`      | The config file and the `HEVYCLI_*` variables                                                            |
+| `internal/output/`      | JSON, table and plain output, units, and removing control characters from stored text                    |
+| `e2e/`                  | The live, read-only test suite. `e2e/guard.go` lists every command and says which ones the suite may run |
+| `scripts/releasenotes/` | Takes a version's section out of `CHANGELOG.md` for the release                                          |
+| `scripts/doccheck/`     | The document check behind `make docs`                                                                    |
+| `scripts/smoke.sh`      | The check behind `make smoke`                                                                            |
+| `docs/`                 | [Architecture](docs/architecture.md), runbook, onboarding, policy and records                            |
 
-| Job        | What it runs                                                                                                | Required to merge? |
-| ---------- | ----------------------------------------------------------------------------------------------------------- | ------------------ |
-| `test`     | `go build ./...`, `go test -race ./...`, and `go test ./cmd/...` with colour forced on (`CLICOLOR_FORCE=1`) | Yes                |
-| `lint`     | `golangci-lint`                                                                                             | Yes                |
-| `markdown` | `markdownlint-cli2` on every Markdown file except those ignored in `.markdownlint-cli2.yaml`                | Yes                |
+Tests in `cmd/` read `docs/prd/PRD-0001-hevycli.md`: its command reference and examples have to match the program.
 
-**The `main: required checks` ruleset enforces this on GitHub, for administrators too.** A pull request merges only when `test`, `lint` and `markdown` have passed on its latest commit. A missing or unfinished check blocks it like a failed one, and so does a direct push to `main` of a commit without passing checks. `gh api repos/obay/hevycli/rules/branches/main` shows the rules in force.
+## Prohibited paths and actions
 
-- **The required checks are matched by job name.** Renaming or removing a job in `ci.yaml` blocks every pull request until the ruleset is changed to match.
-- **Rebase is the only merge method GitHub accepts.** Squash merges and merge commits are turned off in the repository settings, for administrators too, so the merge button and `gh pr merge` cannot rewrite a contributor's commit messages. `gh api repos/obay/hevycli --jq '{allow_rebase_merge, allow_squash_merge, allow_merge_commit}'` shows the settings; only the first is `true`. An administrator can turn the others back on: do not, because step 4 of the merge procedure depends on it.
-- **GitHub does not enforce the rest of the procedure.** It does not require the independent review, or that the branch is up to date with `main`. Those hold because the people and sessions merging follow them.
+- **Never create, update or delete anything on a real Hevy account.** Most of it cannot be deleted again through the API.
+- **Never publish a release, push a tag or move one** unless the maintainer asked for exactly that. A pushed `v*` tag publishes to GitHub, Homebrew and Scoop at once.
+- **Never rename or remove the CI jobs `test`, `lint` and `markdown`.** The ruleset of `main` matches them by name, so every pull request would be blocked.
+- **Never edit `dist/` or `hevycli`:** they are build output and not in Git. `go.sum` is written by the `go` command only. Nothing in the repository is vendored, and no source file is generated.
+- **Never edit the template files** in `docs/prd/`, `docs/tdd/` and `docs/adr/` to write a record. Copy them.
 
-## Live read-only tests
+What a merge sets off: CI on `main`, and nothing else. It releases nothing.
 
-`make e2e-live` builds hevycli and runs its read commands against the real Hevy API, as JSON and as human output, then compares the output with what the API returns. CI does not run it: it needs an API key, and without one it skips and tests nothing.
+## Data and secrets
 
-**Run it before each release, and in the review of any change to API calls, decoding or output.** Put the result on the pull request or its task. A failure blocks unless the same test also fails on `main` and already has a task.
+- **The repository is public**, with everything in it: code, documents, commit messages and pull requests.
+- **Never put an API key, token or password** into a file, a commit, a command line or an output that is kept.
+- **Workout, routine and body data of a real account is personal.** It does not go into tests, documents, issues or pull requests. Fixtures are made up.
+- **The maintainer's email and postal addresses are not published.** Security reports go through GitHub, as [SECURITY.md](SECURITY.md) says.
 
-```bash
-HEVYCLI_API_KEY=<key> make e2e-live                          # this checkout
-HEVYCLI_API_KEY=<key> make e2e-live REPO=/path/to/checkout   # another checkout, such as a pull request
-```
+## Network and tools
 
-- **`RUN INVALID` means Hevy's rate limit did not lift, not that hevycli is broken.** The suite waits out a limit for up to 10 minutes in total. After that it skips what it could not check and fails with that message. Run it again later, and do not record the run as a result.
-- **One network failure is tried again, a repeated one fails the check.** A timeout or a dropped connection gets one more try, at most 5 times in a run, and each is logged as `network failure`. A check that still fails with `NETWORK_ERROR` or exit code 5 points at the network first: run the suite again before blaming hevycli.
-- **Do not run it twice in a row or in two sessions at once.** The limit seems to apply to the whole machine, so runs slow each other down.
-- **Keep the key out of files and shell history.** With 1Password: `HEVYCLI_API_KEY='op://<vault>/<item>/<field>' op run -- make e2e-live`.
-- **The account is somebody's real training history, so only read commands run.** `e2e/guard.go` holds the allowlist and refuses anything else before the binary starts. Never add a command that writes; prove writes with `httptest` and raw JSON fixtures.
-- **The guard checks the command line, not the code behind it.** Before running it on an outside pull request, read the diff: that code runs on your machine with your API key.
-- **A new command needs an entry in `e2e/guard.go`**, in `ReadCommands` or `NotRun`. A normal `go test ./...` fails until it has one.
-- **Failures name fields and positions, never values**, so the output is safe to share. To see the values, run the command by hand.
+- Building and testing need the Go module proxy and the npm registry. The tests use local fake servers and need no Hevy account.
+- `make scan` also needs the Go vulnerability database, `vuln.go.dev`.
+- The Hevy API allows [1,000 requests in 5 minutes per IP address](docs/api-parity.md), so sessions on one machine share the limit. Do not run the live suite in two sessions at once.
+
+## Attribution
+
+New commits from the maintainer and the maintainer's sessions carry no AI trailers. What applies to outside contributors is under [AI trailers](CONTRIBUTING.md#ai-trailers-in-outside-contributions). An automated contributor never adds `Signed-off-by`.
+
+## Where decisions are recorded
+
+- Material decisions: [docs/adr/](docs/adr/README.md), one per file.
+- Requirements: [docs/prd/](docs/prd/README.md). Technical designs: [docs/tdd/](docs/tdd/README.md).
+- What the Hevy API offers and what hevycli covers: [docs/api-parity.md](docs/api-parity.md).
+- What is enforced, and every exception: [docs/policy/repository-policy.md](docs/policy/repository-policy.md).
+
+## Honesty
+
+- A fact that the repository cannot answer is marked as open, with an owner. It is never filled with a guess.
+- A command that was not run has no result to report, and a check that was skipped is reported as skipped.

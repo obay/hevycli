@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// AGENTS.md promises that failures name fields and positions, never values.
+// CONTRIBUTING.md promises that failures name fields and positions, never values.
 const (
 	secretName = "Zercher Squat"
 	secretID   = "b459cba5-cd6d-463c-abd6-54f8eafcadcb"
