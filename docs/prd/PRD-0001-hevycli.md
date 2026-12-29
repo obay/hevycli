@@ -1,11 +1,24 @@
-# Product Requirements Document (PRD)
+---
+id: PRD-0001
+title: "hevycli: a command-line interface for Hevy"
+status: draft
+date: "2024-12"
+owner: "The maintainer (@obay)"
+service: "github.com/obay/hevycli"
+work-record: none
+reviewers: []
+supersedes: null
+superseded-by: null
+---
 
-## hevycli - Hevy Workout CLI
+# hevycli: product requirements
 
 - **Version:** 1.0
 - **Author:** Ahmad Obay
 - **Date:** December 2024
 - **Status:** Draft
+
+This document is older than the [template](PRD-template.md) and was moved here from `PRD.md`. Its goals have no IDs of their own, and no approval is recorded, so its status is still `draft`. Tests compare its command reference and several of its examples with the program. What gets built next is in the [build plan](../plan.md).
 
 ---
 

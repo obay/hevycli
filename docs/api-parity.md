@@ -427,7 +427,7 @@ Not in the specification. Documented on the portal.
 - `GET` answers `404` with "Webhook subscription not found" when there is none; a path that does not exist answers differently [live].
 - `POST` with `{"url", "authToken"}` gives `201` and replaces the current one. `GET` then returns `{"url", "auth_token"}`. `DELETE` gives `200` [coach].
 
-- **hevycli:** missing. `PRD.md:186` and `PRD.md:997` say that webhooks are blocked because the specification has none; the portal now documents them.
+- **hevycli:** missing. The [product requirements](prd/PRD-0001-hevycli.md) say in sections 5.3 and 12 that webhooks are blocked because the specification has none; the portal now documents them.
 - **Agent use: medium.** A webhook lets a cloud agent react when a workout is saved. Receiving it needs a public server, which a command-line tool is not, and setup by hand is needed once. Polling `workout events` works without one.
 
 ### Fields hevycli does not print
