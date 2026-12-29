@@ -9,7 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
-	"github.com/obay/hevycli/internal/tui/ttytest"
+	"github.com/obay/hevycli/internal/ttytest"
 )
 
 // HEV-491: a late reply to the colour query is not typed text, so its letter a does

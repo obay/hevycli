@@ -11,7 +11,7 @@ import (
 	tea "github.com/charmbracelet/bubbletea"
 	"github.com/stretchr/testify/assert"
 
-	"github.com/obay/hevycli/internal/tui/ttytest"
+	"github.com/obay/hevycli/internal/ttytest"
 )
 
 // keyLog is a screen that notes every key press and ends on Enter or Ctrl+C.
