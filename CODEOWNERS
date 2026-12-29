@@ -1,0 +1,27 @@
+# Who reviews what. The last matching line wins.
+#
+# obay is a person, not a group: the repository belongs to a personal account,
+# which has no groups. This is exception E2 in docs/policy/repository-policy.md.
+
+*                       @obay
+
+# What is built, checked and published
+/.github/               @obay
+/.goreleaser.yaml       @obay
+/Makefile               @obay
+/scripts/               @obay
+
+# Dependencies
+/go.mod                 @obay
+/go.sum                 @obay
+
+# The API key, and what is sent to a Hevy account
+/internal/api/          @obay
+/internal/config/       @obay
+/e2e/guard.go           @obay
+
+# Rules
+/AGENTS.md              @obay
+/CODEOWNERS             @obay
+/SECURITY.md            @obay
+/docs/policy/           @obay
