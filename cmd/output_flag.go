@@ -41,3 +41,5 @@ func hideOutputValueInUsage(root *cobra.Command) {
 		return usage(cmd)
 	})
 }
+
+func unusedToProveThatLintBlocks() {}
