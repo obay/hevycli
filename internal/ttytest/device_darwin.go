@@ -15,6 +15,7 @@ func deviceName(fd int) (string, error) {
 		return "", err
 	}
 	var name [128]byte // the size that TIOCPTYGNAME fills
+	//nolint:staticcheck // x/sys/unix has no wrapper that returns this name
 	if _, _, errno := unix.Syscall(unix.SYS_IOCTL, uintptr(fd), unix.TIOCPTYGNAME, uintptr(unsafe.Pointer(&name[0]))); errno != 0 {
 		return "", errno
 	}

@@ -21,17 +21,17 @@ import (
 func TestMain(m *testing.M) {
 	for _, kv := range os.Environ() {
 		if name, _, _ := strings.Cut(kv, "="); strings.HasPrefix(name, "HEVYCLI_") && name != shellEnvGuard {
-			os.Unsetenv(name)
+			_ = os.Unsetenv(name)
 		}
 	}
 	home, err := os.MkdirTemp("", "hevycli-config-test-home-")
 	if err != nil {
 		panic(err)
 	}
-	os.Setenv("HOME", home)
-	os.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
+	_ = os.Setenv("HOME", home)
+	_ = os.Setenv("USERPROFILE", home) // os.UserHomeDir on Windows
 	code := m.Run()
-	os.RemoveAll(home)
+	_ = os.RemoveAll(home)
 	os.Exit(code)
 }
 

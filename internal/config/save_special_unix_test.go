@@ -22,7 +22,7 @@ func TestSaveToKeepsModeOfSpecialFile(t *testing.T) {
 	// Open for both, so that neither this nor the save waits for the other end.
 	reader, err := os.OpenFile(pipe, os.O_RDWR, 0)
 	require.NoError(t, err)
-	defer reader.Close()
+	defer func() { _ = reader.Close() }()
 
 	cfg := DefaultConfig()
 	cfg.API.Key = "test-key"

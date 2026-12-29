@@ -87,7 +87,7 @@ func TestFetchFolders(t *testing.T) {
 			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 			requested = append(requested, r.URL.Query().Get("page")+"/"+r.URL.Query().Get("pageSize"))
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"page": %d, "page_count": 2, "routine_folders": [{"id": %d, "title": "F%d"}]}`, page, page, page)
+			_, _ = fmt.Fprintf(w, `{"page": %d, "page_count": 2, "routine_folders": [{"id": %d, "title": "F%d"}]}`, page, page, page)
 		}))
 		defer srv.Close()
 
@@ -104,7 +104,7 @@ func TestFetchFolders(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			query = r.URL.RawQuery
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"page": 2, "page_count": 5, "routine_folders": [{"id": 7, "title": "F"}]}`)
+			_, _ = fmt.Fprint(w, `{"page": 2, "page_count": 5, "routine_folders": [{"id": 7, "title": "F"}]}`)
 		}))
 		defer srv.Close()
 
@@ -119,7 +119,7 @@ func TestFetchFolders(t *testing.T) {
 	t.Run("empty feed gives an empty slice", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"page": 1, "page_count": 0, "routine_folders": []}`)
+			_, _ = fmt.Fprint(w, `{"page": 1, "page_count": 0, "routine_folders": []}`)
 		}))
 		defer srv.Close()
 

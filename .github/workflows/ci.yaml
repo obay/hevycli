@@ -52,8 +52,8 @@ jobs:
         uses: golangci/golangci-lint-action@v9
         with:
           version: v2.16.0
-          args: --timeout=5m
-        continue-on-error: true
+          # The live suite is only compiled with the live tag.
+          args: --timeout=5m --build-tags=live
 
   markdown:
     runs-on: ubuntu-latest

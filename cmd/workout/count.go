@@ -44,7 +44,8 @@ func runCount(cmd *cobra.Command, args []string) error {
 		Writer:  os.Stdout,
 	})
 
-	if outputFmt == "json" {
+	switch outputFmt {
+	case "json":
 		result := map[string]interface{}{
 			"workout_count": count,
 		}
@@ -53,9 +54,9 @@ func runCount(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		fmt.Println(out)
-	} else if outputFmt == "plain" {
+	case "plain":
 		fmt.Println(count)
-	} else {
+	default:
 		fmt.Printf("Total workouts: %d\n", count)
 	}
 
