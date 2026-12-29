@@ -1,0 +1,9 @@
+# What GitHub offers next to "New issue". Issues are for confirmed bugs.
+blank_issues_enabled: true
+contact_links:
+  - name: Question or idea
+    url: https://github.com/obay/hevycli/discussions
+    about: Ask how something works, or suggest a command or a change.
+  - name: Security problem
+    url: https://github.com/obay/hevycli/security/advisories/new
+    about: Report it privately. Do not open an issue for it.

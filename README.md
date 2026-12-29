@@ -4,15 +4,15 @@
 
 A command-line interface for the [Hevy](https://www.hevyapp.com/) fitness tracking platform, for AI agents, scripts and people.
 
-| Field           | Value                                                                                               |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| Identifier      | `github.com/obay/hevycli`                                                                           |
-| Business owner  | The maintainer, [@obay](https://github.com/obay)                                                    |
-| Technical owner | The maintainer, [@obay](https://github.com/obay)                                                    |
-| Baseline        | xRepo repository baseline 1, with [exceptions](docs/policy/repository-policy.md#exceptions)         |
-| State           | Active                                                                                              |
-| Support         | [GitHub issues](https://github.com/obay/hevycli/issues); [security problems](SECURITY.md) privately |
-| Last verified   | 2026-12-28                                                                                          |
+| Field           | Value                                                                                                                                                                                               |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Identifier      | `github.com/obay/hevycli`                                                                                                                                                                           |
+| Business owner  | The maintainer, [@obay](https://github.com/obay)                                                                                                                                                    |
+| Technical owner | The maintainer, [@obay](https://github.com/obay)                                                                                                                                                    |
+| Baseline        | xRepo repository baseline 1, with [exceptions](docs/policy/repository-policy.md#exceptions)                                                                                                         |
+| State           | Active                                                                                                                                                                                              |
+| Support         | Questions and ideas: [Discussions](https://github.com/obay/hevycli/discussions). Confirmed bugs: [Issues](https://github.com/obay/hevycli/issues). Security problems: [private report](SECURITY.md) |
+| Last verified   | 2026-12-28                                                                                                                                                                                          |
 
 ## Purpose and boundaries
 
