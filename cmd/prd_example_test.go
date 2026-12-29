@@ -14,13 +14,13 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// prdExample returns the JSON block below heading in PRD.md, as written.
+// prdExample returns the JSON block below heading in the PRD, as written.
 func prdExample(t *testing.T, heading string) string {
 	t.Helper()
 	return prdBlock(t, heading, "json")
 }
 
-// prdBlock returns the first lang block below heading in PRD.md, as written.
+// prdBlock returns the first lang block below heading in the PRD, as written.
 func prdBlock(t *testing.T, heading, lang string) string {
 	t.Helper()
 	_, block, found := strings.Cut(prdSection(t, heading), "\n```"+lang+"\n")
@@ -30,15 +30,15 @@ func prdBlock(t *testing.T, heading, lang string) string {
 	return block
 }
 
-// prdSection returns the text between heading and the next one in PRD.md.
+// prdSection returns the text between heading and the next one in the PRD.
 func prdSection(t *testing.T, heading string) string {
 	t.Helper()
-	raw, err := os.ReadFile("../PRD.md")
+	raw, err := os.ReadFile("../docs/prd/PRD-0001-hevycli.md")
 	require.NoError(t, err)
 	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
 
 	_, section, found := strings.Cut(doc, "\n"+heading+"\n")
-	require.True(t, found, "PRD.md has no heading %q", heading)
+	require.True(t, found, "the PRD has no heading %q", heading)
 	section, _, _ = strings.Cut(section, "\n### ")
 	return section
 }
