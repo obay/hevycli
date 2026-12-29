@@ -3,11 +3,14 @@ config:
   default: true
   MD013: false # line length: prose is one line per paragraph, soft-wrapped
   MD024: { siblings_only: true } # repeated headings are fine under different parents
+  MD025: { front_matter_title: "" } # the title in the front matter of a record is not its H1
+  MD033: { allowed_elements: [br] } # line breaks in Mermaid labels
   MD004: { style: dash }
   MD046: { style: fenced }
   MD048: { style: backtick }
   MD049: { style: underscore }
   MD050: { style: asterisk }
 ignores:
+  - dist/** # built packages
   - .claude/** # other worktrees
   - CLAUDE.md # one import line, not a document
