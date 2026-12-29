@@ -7,6 +7,7 @@ package ttytest
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"os/exec"
 	"strings"
@@ -77,6 +78,35 @@ func RunWithoutStdin(t *testing.T, screen func() string, steps ...Step) string {
 		t.Fatalf("run the screen in a new process: %v\n%s", err, result.String())
 	}
 	return result.String()
+}
+
+// RunCommand runs cmd in a new terminal, which is its standard input, output and
+// error, and types nothing. It returns what cmd printed, with "\n" line ends. If cmd
+// has not ended by itself after limit, the test fails and cmd is killed.
+func RunCommand(t *testing.T, cmd *exec.Cmd, limit time.Duration) string {
+	t.Helper()
+	keyboard, device := open(t)
+	cmd.Stdin, cmd.Stdout, cmd.Stderr = device, device, device
+	cmd.SysProcAttr = &syscall.SysProcAttr{Setsid: true, Setctty: true}
+	if err := cmd.Start(); err != nil {
+		t.Fatalf("start the command: %v", err)
+	}
+
+	var shown strings.Builder
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_, _ = io.Copy(&shown, keyboard) // ends with an error on Linux when device closes
+	}()
+	stuck := time.AfterFunc(limit, func() {
+		t.Errorf("the command did not end by itself within %v", limit)
+		_ = cmd.Process.Kill()
+	})
+	_ = cmd.Wait() // the caller reads the exit code from cmd.ProcessState
+	stuck.Stop()
+	_ = device.Close()
+	<-done
+	return strings.ReplaceAll(shown.String(), "\r\n", "\n")
 }
 
 // typeSteps does steps on the terminal in the background. The caller calls stop once
