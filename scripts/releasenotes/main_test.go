@@ -48,6 +48,18 @@ func TestSectionReadsWindowsLineEndings(t *testing.T) {
 	assert.Equal(t, "- A fix.\n", notes)
 }
 
+// HEV-651: the headings of the changelog carry the release date.
+func TestSectionAcceptsADateInTheHeading(t *testing.T) {
+	const dated = "## v2.0.0 - 2026-12-27\n\n- A fix.\n\n## v2.0.0-rc.1 - 2026-12-26\n\n- A candidate.\n"
+	notes, err := section(dated, "v2.0.0")
+	require.NoError(t, err)
+	assert.Equal(t, "- A fix.\n", notes)
+
+	notes, err = section(dated, "v2.0.0-rc.1")
+	require.NoError(t, err)
+	assert.Equal(t, "- A candidate.\n", notes)
+}
+
 func TestSectionFailsWithoutNotes(t *testing.T) {
 	for name, version := range map[string]string{
 		"no section":                    "v3.0.0",
