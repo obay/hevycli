@@ -6,17 +6,30 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
+# The ruleset of main requires test, lint and markdown by name: see
+# docs/policy/repository-policy.md before renaming a job.
 jobs:
   test:
     runs-on: ubuntu-latest
     steps:
+      # The whole history, because the secret scan reads every commit.
       - name: Checkout
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
 
       - name: Set up Go
         uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
+
+      # In this job because it is required, and first so that no code of the
+      # change has run yet.
+      - name: Scan for secrets
+        run: make scan-secrets
 
       - name: Build
         run: go build -v ./...
@@ -61,6 +74,55 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7.0.1
 
-      # Rules and ignored files: .markdownlint-cli2.yaml
-      - name: markdownlint
-        run: npx --yes markdownlint-cli2@0.25.0 "**/*.md"
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: stable
+
+      # Formatting, lint rules (.markdownlint-cli2.yaml), required files, links
+      # and template markers
+      - name: Check the documents
+        run: make docs
+
+  # Not required: a vulnerability published today must not block a change that
+  # has nothing to do with it. A failure here still needs a task.
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: stable
+
+      - name: govulncheck
+        run: make scan-vulnerabilities
+
+  # Builds what a release would publish, and starts it.
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: stable
+
+      - name: Install GoReleaser
+        uses: goreleaser/goreleaser-action@v7.3.0
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          install-only: true
+
+      - name: Package
+        run: make package
+
+      - name: Smoke test
+        run: make smoke
