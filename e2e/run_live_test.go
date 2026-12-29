@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// TestLive is the live suite. Run it with "make e2e-live"; AGENTS.md says when.
+// TestLive is the live suite. Run it with "make e2e-live"; CONTRIBUTING.md says when.
 func TestLive(t *testing.T) {
 	key := os.Getenv("HEVYCLI_API_KEY")
 	if key == "" {
