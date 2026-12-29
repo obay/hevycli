@@ -367,14 +367,14 @@ A pushed version tag such as `v1.0.0` makes GoReleaser build the archives, publi
 
 ### Major technology versions
 
-| Technology                                                     | Version                                    | Support, checked 2026-12-28                                                     | Action                                                      |
-| -------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| Go                                                             | 1.24 or later to build; CI uses the latest | Go supports its two newest versions, now 1.27 and 1.26. Releases use the latest | None                                                        |
-| [Cobra](https://github.com/spf13/cobra), commands              | 1.8.1                                      | 1.10.2 is available. Support for 1.8 is not known                               | None planned                                                |
-| [Viper](https://github.com/spf13/viper), configuration         | 1.19.0                                     | 1.21.0 is available. Support for 1.19 is not known                              | None planned                                                |
-| [Resty](https://github.com/go-resty/resty), HTTP               | 2.16.2                                     | 2.17.2 is available. Support for 2.16 is not known                              | None planned                                                |
-| [Lip Gloss](https://github.com/charmbracelet/lipgloss), tables | 1.1.0                                      | 1.1.1 is available. Support for 1.1.0 is not known                              | None planned                                                |
-| GoReleaser                                                     | The latest 2.x                             | Current                                                                         | [Exception E3](docs/policy/repository-policy.md#exceptions) |
+| Technology                                                     | Version                                    | Support, checked 2026-12-28                                                     | Action                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Go                                                             | 1.24 or later to build; CI uses the latest | Go supports its two newest versions, now 1.27 and 1.26. Releases use the latest | None                                                                          |
+| [Cobra](https://github.com/spf13/cobra), commands              | 1.8.1                                      | 1.10.2 is available. Support for 1.8 is not known                               | None planned                                                                  |
+| [Viper](https://github.com/spf13/viper), configuration         | 1.19.0                                     | 1.21.0 is available. Support for 1.19 is not known                              | None planned                                                                  |
+| [Resty](https://github.com/go-resty/resty), HTTP               | 2.16.2                                     | 2.17.2 is available. Support for 2.16 is not known                              | None planned                                                                  |
+| [Lip Gloss](https://github.com/charmbracelet/lipgloss), tables | 1.1.0                                      | Deprecated by its authors in favour of `charm.land/lipgloss/v2`                 | HEV-660: move to v2, or record why not. Owner: the maintainer, due 2027-01-29 |
+| GoReleaser                                                     | The latest 2.x                             | Current                                                                         | [Exception E3](docs/policy/repository-policy.md#exceptions)                   |
 
 `go.mod` has every dependency. `make scan` found no known vulnerability in the code that hevycli uses.
 
