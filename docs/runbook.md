@@ -107,7 +107,7 @@ The answer was not what hevycli expects. Either Hevy changed its API, or somethi
 
 ### macOS stops hevycli after a Homebrew installation
 
-The binary is not signed. The cask removes the quarantine flag, but an installation from v0.3.1 or older, or by hand, does not.
+The binary is not signed. The cask removes the quarantine flag, but an installation from v0.4.0 or older, or by hand, does not.
 
 - **Action:** `xattr -d com.apple.quarantine "$(which hevycli)"`
 - **Expected result:** `hevycli version` prints the version.
@@ -128,7 +128,7 @@ The binary is not signed. The cask removes the quarantine flag, but an installat
 
 ## Known failure modes
 
-- **2026-12-24, fixed in the release configuration:** macOS stopped hevycli after a Homebrew installation, because the unsigned binary carried the quarantine flag. The cask now removes it.
+- **2026-12-24, fixed in v0.4.1:** macOS stopped hevycli after a Homebrew installation, because the unsigned binary carried the quarantine flag. The cask now removes it.
 - **2026-12-25, fixed in the release workflow:** GitHub releases did not contain the section of `CHANGELOG.md`, only the list of commits. The workflow now puts it on top and stops without one.
 - **v0.4.1 and older:** a redirect could send the API key to another host. Users have to update to v0.4.2 or later.
 
