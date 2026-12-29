@@ -2,13 +2,19 @@
 
 How a change gets into hevycli, from the first edit to a release. What GitHub and CI enforce of this is in the [repository policy](docs/policy/repository-policy.md); what the repository is and where things live is in [AGENTS.md](AGENTS.md).
 
+## Where to write
+
+- **Questions and ideas,** also for a new command or different output: [Discussions](https://github.com/obay/hevycli/discussions).
+- **Confirmed bugs,** which you can repeat: [Issues](https://github.com/obay/hevycli/issues). If you are not sure that it is a bug, ask in Discussions.
+- **Security problems:** only the private report in [SECURITY.md](SECURITY.md), never a discussion, an issue or a pull request.
+
 ## Prerequisites
 
 You need Git, Go, Node.js (for the document checks) and, for `make package` only, GoReleaser. No Hevy account is needed to build or test. [Onboarding](docs/onboarding.md) has the steps from a clean machine.
 
 ## Work records and branches
 
-- **Outside contributors:** open an issue first for a new command or a change to existing output, so that nobody builds what the [build plan](docs/plan.md) rules out. A small fix can go straight to a pull request. Any branch name on your fork is fine.
+- **Outside contributors:** start a discussion first for a new command or a change to existing output, so that nobody builds what the [build plan](docs/plan.md) rules out. A small fix can go straight to a pull request. Any branch name on your fork is fine.
 - **The maintainer and the maintainer's sessions:** every change has a task in xTasks, the maintainer's private tracker. Its key, such as `HEV-123`, goes into the branch name and the commits. Each task has its own branch and its own worktree, cut from `origin/main`.
 
 Nobody pushes to `main` directly, force-pushes, or rewrites history that is already published.
@@ -41,7 +47,7 @@ Each ends with exit code 0. [README.md](README.md#build-test-and-check) says wha
 ### Pull request checklist
 
 - [ ] It says what changes for users and scripts.
-- [ ] It names its issue or task.
+- [ ] It names its issue, discussion or task.
 - [ ] Only files that belong to the change are in it.
 - [ ] The five commands above pass.
 - [ ] Every document that the change makes wrong is corrected in the same pull request.
@@ -124,7 +130,7 @@ HEVYCLI_API_KEY=<key> make e2e-live REPO=/path/to/checkout   # another checkout,
 - **Dependencies** are declared in `go.mod` and locked in `go.sum`. They come through the Go module proxy, checked against the Go checksum database. A new one needs a reason in the pull request, and the review checks it.
 - **Known vulnerabilities:** `make scan` fails when the code calls a vulnerable function. CI runs the same check on every pull request.
 - **Secrets:** `make scan` reads every commit of the branch. A made-up test value that looks like a key goes into `.gitleaksignore` with its fingerprint. A real one is revoked first and reported to the maintainer, because removing it from the branch does not make it secret again.
-- **A vulnerability in hevycli** is never reported in an issue or pull request. [SECURITY.md](SECURITY.md) has the private way.
+- **A vulnerability in hevycli** is never reported in a discussion, an issue or a pull request. [SECURITY.md](SECURITY.md) has the private way.
 
 ## Release
 

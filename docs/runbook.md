@@ -16,7 +16,8 @@ hevycli is a program on its users' machines, not a service. There is nothing to 
 
 ## Support
 
-- **Questions and bugs:** [GitHub issues](https://github.com/obay/hevycli/issues).
+- **Questions and ideas:** [Discussions](https://github.com/obay/hevycli/discussions).
+- **Confirmed bugs:** [Issues](https://github.com/obay/hevycli/issues).
 - **Security problems:** only as [SECURITY.md](../SECURITY.md) says.
 - **Owner and only escalation point:** the maintainer, [@obay](https://github.com/obay). There is no on-call and there are no support hours.
 - **Problems of the Hevy API itself:** Hevy. This repository knows no support contact for its API.
