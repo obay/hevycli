@@ -32,7 +32,12 @@ builds:
       - -s -w
       - -X github.com/obay/hevycli/cmd.Version={{.Version}}
       - -X github.com/obay/hevycli/cmd.Commit={{.ShortCommit}}
-      - -X github.com/obay/hevycli/cmd.Date={{.Date}}
+      - -X github.com/obay/hevycli/cmd.Date={{.CommitDate}}
+    # With the commit's date above, the same commit and Go version always give
+    # the same binaries.
+    flags:
+      - -trimpath
+    mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:
   - id: default
