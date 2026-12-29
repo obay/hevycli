@@ -100,11 +100,11 @@ func TestPRDCommandReferenceListsEveryCommandAndFlag(t *testing.T) {
 // prdCommandHeadings returns the headings of the subsections of section 6.
 func prdCommandHeadings(t *testing.T) []string {
 	t.Helper()
-	raw, err := os.ReadFile("../PRD.md")
+	raw, err := os.ReadFile("../docs/prd/PRD-0001-hevycli.md")
 	require.NoError(t, err)
 	doc := strings.ReplaceAll(string(raw), "\r\n", "\n")
 	headings := regexp.MustCompile(`(?m)^### 6\.\d+ .+$`).FindAllString(doc, -1)
-	require.NotEmpty(t, headings, "PRD.md has no section 6")
+	require.NotEmpty(t, headings, "the PRD has no section 6")
 	return headings
 }
 
