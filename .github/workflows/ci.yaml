@@ -27,8 +27,8 @@ jobs:
       # These tests compare plain text, so they must also pass in a colour
       # terminal and with CLICOLOR_FORCE set. CI has no terminal: force colour
       # on to get the same result.
-      - name: Test the commands and the TUI with colour forced on
-        run: go test ./cmd/... ./internal/tui/...
+      - name: Test the commands with colour forced on
+        run: go test ./cmd/...
         env:
           CLICOLOR_FORCE: "1"
           TERM: xterm-256color

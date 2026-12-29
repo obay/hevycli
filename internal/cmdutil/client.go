@@ -34,7 +34,7 @@ func LoadConfig(cmd *cobra.Command) (*config.Config, error) {
 		return nil, err
 	}
 	if quiet, _ := cmd.Flags().GetBool("quiet"); cfg.ExposedFile != "" && !quiet {
-		fmt.Fprintf(cmd.ErrOrStderr(),
+		_, _ = fmt.Fprintf(cmd.ErrOrStderr(),
 			"Warning: other users on this computer may be able to read the API key in your config file. To make the file private, run: chmod 600 %s\n",
 			shellQuote(cfg.ExposedFile))
 	}
@@ -75,7 +75,7 @@ func shellQuote(s string) string {
 var errMissingAPIKey = api.NewAPIErrorWithDetails(
 	api.ErrInvalidAPIKey.ErrorCode,
 	"API key not configured",
-	"Run 'hevycli config init' to set up, or set HEVYCLI_API_KEY",
+	"Run 'hevycli config set api-key <key>', or set HEVYCLI_API_KEY",
 )
 
 // NewClient loads the config file that cmd uses (see ConfigPath) and returns

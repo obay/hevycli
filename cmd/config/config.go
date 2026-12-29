@@ -21,15 +21,15 @@ Configuration is stored in ~/.hevycli/config.yaml, or in the file that
 (HEVYCLI_*) or command-line flags.
 
 Examples:
-  hevycli config init          # Interactive setup
-  hevycli config show          # Display current configuration
-  hevycli config set api-key   # Set your API key`,
+  hevycli config set api-key <key>   # Set your API key
+  hevycli config show                # Display current configuration`,
 }
 
 func init() {
-	Cmd.AddCommand(initCmd)
 	Cmd.AddCommand(showCmd)
 	Cmd.AddCommand(setCmd)
+	Cmd.AddCommand(cmdutil.RemovedCommand("init",
+		"save your API key with 'hevycli config set api-key <key>', or set HEVYCLI_API_KEY"))
 }
 
 // configFile returns the config file the command works on: the global

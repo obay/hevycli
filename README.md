@@ -8,10 +8,9 @@ A powerful command-line interface for the [Hevy](https://www.hevyapp.com/) fitne
 
 - **Read and write** - View, create and update workouts and routines; view and create folders and custom exercises. The Hevy API cannot delete workouts, routines or folders, or rename folders; do that in the Hevy app
 - **Analytics & Stats** - Track progress, view personal records, workout summaries
-- **Interactive TUI** - Terminal UI for workout sessions, exercise search, routine builder
 - **Multiple Output Formats** - JSON, table, and plain text for scripting
 - **Shell Completion** - Bash, Zsh, Fish, and PowerShell support
-- **AI-Agent Ready** - Structured output suitable for LLM consumption
+- **AI-Agent Ready** - Structured output suitable for LLM consumption. No command asks a question or opens a screen, so none waits for a person
 
 ## Installation
 
@@ -42,10 +41,10 @@ Download pre-built binaries from the [Releases](https://github.com/obay/hevycli/
 
 1. Get your API key from [Hevy Developer Settings](https://hevy.com/settings?developer) (requires Hevy Pro)
 
-2. Initialize configuration:
+2. Save it:
 
    ```bash
-   hevycli config init
+   hevycli config set api-key <key>
    ```
 
 3. Start using hevycli:
@@ -53,7 +52,7 @@ Download pre-built binaries from the [Releases](https://github.com/obay/hevycli/
    ```bash
    hevycli workout list          # List recent workouts
    hevycli stats summary         # View workout summary
-   hevycli routine builder       # Create routine interactively
+   hevycli routine list          # List your routines
    ```
 
 ## Commands
@@ -69,7 +68,6 @@ hevycli workout get <id>          # Get workout details
 hevycli workout count             # Get total workout count
 hevycli workout create --file w.json   # Create from JSON
 hevycli workout update <id> --file w.json  # Update workout
-hevycli workout start             # Start interactive session
 hevycli workout events --since 2025-01-01  # Changes (updates, deletes) since a date
 hevycli workout events --all      # All changes in your history
 hevycli workout events --page 2   # One page of changes
@@ -77,7 +75,7 @@ hevycli workout events --page 2   # One page of changes
 
 #### Listing and fetch modes
 
-Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the first page (10 items) when run bare, except that in a terminal a bare `exercise list` opens an interactive table (see the caveats). To fetch more, choose one fetch mode. The modes cannot be combined with each other:
+Every `list` command (`workout`, `routine`, `folder`, `exercise`) shows the first page (10 items) when run bare. To fetch more, choose one fetch mode. The modes cannot be combined with each other:
 
 - `--all`: every item, all pages.
 - `--page N --limit M`: one page. `--limit` is 1 to 10, or 1 to 100 for `exercise list`. Values outside the range are rejected, not clamped.
@@ -88,7 +86,6 @@ Caveats:
 
 - `--since` and `--until` are `YYYY-MM-DD` in your local time zone: `--since` starts at local midnight, and `--until` includes the whole local day. An invalid date is an error.
 - `--since` relies on the API returning workouts newest first, and stops paging after the first page that holds a workout older than the date.
-- In a terminal, a bare `exercise list` opens an interactive table. With `-o json`, config `output_format: json`, `HEVYCLI_OUTPUT_FORMAT=json`, any of `--all`/`--page`/`--limit`, or no terminal, it prints the first page or the chosen mode.
 - An empty result gives an empty list, for example `{"workouts": [], "count": 0}` in JSON output.
 - `--until` alone pages through every workout; `--since` stops early.
 - Fetching every page is not a consistent snapshot. An item added while paging can shift another onto the next page (it is returned once), and an item can be missed. Run the command again to check; this cannot be ruled out.
@@ -136,18 +133,16 @@ hevycli routine list --folder 123 # Every routine in a folder
 hevycli routine get <id>          # Get routine details
 hevycli routine create --file r.json   # Create from JSON
 hevycli routine update <id> --file r.json  # Update routine
-hevycli routine builder           # Interactive routine builder
 ```
 
 ### Exercises
 
 ```bash
-hevycli exercise list             # Interactive table (terminal) or first page
+hevycli exercise list             # First page of exercises
 hevycli exercise list --all       # Every template
 hevycli exercise get <id>         # Get exercise details
 hevycli exercise search "bench"   # Search exercises
 hevycli exercise create --title "My Exercise" --type weight_reps --muscle chest
-hevycli exercise interactive      # Interactive exercise browser
 ```
 
 ### Folders
@@ -176,7 +171,6 @@ Every `stats` command fetches your whole workout history first. A workout saved 
 ### Configuration
 
 ```bash
-hevycli config init               # Interactive setup
 hevycli config show               # Display current config
 hevycli config show -o json       # The same, as JSON
 hevycli config set api-key <key>  # Set API key ("" removes it)
@@ -224,7 +218,7 @@ hevycli workout list --output plain
 
 ## Configuration
 
-Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass `--config <file>` to any command. The file is read as YAML, whatever its extension. It can be a pipe, such as `--config <(op inject -i config.tpl.yaml)`, which keeps the API key out of files on disk. `config init` and `config set` refuse a pipe, because nothing can be saved in it. It must exist, except for `config init` and `config set`, which create it. `config init` asks before it replaces an existing file. `config set` leaves a file unchanged, with an error, if it holds settings that hevycli does not know or more than one YAML document. An empty value, such as `--config "$UNSET"`, is an error.
+Configuration file location: `~/.hevycli/config.yaml`. To use another file, pass `--config <file>` to any command. The file is read as YAML, whatever its extension. It can be a pipe, such as `--config <(op inject -i config.tpl.yaml)`, which keeps the API key out of files on disk. `config set` refuses a pipe, because nothing can be saved in it. It must exist, except for `config set`, which creates it. `config set` leaves a file unchanged, with an error, if it holds settings that hevycli does not know or more than one YAML document. An empty value, such as `--config "$UNSET"`, is an error.
 
 ```yaml
 api:
@@ -253,7 +247,7 @@ HEVYCLI_NO_COLOR=true
 
 The output format must be `json`, `table` or `plain`, in lower case. With any other value in `HEVYCLI_OUTPUT_FORMAT` or the config file, commands stop with an error that names the variable or file, unless you pass a valid `--output`. To correct the file, run `hevycli config set default-output table`.
 
-Environment variables override the config file, including a file passed with `--config`. If `HEVYCLI_API_KEY` is set, that key is used, not the one in the file. `config set` and `config init` never save the values of these variables to the file.
+Environment variables override the config file, including a file passed with `--config`. If `HEVYCLI_API_KEY` is set, that key is used, not the one in the file. `config set` never saves the values of these variables to the file.
 
 ## AI Agent Integration
 

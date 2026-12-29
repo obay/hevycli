@@ -87,7 +87,7 @@ func TestFetchExercises(t *testing.T) {
 			page, _ := strconv.Atoi(r.URL.Query().Get("page"))
 			requested = append(requested, r.URL.Query().Get("page")+"/"+r.URL.Query().Get("pageSize"))
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprintf(w, `{"page": %d, "page_count": 2, "exercise_templates": [{"id": "e%d", "title": "E%d"}]}`, page, page, page)
+			_, _ = fmt.Fprintf(w, `{"page": %d, "page_count": 2, "exercise_templates": [{"id": "e%d", "title": "E%d"}]}`, page, page, page)
 		}))
 		defer srv.Close()
 
@@ -104,7 +104,7 @@ func TestFetchExercises(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			query = r.URL.RawQuery
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"page": 2, "page_count": 5, "exercise_templates": [{"id": "e7", "title": "E"}]}`)
+			_, _ = fmt.Fprint(w, `{"page": 2, "page_count": 5, "exercise_templates": [{"id": "e7", "title": "E"}]}`)
 		}))
 		defer srv.Close()
 
@@ -119,7 +119,7 @@ func TestFetchExercises(t *testing.T) {
 	t.Run("empty feed gives an empty slice", func(t *testing.T) {
 		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
-			fmt.Fprint(w, `{"page": 1, "page_count": 0, "exercise_templates": []}`)
+			_, _ = fmt.Fprint(w, `{"page": 1, "page_count": 0, "exercise_templates": []}`)
 		}))
 		defer srv.Close()
 
@@ -129,26 +129,6 @@ func TestFetchExercises(t *testing.T) {
 		assert.NotNil(t, got)
 		assert.Empty(t, got)
 	})
-}
-
-func TestUseInteractiveTable(t *testing.T) {
-	tests := []struct {
-		name        string
-		interactive bool
-		outputFmt   string
-		modeFlagSet bool
-		want        bool
-	}{
-		{name: "terminal, table output, no flags", interactive: true, outputFmt: "table", want: true},
-		{name: "json output from config", interactive: true, outputFmt: "json", want: false},
-		{name: "mode flag set", interactive: true, outputFmt: "table", modeFlagSet: true, want: false},
-		{name: "not a terminal", interactive: false, outputFmt: "table", want: false},
-	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			assert.Equal(t, tt.want, useInteractiveTable(tt.interactive, tt.outputFmt, tt.modeFlagSet))
-		})
-	}
 }
 
 func TestFetchExercisesErrors(t *testing.T) {

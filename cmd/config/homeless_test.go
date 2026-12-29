@@ -46,13 +46,6 @@ func assertOneClearError(t *testing.T, err error) {
 	assert.NotContains(t, msg, "failed to create config directory")
 }
 
-func TestConfigInitWithoutHomeGivesOneClearErrorAndNoBanner(t *testing.T) {
-	out, err := runConfigCommand(t, "init")
-
-	assertOneClearError(t, err)
-	assert.Empty(t, out, "config init should print nothing before failing")
-}
-
 func TestConfigSetWithoutHomeGivesOneClearError(t *testing.T) {
 	_, err := runConfigCommand(t, "set", "units", "imperial")
 

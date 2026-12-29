@@ -13,14 +13,8 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// HEV-285: without an exercise name, an unknown --period is found before the
-// exercise picker opens and before any request. It used to load the exercise
-// list and ask for an exercise first.
-//
-// The test calls runProgress itself, because the command accepts a missing name
-// only when stdin is a terminal. The server rejects every request, so a picker
-// that does open closes at once instead of waiting for a key.
-func TestProgressChecksThePeriodBeforeThePicker(t *testing.T) {
+// HEV-285: an unknown --period is found before any request.
+func TestProgressChecksThePeriodBeforeARequest(t *testing.T) {
 	var requests atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		requests.Add(1)
@@ -37,7 +31,7 @@ func TestProgressChecksThePeriodBeforeThePicker(t *testing.T) {
 	t.Cleanup(func() { progressPeriod = previous })
 	progressPeriod = "bogus"
 
-	err := runProgress(cmd, nil)
+	err := runProgress(cmd, []string{"Bench Press"})
 
 	assert.EqualError(t, err, "invalid period: bogus (use week, month, year, or all)")
 	assert.Zero(t, requests.Load(), "requests sent")

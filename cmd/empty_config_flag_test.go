@@ -24,7 +24,6 @@ func TestEmptyConfigFlagIsAnError(t *testing.T) {
 			t.Parallel()
 			server := newFakeAPI(t, respond(http.StatusUnauthorized, `{}`))
 			c := newCLI(t, server.URL)
-			c.stdin = "y\ntyped-key\n" // config init: overwrite, then the key
 			before := readFile(t, c.defaultConfig())
 
 			res := c.run(append(args, "--config", "")...)

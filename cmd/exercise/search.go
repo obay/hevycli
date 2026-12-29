@@ -11,7 +11,6 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/output"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var (
@@ -57,22 +56,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var query string
-	if len(args) > 0 {
-		query = strings.ToLower(args[0])
-	} else {
-		// Interactive mode - prompt for search query
-		var err error
-		query, err = prompt.TextInput(
-			"Search Exercises",
-			"Enter search term...",
-			"enter to search",
-		)
-		if err != nil {
-			return err
-		}
-		query = strings.ToLower(query)
-	}
+	query := strings.ToLower(args[0])
 
 	client, cfg, err := cmdutil.NewClient(cmd)
 	if err != nil {
@@ -105,12 +89,12 @@ func runSearch(cmd *cobra.Command, args []string) error {
 			// FetchAllPages asks for page 1 again when the page count changes,
 			// so nothing from the first try may stay.
 			if showProgress && seen != nil {
-				fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
+				_, _ = fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
 			}
 			results = results[:0]
 			seen = map[string]bool{}
 		} else if showProgress {
-			fmt.Fprintf(cmd.ErrOrStderr(), "\rSearching... page %d", page)
+			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "\rSearching... page %d", page)
 		}
 
 		resp, err := client.GetExerciseTemplates(page, cmdutil.MaxExercisePageSize)
@@ -131,7 +115,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	}, func([]api.ExerciseTemplate) bool { return len(results) >= searchLimit })
 
 	if showProgress {
-		fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
+		_, _ = fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
 	}
 	if err != nil {
 		return fmt.Errorf("failed to fetch exercises: %w", err)

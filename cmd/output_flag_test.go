@@ -22,7 +22,6 @@ func TestUnknownOutputFormatIsAnError(t *testing.T) {
 		{"workout count --output=", ""},
 		{"-o xml workout count", "xml"},
 		{"config show -o xml", "xml"},
-		{"config init -o xml", "xml"}, // skips the setup other commands run
 		{"version -o xml", "xml"},
 	}
 	for _, tt := range tests {

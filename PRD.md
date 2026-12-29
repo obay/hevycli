@@ -47,7 +47,7 @@ The CLI will serve as the foundation for an AI-powered personal training system,
 1. **Complete API Coverage** - Support all endpoints available in the official Hevy API
 2. **Dual-Mode Output** - Human-friendly tables AND machine-readable JSON/plain text
 3. **AI-Agent Ready** - Structured, predictable output suitable for LLM consumption
-4. **Rich TUI Experience** - Interactive menus and forms using Bubble Tea for complex operations
+4. **Never Interactive** - No command asks a question or opens a screen, so an agent or a script can run every one of them
 5. **Production Quality** - Reliable, well-tested, properly documented open-source project
 
 ### Success Metrics
@@ -64,19 +64,17 @@ The CLI will serve as the foundation for an AI-powered personal training system,
 
 ### 4.1 Technology Stack
 
-| Component          | Technology                                                           | Rationale                                                  |
-| ------------------ | -------------------------------------------------------------------- | ---------------------------------------------------------- |
-| **Language**       | Go 1.21+                                                             | Fast, single binary, excellent CLI ecosystem               |
-| **CLI Framework**  | [Cobra](https://github.com/spf13/cobra)                              | Industry standard, subcommand support, auto-generated help |
-| **Configuration**  | [Viper](https://github.com/spf13/viper)                              | Config files, env vars, flags integration                  |
-| **TUI Framework**  | [Bubble Tea](https://github.com/charmbracelet/bubbletea)             | Modern, composable terminal UI                             |
-| **TUI Components** | [Bubbles](https://github.com/charmbracelet/bubbles)                  | Pre-built inputs, tables, spinners                         |
-| **Styling**        | [Lip Gloss](https://github.com/charmbracelet/lipgloss)               | Consistent terminal styling                                |
-| **Tables**         | [Table](https://github.com/charmbracelet/lipgloss/tree/master/table) | Beautiful ASCII/Unicode tables                             |
-| **HTTP Client**    | Standard library + [resty](https://github.com/go-resty/resty)        | Simple REST client with retries                            |
-| **JSON**           | Standard library                                                     | Native Go JSON support                                     |
-| **Testing**        | `testing` + [testify](https://github.com/stretchr/testify)           | Assertions and mocking                                     |
-| **Linting**        | `golangci-lint`                                                      | Comprehensive code quality                                 |
+| Component         | Technology                                                           | Rationale                                                  |
+| ----------------- | -------------------------------------------------------------------- | ---------------------------------------------------------- |
+| **Language**      | Go 1.21+                                                             | Fast, single binary, excellent CLI ecosystem               |
+| **CLI Framework** | [Cobra](https://github.com/spf13/cobra)                              | Industry standard, subcommand support, auto-generated help |
+| **Configuration** | [Viper](https://github.com/spf13/viper)                              | Config files, env vars, flags integration                  |
+| **Styling**       | [Lip Gloss](https://github.com/charmbracelet/lipgloss)               | Consistent terminal styling                                |
+| **Tables**        | [Table](https://github.com/charmbracelet/lipgloss/tree/master/table) | Beautiful ASCII/Unicode tables                             |
+| **HTTP Client**   | Standard library + [resty](https://github.com/go-resty/resty)        | Simple REST client with retries                            |
+| **JSON**          | Standard library                                                     | Native Go JSON support                                     |
+| **Testing**       | `testing` + [testify](https://github.com/stretchr/testify)           | Assertions and mocking                                     |
+| **Linting**       | `golangci-lint`                                                      | Comprehensive code quality                                 |
 
 ### 4.2 Existing Go Package
 
@@ -112,8 +110,7 @@ hevycli/
 │   │   ├── list.go
 │   │   ├── get.go
 │   │   ├── create.go
-│   │   ├── update.go
-│   │   └── start.go       # Interactive workout session
+│   │   └── update.go
 │   ├── routine/           # Routine subcommands
 │   │   ├── list.go
 │   │   ├── get.go
@@ -132,7 +129,6 @@ hevycli/
 │   │   ├── progress.go
 │   │   └── records.go
 │   └── config/            # Configuration commands
-│       ├── init.go
 │       ├── show.go
 │       └── set.go
 ├── internal/
@@ -145,15 +141,11 @@ hevycli/
 │   │   └── types.go
 │   ├── config/            # Configuration management
 │   │   └── config.go
-│   ├── output/            # Output formatting
-│   │   ├── formatter.go
-│   │   ├── json.go
-│   │   ├── table.go
-│   │   └── plain.go
-│   └── tui/               # Bubble Tea components
-│       ├── workout/
-│       ├── routine/
-│       └── common/
+│   └── output/            # Output formatting
+│       ├── formatter.go
+│       ├── json.go
+│       ├── table.go
+│       └── plain.go
 ├── pkg/                   # Public packages (if needed)
 ├── docs/                  # Documentation
 ├── scripts/               # Build and release scripts
@@ -183,7 +175,7 @@ https://api.hevyapp.com/v1
 
 ### 5.3 Available Endpoints
 
-These are all the endpoints in the [Hevy API specification](https://developers.hevy.com/openapi.json), checked 2026-12-23. Paths are relative to the base URL. The specification has no webhook endpoints.
+These are all the endpoints in the [Hevy API specification](https://developers.hevy.com/openapi.json), checked 2026-12-23. Paths are relative to the base URL. The specification has no webhook endpoints, and hevycli has no webhooks: a command-line tool is not a server. `workout events --since` shows what changed.
 
 The [Hevy API specification](https://developers.hevy.com/openapi.json) has no DELETE endpoint for workouts, routines or routine folders, and no endpoint that renames a folder (checked 2026-12-23). Its only DELETE endpoint is `/v1/pinned_notes/{noteId}`. Delete requests for workouts, routines and folders were also reported to return 404 on a real account (2026-12-13). hevycli therefore has no delete or folder rename commands; do that in the Hevy app.
 
@@ -414,9 +406,6 @@ On hevycli itself, without a command:
 ### 6.2 Configuration Commands
 
 ```bash
-# Initialize configuration (interactive)
-hevycli config init
-
 # Show current configuration
 hevycli config show [flags]
   --show-secrets     Show sensitive values like the API key
@@ -456,11 +445,6 @@ hevycli workout update <workout-id> [flags]
   --file string      JSON file with updated workout data (required)
   --title string     Update workout title (overrides the file)
 
-# Start interactive workout session (TUI)
-hevycli workout start [flags]
-  --routine string   Start from the routine with this ID
-  --no-save          Don't save the workout to Hevy when finished
-
 # Get workout events/changes
 hevycli workout events [flags]
   --since string     Events since date (YYYY-MM-DD, local time)
@@ -489,9 +473,6 @@ hevycli routine create [flags]
   --title string     Routine title (overrides the file)
   --folder int       Folder ID to place routine in
 
-# Create routine interactively (TUI)
-hevycli routine builder
-
 # Update routine
 hevycli routine update <routine-id> [flags]
   --file string      JSON file with updated routine data (required)
@@ -515,9 +496,6 @@ hevycli exercise search <query> [flags]
   --muscle string    Filter by muscle group
   --equipment string Filter by equipment type
   --limit int        Maximum number of results (default: 20)
-
-# Browse and search exercises interactively (TUI)
-hevycli exercise interactive
 
 # Create custom exercise from a JSON file or from flags
 hevycli exercise create [flags]
@@ -651,89 +629,18 @@ c3d4e5f6-a7b8-9012-cdef-123456789012|Leg Day|2024-12-13|1h 30m|7
 
 ---
 
-## 8. Interactive TUI Features
+## 8. No Interactive Features
 
-### 8.1 Workout Session Mode
+hevycli is the gateway that an AI agent or a script uses to work with Hevy, not a tool for logging a workout by hand. No command opens a screen, asks a question or waits for a key, not even in a terminal. A missing argument is an error that names it.
 
-An interactive full-screen terminal UI for logging workouts in real-time:
+Earlier versions had screens and prompts. Their commands now stop with an error that names the replacement:
 
-```text
-┌─ hevycli: Active Workout ─────────────────────────────────────────────────────┐
-│                                                                                │
-│  Push Day                                              Duration: 00:45:23      │
-│  Started: 10:00 AM                                     3/5 exercises done      │
-│                                                                                │
-├────────────────────────────────────────────────────────────────────────────────┤
-│                                                                                │
-│  ✓ Bench Press (Barbell)                                                       │
-│    Set 1: 60kg × 10 (warmup) ✓                                                │
-│    Set 2: 100kg × 8 ✓                                                          │
-│    Set 3: 100kg × 7 ✓                                                          │
-│                                                                                │
-│  ✓ Incline Dumbbell Press                                                      │
-│    Set 1: 32kg × 10 ✓                                                          │
-│    Set 2: 32kg × 9 ✓                                                           │
-│    Set 3: 30kg × 10 ✓                                                          │
-│                                                                                │
-│  → Overhead Press (Barbell)                            ← Current exercise      │
-│    Set 1: [weight] × [reps]  _                                                 │
-│    Set 2: pending                                                              │
-│    Set 3: pending                                                              │
-│                                                                                │
-│  ○ Tricep Pushdown                                                             │
-│  ○ Lateral Raise                                                               │
-│                                                                                │
-├────────────────────────────────────────────────────────────────────────────────┤
-│  [Tab] Next field  [Enter] Save set  [n] New set  [e] Edit  [f] Finish  [?]   │
-└────────────────────────────────────────────────────────────────────────────────┘
-```
-
-### 8.2 Exercise Search & Selection
-
-Interactive fuzzy-search for selecting exercises:
-
-```text
-┌─ Select Exercise ─────────────────────────────────────────────────────────────┐
-│                                                                                │
-│  Search: bench p█                                                              │
-│                                                                                │
-│  > Bench Press (Barbell)              Chest, Triceps, Shoulders               │
-│    Bench Press (Dumbbell)             Chest, Triceps, Shoulders               │
-│    Bench Press (Smith Machine)        Chest, Triceps, Shoulders               │
-│    Close Grip Bench Press             Triceps, Chest                          │
-│    Incline Bench Press (Barbell)      Upper Chest, Shoulders                  │
-│    Decline Bench Press (Barbell)      Lower Chest                             │
-│                                                                                │
-│  6 results                                                                     │
-│                                                                                │
-├────────────────────────────────────────────────────────────────────────────────┤
-│  [↑↓] Navigate  [Enter] Select  [Esc] Cancel                                  │
-└────────────────────────────────────────────────────────────────────────────────┘
-```
-
-### 8.3 Routine Builder
-
-Interactive routine creation:
-
-```text
-┌─ Create Routine ──────────────────────────────────────────────────────────────┐
-│                                                                                │
-│  Title: Push Day A█                                                            │
-│  Folder: [None] ▼                                                              │
-│                                                                                │
-│  Exercises:                                                                    │
-│  ┌────┬──────────────────────────────┬───────┬──────────────────────────────┐ │
-│  │ #  │ Exercise                     │ Sets  │ Notes                        │ │
-│  ├────┼──────────────────────────────┼───────┼──────────────────────────────┤ │
-│  │ 1  │ Bench Press (Barbell)        │ 4     │ 3-5 rep range                │ │
-│  │ 2  │ Incline Dumbbell Press       │ 3     │ 8-10 rep range               │ │
-│  │ 3  │ Overhead Press (Barbell)     │ 3     │                              │ │
-│  └────┴──────────────────────────────┴───────┴──────────────────────────────┘ │
-│                                                                                │
-│  [a] Add exercise  [d] Delete  [↑↓] Move  [e] Edit  [Enter] Save              │
-│                                                                                │
-└────────────────────────────────────────────────────────────────────────────────┘
-```
+| Removed                | Use instead                                |
+| ---------------------- | ------------------------------------------ |
+| `workout start`        | `workout create --file <workout.json>`     |
+| `routine builder`      | `routine create --file <routine.json>`     |
+| `exercise interactive` | `exercise search <query>`, `exercise list` |
+| `config init`          | `config set api-key <key>`                 |
 
 ---
 
@@ -762,7 +669,7 @@ display:
   time_format: "15:04" # Go time format; empty means this default
 ```
 
-These are all the settings hevycli has. TUI preferences and command aliases are not implemented, so a config file must not have a `tui` or `aliases` section.
+These are all the settings hevycli has. Command aliases are not implemented, so a config file must not have an `aliases` section.
 
 ### 9.3 Environment Variables
 
@@ -957,7 +864,7 @@ hevycli stats records --limit 5 --output json
 ### Phase 1: Foundation (MVP)
 
 - [ ] Project scaffolding (Go modules, Cobra, Viper)
-- [ ] Configuration management (init, show, set)
+- [ ] Configuration management (show, set)
 - [ ] API client implementation
 - [ ] Authentication flow
 - [ ] Basic output formatters (JSON, table, plain)
@@ -976,12 +883,9 @@ hevycli stats records --limit 5 --output json
 - [ ] Personal records detection
 - [ ] Computed metrics (1RM estimates, volume calculations)
 
-### Phase 4: Interactive TUI
+### Phase 4: Interactive TUI (dropped)
 
-- [ ] Workout session mode
-- [ ] Exercise search/selection
-- [ ] Routine builder
-- [ ] Interactive workout creation/editing
+The screens and prompts were built and then removed; see [section 8](#8-no-interactive-features).
 
 ### Phase 5: Polish & Release
 
@@ -994,7 +898,6 @@ hevycli stats records --limit 5 --output json
 ### Future Considerations
 
 - [ ] Offline mode with local SQLite cache
-- [ ] Webhook integration for real-time sync (blocked: the Hevy API specification has no webhook endpoints, checked 2026-12-23)
 - [ ] Export to CSV/Excel
 - [ ] Import from other fitness apps
 - [ ] Plugin system for custom commands
@@ -1038,7 +941,6 @@ hevycli stats records --limit 5 --output json
 
 - Cold start: < 500ms
 - API calls: < 2s (network dependent)
-- TUI responsiveness: < 100ms for user input
 
 ### 14.2 Reliability
 
@@ -1070,7 +972,6 @@ hevycli stats records --limit 5 --output json
 - [Hevy Developer Settings](https://hevy.com/settings?developer)
 - [go-hevy Package](https://pkg.go.dev/github.com/swrm-io/go-hevy)
 - [Cobra CLI Framework](https://github.com/spf13/cobra)
-- [Bubble Tea TUI](https://github.com/charmbracelet/bubbletea)
 
 ### B. Glossary
 

@@ -303,7 +303,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - `internal/tui` is gone, and `go.mod` names neither `bubbletea` nor `bubbles`.
   - The lint job has no `continue-on-error` and is green. A pull request with a deliberate finding was shown to fail.
   - `make e2e-live` passes.
-- **Status:** not started.
+- **Status:** done, HEV-650.
 
 ### Increment 3: Agent contract
 

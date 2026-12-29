@@ -20,14 +20,13 @@ func TestInvalidBaseURLInEnvironmentStopsEveryAPICommand(t *testing.T) {
 			server := newFakeAPI(t, respond(http.StatusOK, `{}`))
 			c := newCLI(t, server.URL)
 			c.env = []string{"HEVYCLI_API_BASE_URL=not-a-url"}
-			c.stdin = "y\ntyped-key\n" // config init: overwrite, then the key
 			before := readConfig(t, c)
 
 			res := c.run(append(commandLine(t, path), "-o", "json")...)
 
 			assertErrorCode(t, res, "GENERAL_ERROR")
 			assert.Contains(t, res.stderr, `invalid base URL \"not-a-url\" in HEVYCLI_API_BASE_URL: must start with http:// or https://`)
-			assert.Empty(t, res.stdout, "nothing is printed or asked before the error")
+			assert.Empty(t, res.stdout, "nothing is printed before the error")
 			assert.Empty(t, server.requestKeys())
 			assert.Equal(t, before, readConfig(t, c))
 		})
@@ -52,7 +51,7 @@ func TestInvalidBaseURLInFileNamesTheFile(t *testing.T) {
 // one in the default file or in the environment is not (see
 // TestOtherFailuresHaveGeneralErrorCode).
 func TestInvalidBaseURLErrorCodeAndSource(t *testing.T) {
-	commands := []string{"workout count", "config set api-key new-key", "config init"}
+	commands := []string{"workout count", "config set api-key new-key"}
 	for _, args := range commands {
 		for _, tt := range []struct {
 			name     string
@@ -67,7 +66,6 @@ func TestInvalidBaseURLErrorCodeAndSource(t *testing.T) {
 			t.Run(args+"/"+tt.name, func(t *testing.T) {
 				c := newCLI(t, "not-a-url")
 				c.env = tt.env
-				c.stdin = "y\ntyped-key\n"
 				line := append(strings.Fields(args), "-o", "json")
 				if tt.flag {
 					line = append(line, "--config", c.defaultConfig())

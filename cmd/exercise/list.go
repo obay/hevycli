@@ -9,7 +9,6 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/output"
-	tuiExercise "github.com/obay/hevycli/internal/tui/exercise"
 )
 
 // defaultListLimit is the page size of a bare page-mode request.
@@ -26,8 +25,7 @@ var listCmd = &cobra.Command{
 	Short: "List exercise templates",
 	Long: `List exercise templates from the Hevy database.
 
-In a terminal, without a mode flag and without JSON output, an interactive
-table opens. Otherwise the first page (10 templates) is shown. To fetch more,
+Without a mode flag, the first page (10 templates) is shown. To fetch more,
 choose one of:
 
   --all             every template, all pages
@@ -42,7 +40,7 @@ of pages changes while it pages, the fetch starts again once; if it changes
 again, the command fails and prints no list.
 
 Examples:
-  hevycli exercise list              # Interactive table (terminal) or first page
+  hevycli exercise list              # First page
   hevycli exercise list --all        # Every template
   hevycli exercise list --page 2 --limit 50
   hevycli exercise list -o json      # Output as JSON`,
@@ -78,18 +76,6 @@ func (o listOptions) validate() error {
 		return nil
 	}
 	return cmdutil.ValidatePageFlags(o.page, o.limit, cmdutil.MaxExercisePageSize)
-}
-
-// useInteractiveTable reports whether the interactive TUI should open: in a
-// terminal, with JSON output not requested and no mode flag given.
-func useInteractiveTable(interactive bool, outputFmt string, modeFlagSet bool) bool {
-	return interactive && outputFmt != "json" && !modeFlagSet
-}
-
-// modeFlagSet reports whether any fetch mode flag was given.
-func modeFlagSet(cmd *cobra.Command) bool {
-	flags := cmd.Flags()
-	return flags.Changed("page") || flags.Changed("limit") || flags.Changed("all")
 }
 
 // fetchExercises fetches every template with all, otherwise one page. The
@@ -132,20 +118,6 @@ func runList(cmd *cobra.Command, args []string) error {
 		outputFmt, _ = cmd.Flags().GetString("output")
 	}
 
-	if useInteractiveTable(cmdutil.IsInteractive(), outputFmt, modeFlagSet(cmd)) {
-		result, err := tuiExercise.RunTable(client)
-		if err != nil {
-			return fmt.Errorf("failed to run interactive table: %w", err)
-		}
-
-		// If user selected an exercise, show its details
-		if result.Selected != nil {
-			printExerciseDetails(result.Selected, cfg)
-		}
-		return nil
-	}
-
-	// Non-interactive mode: use traditional table output
 	formatter := output.NewFormatter(output.Options{
 		Format:  output.FormatType(outputFmt),
 		NoColor: !cfg.Display.Color,

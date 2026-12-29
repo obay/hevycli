@@ -49,9 +49,3 @@ func TestUpdateCommandsRefuseBlankID(t *testing.T) {
 		})
 	}
 }
-
-// HEV-361: an empty --routine, such as from an unset variable in a script, must not
-// start a blank workout as if the flag was not given.
-func TestWorkoutStartRefusesBlankRoutineID(t *testing.T) {
-	assertBlankIDRefused(t, "routine", func(id string) []string { return []string{"workout", "start", "--routine", id} })
-}

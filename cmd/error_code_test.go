@@ -122,12 +122,6 @@ func TestInvalidInputHasErrorCode(t *testing.T) {
 		res := newCLI(t, defaultURL).run("folder", "create", " ", "-o", "json")
 		assertErrorCode(t, res, "INVALID_INPUT")
 	})
-
-	t.Run("config init without a key", func(t *testing.T) {
-		c := newCLI(t, defaultURL)
-		c.stdin = "y\n\n" // overwrite, then no key
-		assertErrorCode(t, c.run("config", "init", "-o", "json"), "INVALID_INPUT")
-	})
 }
 
 // A failure that is neither the API's nor the user's input has a code too.

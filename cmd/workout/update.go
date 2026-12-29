@@ -11,7 +11,6 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/output"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var (
@@ -54,7 +53,7 @@ Examples:
 func init() {
 	updateCmd.Flags().StringVarP(&updateFile, "file", "f", "", "JSON file with workout data (required)")
 	updateCmd.Flags().StringVar(&updateTitle, "title", "", "Update workout title (overrides file)")
-	updateCmd.MarkFlagRequired("file")
+	cobra.CheckErr(updateCmd.MarkFlagRequired("file"))
 }
 
 func runUpdate(cmd *cobra.Command, args []string) error {
@@ -63,25 +62,7 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var workoutID string
-	if len(args) > 0 {
-		workoutID = args[0]
-	} else {
-		// Interactive mode - let user select from recent workouts
-		selected, err := prompt.SearchSelect(prompt.SearchSelectConfig{
-			Title:       "Select Workout to Update",
-			Placeholder: "Search workouts...",
-			Help:        "Type to filter by workout title",
-			LoadFunc: func() ([]prompt.SelectOption, error) {
-				return loadWorkoutOptions(client)
-			},
-		})
-		if err != nil {
-			return err
-		}
-		workoutID = selected.ID
-	}
-
+	workoutID := args[0]
 	if err := cmdutil.CheckID("workout", workoutID); err != nil {
 		return err
 	}

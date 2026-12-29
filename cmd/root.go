@@ -51,9 +51,9 @@ workouts, routines, and exercise data. Designed for power users, developers,
 and AI agents that need structured access to fitness data.
 
 Get started:
-  hevycli config init     Initialize configuration with your API key
-  hevycli config show     Display current configuration
-  hevycli workout list    List your workouts
+  hevycli config set api-key <key>   Save your API key
+  hevycli config show                Display current configuration
+  hevycli workout list               List your workouts
 
 Get your API key at: https://hevy.com/settings?developer
 (Requires Hevy Pro subscription)`,
@@ -250,11 +250,6 @@ func initializeApp(cmd *cobra.Command, args []string) error {
 	// default file and its account.
 	if cfgFile == "" && cmd.Flags().Changed("config") {
 		return errors.New("--config is empty: give it the path of a config file")
-	}
-
-	// Skip initialization for config init command (chicken-egg problem)
-	if cmd.Name() == "init" && cmd.Parent() != nil && cmd.Parent().Name() == "config" {
-		return nil
 	}
 
 	// Load configuration

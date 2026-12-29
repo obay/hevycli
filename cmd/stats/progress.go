@@ -13,7 +13,6 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/output"
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 var (
@@ -100,24 +99,7 @@ func runProgress(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var exerciseName string
-	if len(args) > 0 {
-		exerciseName = args[0]
-	} else {
-		// Interactive mode - let user search and select an exercise
-		selected, err := prompt.SearchSelect(prompt.SearchSelectConfig{
-			Title:       "Select an Exercise",
-			Placeholder: "Search exercises...",
-			Help:        "Type to filter by exercise name",
-			LoadFunc: func() ([]prompt.SelectOption, error) {
-				return loadExerciseOptions(client)
-			},
-		})
-		if err != nil {
-			return err
-		}
-		exerciseName = selected.ID // ID is the title in this case
-	}
+	exerciseName := args[0]
 
 	// Determine output format
 	outputFmt := cfg.Display.OutputFormat

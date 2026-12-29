@@ -1,7 +1,6 @@
 package config
 
 import (
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -10,8 +9,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/obay/hevycli/internal/tui/prompt"
 )
 
 // chmodForTest gives path the mode for this test only, so that the test's
@@ -41,9 +38,7 @@ func filesUnder(t *testing.T, dir string) []string {
 	return names
 }
 
-// HEV-121: config set asked for the key and value, and only then said that it
-// could not save them.
-func TestInteractiveConfigSetWithUnwritableConfigFailsBeforePrompting(t *testing.T) {
+func TestConfigSetWithUnwritableConfigChangesNothing(t *testing.T) {
 	const before = "display:\n  units: metric\n"
 	tests := []struct {
 		name  string
@@ -63,42 +58,36 @@ func TestInteractiveConfigSetWithUnwritableConfigFailsBeforePrompting(t *testing
 		}},
 	}
 	for _, tt := range tests {
-		for _, args := range [][]string{nil, {"date-format"}} {
-			name := tt.name + ", asks for key and value"
-			if args != nil {
-				name = tt.name + ", asks for value"
+		t.Run(tt.name, func(t *testing.T) {
+			home := t.TempDir()
+			t.Setenv("HOME", home)
+			path := filepath.Join(home, ".hevycli", "config.yaml")
+			tt.setup(t, home, path)
+			files := filesUnder(t, home)
+
+			err := setCmd.RunE(setCmd, []string{"units", "imperial"})
+
+			assert.ErrorIs(t, err, fs.ErrPermission)
+			assert.ErrorContains(t, err, "failed to save config: ")
+			assert.ErrorContains(t, err, filepath.Dir(path))
+			assert.Equal(t, files, filesUnder(t, home))
+			if content, err := os.ReadFile(path); err == nil {
+				assert.Equal(t, before, string(content))
 			}
-			t.Run(name, func(t *testing.T) {
-				home := t.TempDir()
-				t.Setenv("HOME", home)
-				path := filepath.Join(home, ".hevycli", "config.yaml")
-				tt.setup(t, home, path)
-				files := filesUnder(t, home)
-				shown := answerPrompts(t, "2006-01-02", "date-format")
-
-				err := setCmd.RunE(setCmd, args)
-
-				assert.ErrorIs(t, err, fs.ErrPermission)
-				assert.ErrorContains(t, err, "failed to save config: ")
-				assert.ErrorContains(t, err, filepath.Dir(path))
-				assert.Empty(t, *shown, "config set should not prompt before failing")
-				assert.Equal(t, files, filesUnder(t, home))
-			})
-		}
+		})
 	}
 }
 
 // A file that can be written is enough: its directory need not be writable.
-func TestInteractiveConfigSetSavesAFileInAnUnwritableDirectory(t *testing.T) {
+func TestConfigSetSavesAFileInAnUnwritableDirectory(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	path := filepath.Join(home, ".hevycli", "config.yaml")
 	require.NoError(t, os.Mkdir(filepath.Dir(path), 0o700))
 	require.NoError(t, os.WriteFile(path, []byte("display:\n  units: metric\n"), 0o600))
 	chmodForTest(t, filepath.Dir(path), 0o500)
-	answerPrompts(t, "", "units", "imperial")
 
-	require.NoError(t, setCmd.RunE(setCmd, nil))
+	require.NoError(t, setCmd.RunE(setCmd, []string{"units", "imperial"}))
 
 	saved, err := os.ReadFile(path)
 	require.NoError(t, err)
@@ -107,7 +96,7 @@ func TestInteractiveConfigSetSavesAFileInAnUnwritableDirectory(t *testing.T) {
 
 // A link to a file that does not exist yet is followed when saving, so the
 // directory that matters is the one the link points to.
-func TestInteractiveConfigSetSavesThroughALinkToAMissingFile(t *testing.T) {
+func TestConfigSetSavesThroughALinkToAMissingFile(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	target := filepath.Join(t.TempDir(), "real.yaml")
@@ -117,49 +106,10 @@ func TestInteractiveConfigSetSavesThroughALinkToAMissingFile(t *testing.T) {
 		t.Skipf("cannot create a symlink: %v", err)
 	}
 	chmodForTest(t, filepath.Dir(path), 0o500)
-	answerPrompts(t, "", "units", "imperial")
 
-	require.NoError(t, setCmd.RunE(setCmd, nil))
+	require.NoError(t, setCmd.RunE(setCmd, []string{"units", "imperial"}))
 
 	saved, err := os.ReadFile(target)
 	require.NoError(t, err)
 	assert.Contains(t, string(saved), "units: imperial")
-}
-
-// Checking that the config can be saved must not leave anything behind, or
-// change the file, when the user then cancels.
-func TestCancelledInteractiveConfigSetLeavesNothingBehind(t *testing.T) {
-	const before = "display:\n  units: metric\n"
-	for _, existing := range []string{"nothing", "directory", "file"} {
-		t.Run(existing, func(t *testing.T) {
-			home := t.TempDir()
-			t.Setenv("HOME", home)
-			path := filepath.Join(home, ".hevycli", "config.yaml")
-			if existing != "nothing" {
-				require.NoError(t, os.Mkdir(filepath.Dir(path), 0o700))
-			}
-			if existing == "file" {
-				require.NoError(t, os.WriteFile(path, []byte(before), 0o600))
-			}
-			files := filesUnder(t, home)
-			cancelled := errors.New("cancelled")
-			orig := selectPrompt
-			t.Cleanup(func() { selectPrompt = orig })
-			selectPrompt = func(string, []prompt.SelectOption, string) (*prompt.SelectOption, error) {
-				// Nothing may be there while the prompt is open, either.
-				assert.Equal(t, files, filesUnder(t, home))
-				return nil, cancelled
-			}
-
-			err := setCmd.RunE(setCmd, nil)
-
-			assert.ErrorIs(t, err, cancelled)
-			assert.Equal(t, files, filesUnder(t, home))
-			if existing == "file" {
-				after, err := os.ReadFile(path)
-				require.NoError(t, err)
-				assert.Equal(t, before, string(after))
-			}
-		})
-	}
 }

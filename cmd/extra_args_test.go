@@ -18,7 +18,7 @@ func commandsWithoutArgs(c *cobra.Command) []string {
 	for _, sub := range c.Commands() {
 		if sub.HasSubCommands() {
 			paths = append(paths, commandsWithoutArgs(sub)...)
-		} else if !strings.ContainsAny(sub.Use, "<[") {
+		} else if !strings.ContainsAny(sub.Use, "<[") && !sub.Hidden { // a hidden one was removed
 			paths = append(paths, strings.TrimPrefix(sub.CommandPath(), "hevycli "))
 		}
 	}
@@ -31,7 +31,7 @@ func commandsWithoutArgs(c *cobra.Command) []string {
 func TestExtraArgumentIsAnError(t *testing.T) {
 	paths := commandsWithoutArgs(rootCmd)
 	require.Subset(t, paths, []string{
-		"workout list", "workout count", "stats summary", "version", "config init",
+		"workout list", "workout count", "stats summary", "version",
 	})
 	for _, path := range paths {
 		t.Run(path, func(t *testing.T) {

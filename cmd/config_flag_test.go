@@ -28,13 +28,12 @@ func TestCommandsUseConfigFlag(t *testing.T) {
 			defaultAPI := newFakeAPI(t, respond(http.StatusUnauthorized, `{}`))
 			otherAPI := newFakeAPI(t, respond(http.StatusUnauthorized, `{}`))
 			c := newCLI(t, defaultAPI.URL)
-			c.stdin = "y\ntyped-key\n" // config init: overwrite, then the key
 			other := filepath.Join(t.TempDir(), "other.yaml")
 			writeConfig(t, other, "other-key", otherAPI.URL)
 
 			wantKey := "other-key"
-			if path == "config init" || path == "config set" {
-				wantKey = "typed-key" // these validate the key they are given
+			if path == "config set" {
+				wantKey = "typed-key" // it validates the key it is given
 			}
 
 			res := c.run(append(commandLine(t, path), "--config", other)...)
@@ -106,38 +105,5 @@ func TestConfigSetKeepsFileItCannotRead(t *testing.T) {
 
 	assert.Equal(t, 1, res.exitCode)
 	assert.Contains(t, res.stderr, "failed to load config")
-	assert.Equal(t, content, readFile(t, other))
-}
-
-func TestConfigInitWritesConfigFlag(t *testing.T) {
-	server := newFakeAPI(t, respond(http.StatusOK, `{"page":1,"page_count":1,"workouts":[]}`))
-	c := newCLI(t, defaultURL)
-	before := readFile(t, c.defaultConfig())
-	other := filepath.Join(t.TempDir(), "other.yaml")
-	writeConfig(t, other, "other-key", server.URL)
-	c.stdin = "y\ntyped-key\nimperial\njson\n"
-
-	res := c.run("config", "init", "--config", other)
-
-	assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-	assert.Contains(t, res.stdout, "Configuration saved to "+other)
-	assert.Equal(t, before, readFile(t, c.defaultConfig()), "the default file changed")
-	got := readFile(t, other)
-	assert.Contains(t, got, "key: typed-key")
-	assert.Contains(t, got, "units: imperial")
-	assert.Contains(t, got, "base_url: "+server.URL)
-}
-
-func TestConfigInitAsksBeforeOverwritingFileItCannotRead(t *testing.T) {
-	c := newCLI(t, defaultURL)
-	other := filepath.Join(t.TempDir(), "notes.txt")
-	const content = "shopping: [eggs\n"
-	require.NoError(t, os.WriteFile(other, []byte(content), 0o600))
-	c.stdin = "n\n"
-
-	res := c.run("config", "init", "--config", other)
-
-	assert.Contains(t, res.stdout, "Existing configuration found at "+other)
-	assert.Contains(t, res.stdout, "Configuration unchanged.")
 	assert.Equal(t, content, readFile(t, other))
 }
