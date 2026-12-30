@@ -99,6 +99,7 @@ This is practice. For a pull request, take an [open issue](https://github.com/ob
 | `exec: "syft": executable file not found`  | Syft is missing; only packaging needs it       | Install it, or leave out `make package`            |
 | `make smoke` cannot enter `dist`           | There are no packages yet                      | Run `make package` first                           |
 | `Code style issues found` from `make docs` | A Markdown file is not formatted               | Run the format command in [CONTRIBUTING.md][style] |
+| `does not parse` from `make docs`          | A Mermaid diagram has an error                 | Put quotes around labels with brackets or colons   |
 | `leaks found` from `make scan`             | A commit holds something that looks like a key | See [Dependencies and security][security]          |
 | `make e2e-live` skips and tests nothing    | `HEVYCLI_API_KEY` is not set                   | Nothing: you only need it for changes to API calls |
 
