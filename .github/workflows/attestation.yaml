@@ -1,0 +1,51 @@
+name: Attestation
+
+# Opens an issue when the owner has to say again that the documents are true:
+# see docs/policy/attestations.md. It looks every Monday, so that a reminder
+# that was closed too early comes back within a week.
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency: attestation
+
+jobs:
+  remind:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version: stable
+
+      - name: See whether an attestation is due
+        run: go run ./scripts/attestation "$(date -u +%F)" < docs/policy/attestations.md | tee "$RUNNER_TEMP/reminder.md"
+
+      # Only this workflow's own issue counts as open, so that nobody else can
+      # stop the reminder with an issue of the same title.
+      - name: Open the reminder
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: Attest that the documents are still true
+        run: |
+          if [ ! -s "$RUNNER_TEMP/reminder.md" ]; then
+            echo "No attestation is due."
+            exit 0
+          fi
+          open=$(gh api --method GET "repos/$GH_REPO/issues" -f state=open -f per_page=100 \
+            -f 'creator=github-actions[bot]' --jq '.[] | select(.title == env.TITLE) | .html_url')
+          if [ -n "$open" ]; then
+            echo "The reminder is already open: $open"
+            exit 0
+          fi
+          gh issue create --title "$TITLE" --body-file "$RUNNER_TEMP/reminder.md" \
+            --assignee "$GITHUB_REPOSITORY_OWNER"

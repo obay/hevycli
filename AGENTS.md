@@ -45,6 +45,7 @@ Run these, not something inferred from the build files. CI runs the same ones.
 | `e2e/`                  | The live, read-only test suite. `e2e/guard.go` lists every command and says which ones the suite may run |
 | `scripts/releasenotes/` | Takes a version's section out of `CHANGELOG.md` for the release                                          |
 | `scripts/doccheck/`     | The document check behind `make docs`                                                                    |
+| `scripts/attestation/`  | Says when the owner has to attest the documents again, for the Attestation workflow                      |
 | `scripts/smoke.sh`      | The check behind `make smoke`                                                                            |
 | `docs/`                 | [Architecture](docs/architecture.md), runbook, onboarding, policy and records                            |
 
