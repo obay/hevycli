@@ -83,6 +83,11 @@ jobs:
       - name: Check the documents
         run: make docs
 
+      - name: Ask GitHub for errors in CODEOWNERS
+        run: make codeowners REF="$GITHUB_SHA"
+        env:
+          GH_TOKEN: ${{ github.token }}
+
   # A vulnerability published today must not block a change that has nothing to
   # do with it. So a pull request fails only for what it adds to main, and a
   # push to main fails for everything: that failure needs a task.

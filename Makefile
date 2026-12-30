@@ -69,6 +69,12 @@ docs:
 	npm test --prefix scripts/mermaidcheck
 	node scripts/mermaidcheck/check.mjs $$(git ls-files '*.md')
 
+# Asks GitHub about the commit REF, which has to be pushed. Needs gh.
+REF ?= $(shell git rev-parse HEAD)
+.PHONY: codeowners
+codeowners:
+	sh scripts/codeowners.sh $(REF)
+
 # Run the live, read-only suite against the real Hevy API. Needs HEVYCLI_API_KEY.
 # It waits out Hevy's rate limit for up to 10 minutes in total.
 # REPO=/path/to/checkout tests the hevycli of another checkout.
