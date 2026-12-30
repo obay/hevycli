@@ -1,6 +1,6 @@
-# Evidence of 2026-12-30: onboarding and rollback
+# Evidence of 2026-12-30: onboarding, rollback and reminder
 
-**An AI session of the maintainer did both runs, not a person who is new to the repository.** The machines were new virtual machines with none of the maintainer's setup, keys or tokens, and were deleted afterwards. The session had read the repository before it started. Whether that counts as "someone without existing maintainer state" is for the reviewer to decide.
+**An AI session of the maintainer did all of this, not a person who is new to the repository.** The machines were new virtual machines with none of the maintainer's setup, keys or tokens, and were deleted afterwards. The session had read the repository before it started. Whether that counts as "someone without existing maintainer state" is for the reviewer to decide.
 
 All times are UTC. The code was commit `de029f2` of `main`.
 
@@ -75,3 +75,14 @@ A new Windows Server 2025 machine.
 - The push to the real tap and bucket, and whether the maintainer's access to them works.
 - `gh release edit --prerelease` on a real release. Only the option was looked up in the help of `gh`.
 - The preferred way, a new version with a fix.
+
+## Reminder to attest
+
+The workflow ran on GitHub from a trial branch, which differed only in a trigger for pushes to that branch. The branch is deleted.
+
+| Action                                                                                     | Result                                                                                                            |
+| ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
+| [Run 52860993908](https://github.com/obay/hevycli/actions/runs/52860993908), first attempt | It opened [issue 326](https://github.com/obay/hevycli/issues/326) and assigned it to the owner. Closed as a trial |
+| The same run, second attempt, with the issue still open                                    | Success, and no second issue                                                                                      |
+
+Not exercised: the weekly schedule itself. GitHub runs a schedule only from `main`, so the first Monday after the merge has to show it.
