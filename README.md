@@ -176,6 +176,7 @@ Without it, or with `null`, the command stops with an error and sends nothing. T
 Caveats:
 
 - `--since DATE` means local midnight on that date.
+- The table and plain output show local times. In plain output each time has its offset, such as `2026-12-24T18:00:00-08:00`. JSON output is in UTC.
 - The Hevy API returns no events at all when `since` is omitted, although its spec says it defaults to 1970-01-01. hevycli works around this: `--all` and `--page`/`--limit` send `since=1970-01-01T00:00:00Z` explicitly. Keep this in mind if you call `GET /v1/workouts/events` directly.
 - `--since` and `--all` fetch page after page. They are not a consistent snapshot: a workout changed while they run can be skipped. Running the same command again and comparing reduces such gaps.
 
