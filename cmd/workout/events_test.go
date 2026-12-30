@@ -174,6 +174,7 @@ func TestMergeEventPage_KeepsOneEventPerWorkout(t *testing.T) {
 }
 
 func TestFormatEventTime(t *testing.T) {
+	withLocal(t, time.UTC)
 	at := time.Date(2026, 12, 4, 9, 30, 0, 0, time.UTC)
 	assert.Equal(t, "2026-12-04T09:30:00Z", formatEventTime(api.WorkoutEvent{Type: api.EventTypeDeleted, ID: "w", DeletedAt: &at}, time.RFC3339))
 	assert.Equal(t, "", formatEventTime(api.WorkoutEvent{Type: api.EventTypeDeleted, ID: "w"}, time.RFC3339), "missing deleted_at must not print year 0001")

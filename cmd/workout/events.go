@@ -47,8 +47,9 @@ event past a page boundary so that it is skipped. Running the same command
 again and comparing reduces such gaps but cannot rule them out. Events without
 a time are listed last.
 
-Plain output (-o plain) prints one event per line as type|workout_id|time.
-The time is empty for a deleted event without deleted_at.
+Plain output (-o plain) prints one event per line as type|workout_id|time. The
+time is local, with its offset, such as 2026-12-24T18:00:00-08:00. It is empty
+for a deleted event without deleted_at.
 
 Examples:
   hevycli workout events --since 2024-01-01
@@ -172,16 +173,11 @@ func runEvents(cmd *cobra.Command, args []string) error {
 				title = output.Sanitize(event.Workout.Title)
 			}
 
-			when := ""
-			if ts := event.Time(); !ts.IsZero() {
-				when = ts.Local().Format("2006-01-02 15:04:05")
-			}
-
 			rows[i] = []string{
 				typeStr,
 				output.Sanitize(event.WorkoutID()),
 				title,
-				when,
+				formatEventTime(event, "2006-01-02 15:04:05"),
 			}
 		}
 
@@ -328,12 +324,13 @@ func sortEventsNewestFirst(events []api.WorkoutEvent) {
 	})
 }
 
-// formatEventTime formats the event's change time, or returns "" when the
-// event carries no time (a deleted event may omit deleted_at).
+// formatEventTime formats the event's change time in the local time zone, or
+// returns "" when the event carries no time (a deleted event may omit
+// deleted_at).
 func formatEventTime(e api.WorkoutEvent, layout string) string {
 	t := e.Time()
 	if t.IsZero() {
 		return ""
 	}
-	return t.Format(layout)
+	return t.Local().Format(layout)
 }
