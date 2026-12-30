@@ -139,15 +139,46 @@ The binary has no Apple signature. The cask removes the quarantine flag, but an 
 
 ## Rollback
 
-**This procedure has never been carried out.** A published version is not withdrawn: users who have it keep it.
+A published version is not withdrawn. The preferred way is always to fix the problem and release the next version: expect the time of a pull request plus about 3 minutes for the workflow.
 
-1. **Preferred:** fix the problem and release the next version. Expect the time of a pull request plus about 3 minutes for the workflow.
-2. **When a fix takes longer:** revert the commit "Brew cask update for hevycli version v1.0.0" in the tap, and "Scoop manifest update for hevycli version v1.0.0" in the bucket. New installations then get the version before.
-3. Mark the GitHub release as a pre-release, so that it is no longer the latest: `gh release edit v1.0.0 --repo obay/hevycli --prerelease`.
+When a fix takes longer, take the version back from Homebrew and Scoop.
 
-- **Expected result:** a new installation gives the previous version.
-- **Cost:** users who already updated stay on the bad version until the next one.
-- **Not affected:** `go install github.com/obay/hevycli@v1.0.0` keeps working, because the Go module proxy keeps every version.
+- **Precondition:** write access to the tap and the bucket. No release is running, because a release pushes to both.
+- **Action:** replace the version and run this in an empty directory. It undoes the commit that the release made in each of them.
+
+```bash
+for repo in homebrew-tap scoop-bucket; do
+  git clone "https://github.com/obay/$repo.git"
+  git -C "$repo" revert --no-edit "$(git -C "$repo" log -1 --format=%H --grep='hevycli version v1.0.0$')"
+  git -C "$repo" show --stat HEAD
+done
+```
+
+- **Check before the push:** each repository has one new commit, which changes only `Casks/hevycli.rb` or `hevycli.json`. The `version` in that file is the previous one. Then push:
+
+```bash
+git -C homebrew-tap push origin main
+git -C scoop-bucket push origin main
+```
+
+- **Then** mark the GitHub release as a pre-release, so that it is no longer the latest:
+
+```bash
+gh release edit v1.0.0 --repo obay/hevycli --prerelease
+```
+
+- **Expected result:** a new installation gives the previous version, and the table says what the others get.
+- **If the revert stops with a conflict:** a newer commit changed the same file. Run `git revert --abort` in that repository and fix the problem with a new version.
+- **Escalate to:** the maintainer.
+
+| Installed with      | After the rollback                                                                                                                            |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| Homebrew            | `brew update` and `brew upgrade --cask hevycli` go back to the previous version                                                               |
+| Scoop               | `scoop update hevycli` keeps the bad version and calls it the latest. `scoop uninstall hevycli` and `scoop install hevycli` give the previous |
+| `go install`        | `@latest` still gives the bad version, because Go does not look at Homebrew, Scoop or pre-releases. Name the previous version instead         |
+| A downloaded binary | Nothing changes. The user has to download the previous version                                                                                |
+
+**Exercised on 2026-12-30** with v0.4.2 and v0.4.1, on private copies of the tap and the bucket. Not exercised: the push to the real repositories and the change of a real release. What was run is in the [evidence](policy/evidence/2026-12-30-onboarding-and-rollback.md#rollback).
 
 ## Backup, restore and recovery
 

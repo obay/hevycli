@@ -47,6 +47,8 @@ The Release workflow runs on a pushed `v*` tag. It stops before it publishes any
 
 Its actions are pinned to a commit, and GoReleaser, Syft and Cosign to a version. `make test` checks that. The provenance is attested after the release is published, so a failure there does not stop it.
 
+The Attestation workflow runs every Monday and opens an issue when the owner has to [attest the documents](attestations.md). It blocks nothing.
+
 ## Enforced by the platform
 
 The `main: required checks` ruleset applies to everyone, administrators too. `gh api repos/obay/hevycli/rules/branches/main` shows the rules in force.
@@ -62,7 +64,7 @@ The `main: required checks` ruleset applies to everyone, administrators too. `gh
 | Private vulnerability reports            | On, since 2026-12-28                                                                                                                     |
 | Dependency alerts                        | On, since 2026-12-30, for the Go modules and the npm packages in `scripts/`. GitHub opens no pull requests for them                      |
 | `CODEOWNERS`                             | GitHub requests the review. It does not wait for it: exception E1                                                                        |
-| Token of the workflows                   | Read-only by default. Only the publishing job of the Release workflow can write and sign, and it runs only for a tag                     |
+| Token of the workflows                   | Read-only by default. Only the Release publishing job can write and sign, for a tag only, and Attestation can write issues               |
 
 `gh api repos/obay/hevycli --jq '{allow_rebase_merge, allow_squash_merge, allow_merge_commit}'` shows the merge methods; only the first is `true`. An administrator can turn the others back on: do not, because step 4 of the [merge procedure](../../CONTRIBUTING.md#merge-procedure) depends on it.
 
@@ -81,7 +83,7 @@ These hold because the people and sessions who work here follow them. The mainta
 | Somebody acts on a dependency alert or a vulnerability in `main`            | CI on `main` and GitHub only report it                         | None planned      |
 | A material change has its requirements, design or decision record           | The reviewer decides                                           | E1                |
 | Links to other sites work                                                   | They fail for reasons outside this repository                  | None planned      |
-| Documents are attested every quarter                                        | No reminder exists                                             | E6                |
+| Documents are attested every quarter                                        | A workflow reminds the owner, but nothing makes them do it     | E6                |
 
 ## Exceptions
 
@@ -94,7 +96,7 @@ Controls of the baseline that this repository does not meet. **None is approved 
 | E3  | Releases are signed and carry a dependency inventory (SBOM) and a provenance statement                                                     | Built on 2026-12-30, but no published release has them yet. Only the next one can prove signature and provenance   | v0.4.2 and older have SHA-256 checksums. Snapshot builds proved the inventories, and the signing step with a test key     | HEV-653 | 2027-03-31 |
 | E4  | Every applicable check blocks                                                                                                              | `package` and `vulnerabilities` are not in the ruleset yet. Both have to pass on `main` first                      | Both run on every pull request, and the reviewer sees them                                                                | HEV-654 | 2027-03-31 |
 | E5  | `SECURITY.md` has a disclosure policy: when a reporter may publish the details, and when an advisory is published                          | The maintainer has not decided it. Supported versions and the response time were decided on 2026-12-30             | `SECURITY.md` lists it as open, and the private channel works                                                             | HEV-655 | 2027-01-29 |
-| E6  | Onboarding is verified by somebody without the maintainer's setup, the rollback is exercised, and the documents are attested every quarter | Nobody has done it yet                                                                                             | Both documents say so. CI repeats the build, tests, scan and packaging from a clean checkout                              | HEV-656 | 2027-03-31 |
+| E6  | Onboarding is verified by somebody without the maintainer's setup, the rollback is exercised, and the documents are attested every quarter | Not met: the maintainer's session did the run. The rollback was only rehearsed on copies. No attestation yet       | [Evidence](evidence/2026-12-30-onboarding-and-rollback.md) of the run and rehearsal. A weekly check opens an issue        | HEV-674 | 2027-03-31 |
 
 **E3 ends when the [release verification](../runbook.md#release-verification) of the next release passes.** The macOS and Windows programs have no Apple or Microsoft signature. The baseline asks for a signature on each artifact, which the signed checksums give, and does not name these two, so this is a known constraint and not an exception.
 
