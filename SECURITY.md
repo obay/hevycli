@@ -12,16 +12,17 @@ Please include the version (`hevycli version`), your operating system, what happ
 
 ## What happens next
 
-1. The maintainer reads the report and says in it whether it is accepted.
-2. An accepted problem is fixed, and the fix is published in a new version.
-3. The new version's section in [CHANGELOG.md](CHANGELOG.md) names it under "Security", without details that would help an attacker against older versions.
-4. The report is closed, and a GitHub advisory can be published from it.
+1. **You get a first answer within 7 days**, in the report on GitHub.
+2. The maintainer says in the report whether it is accepted.
+3. An accepted problem is fixed, and the fix is published in a new version.
+4. The new version's section in [CHANGELOG.md](CHANGELOG.md) names it under "Security", without details that would help an attacker against older versions.
+5. The report is closed, and a GitHub advisory can be published from it.
 
-**No response time is promised**, because the maintainer has not set one. See [Open items](#open-items).
+The 7 days are for the first answer. No date is promised for a fix.
 
 ## Supported versions
 
-Fixes are published only as a new version. No older version has received one so far, so update to the [latest release](https://github.com/obay/hevycli/releases/latest). How long a version is supported has not been decided.
+**Only the [latest release](https://github.com/obay/hevycli/releases/latest) is supported.** Support for a version ends when the next one is released. Security fixes are published only as a new version, never for an older one, so update to get them.
 
 ## Data and secrets
 
@@ -39,9 +40,8 @@ The maintainer, [@obay](https://github.com/obay), is the only security contact. 
 
 ## Open items
 
-The maintainer owns both. They are exception E5 in the [repository policy](docs/policy/repository-policy.md#exceptions).
+The maintainer owns this one. It is exception E5 in the [repository policy](docs/policy/repository-policy.md#exceptions).
 
-- How soon a report is acknowledged.
-- Which versions are supported, and until when.
+- When a reporter may publish the details of a vulnerability, and whether every fixed one gets a GitHub advisory.
 
-This file is reviewed at least once a year, and whenever one of the facts above changes. Last reviewed: 2026-12-28.
+This file is reviewed at least once a year, and whenever one of the facts above changes. Last reviewed: 2026-12-30.
