@@ -52,11 +52,15 @@ smoke:
 version:
 	@echo $(VERSION)
 
+# package-lock.json in scripts/mermaidcheck pins the tools of the Mermaid check.
 .PHONY: docs
 docs:
 	$(PRETTIER) --prose-wrap never --print-width Infinity --check $$(git ls-files '*.md')
 	$(MARKDOWNLINT) "**/*.md"
 	go run ./scripts/doccheck
+	npm ci --prefix scripts/mermaidcheck --ignore-scripts --no-audit --no-fund
+	npm test --prefix scripts/mermaidcheck
+	node scripts/mermaidcheck/check.mjs $$(git ls-files '*.md')
 
 # Run the live, read-only suite against the real Hevy API. Needs HEVYCLI_API_KEY.
 # It waits out Hevy's rate limit for up to 10 minutes in total.

@@ -13,4 +13,5 @@ config:
 ignores:
   - dist/** # built packages
   - .claude/** # other worktrees
+  - "**/node_modules/**" # tools of the Mermaid check
   - CLAUDE.md # one import line, not a document
