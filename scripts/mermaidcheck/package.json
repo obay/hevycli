@@ -1,0 +1,13 @@
+{
+  "name": "mermaidcheck",
+  "description": "Checks that every Mermaid diagram in the documents parses. Run by make docs.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  },
+  "dependencies": {
+    "jsdom": "31.3.0",
+    "mermaid": "13.0.0"
+  }
+}
