@@ -113,11 +113,17 @@ jobs:
         with:
           go-version: stable
 
+      # The versions of Syft and GoReleaser are those of release.yaml.
+      - name: Install Syft
+        uses: anchore/sbom-action/download-syft@v0.24.4
+        with:
+          syft-version: v1.58.0
+
       - name: Install GoReleaser
         uses: goreleaser/goreleaser-action@v7.3.0
         with:
           distribution: goreleaser
-          version: "~> v2"
+          version: v2.20.7
           install-only: true
 
       - name: Package

@@ -53,8 +53,27 @@ archives:
       - LICENSE*
       - README*
 
+# A dependency inventory (SBOM) for each archive, in SPDX JSON, by Syft. The
+# checksums cover it.
+sboms:
+  - artifacts: archive
+
 checksum:
   name_template: "checksums.txt"
+
+# One signature over the checksums covers every archive and inventory. Cosign
+# signs with the identity of the release workflow, so there is no key to keep.
+# It runs before anything is published. "make package" leaves it out, because
+# only the workflow has that identity.
+signs:
+  - cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - "--bundle=${signature}"
+      - "${artifact}"
+      - "--yes"
 
 changelog:
   sort: asc
@@ -78,7 +97,7 @@ homebrew_casks:
     description: "CLI for the Hevy fitness tracking platform"
     binaries:
       - hevycli
-    # The binary is not signed, so macOS kills it while it carries the
+    # The binary has no Apple signature, so macOS kills it while it carries the
     # quarantine flag that Homebrew puts on every cask.
     custom_block: |
       postflight_steps do
