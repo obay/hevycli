@@ -78,25 +78,35 @@ jobs:
         with:
           go-version: stable
 
-      # Formatting, lint rules (.markdownlint-cli2.yaml), required files, links
-      # and template markers
+      # Formatting, lint rules (.markdownlint-cli2.yaml), required files, links,
+      # template markers and Mermaid diagrams
       - name: Check the documents
         run: make docs
 
-  # Not required: a vulnerability published today must not block a change that
-  # has nothing to do with it. A failure here still needs a task.
+  # A vulnerability published today must not block a change that has nothing to
+  # do with it. So a pull request fails only for what it adds to main, and a
+  # push to main fails for everything: that failure needs a task.
   vulnerabilities:
     runs-on: ubuntu-latest
     steps:
+      # Two commits: a pull request is checked out merged into main, and the
+      # first parent of that merge is main without the change.
       - name: Checkout
         uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 2
 
       - name: Set up Go
         uses: actions/setup-go@v7.1.0
         with:
           go-version: stable
 
-      - name: govulncheck
+      - name: Scan for vulnerabilities that the pull request adds
+        if: github.event_name == 'pull_request'
+        run: make scan-new-vulnerabilities BASE=HEAD^1
+
+      - name: Scan for every known vulnerability
+        if: github.event_name != 'pull_request'
         run: make scan-vulnerabilities
 
   # Builds what a release would publish, and starts it.
