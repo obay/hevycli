@@ -21,14 +21,17 @@ Steps 2 to 7 need no Hevy account.
 | Make       | Any                                              | `make --version`       |
 | Node.js    | A supported one, for `make docs`                 | `node --version`       |
 | GoReleaser | 2.x, only for `make package` and `make smoke`    | `goreleaser --version` |
+| Syft       | 1.x, only for `make package`                     | `syft --version`       |
 
 On macOS with Homebrew:
 
 ```bash
-brew install go node goreleaser
+brew install go node goreleaser syft
 ```
 
 `make test` uses Go's race detector, which needs a C compiler: Xcode's command line tools on macOS, `gcc` on Linux. The Makefile has not been tried on Windows.
+
+`make package` builds with the Go version in `.go-version`, as a release does. Go downloads that version by itself when you have another one.
 
 ## 3. Get the code
 
@@ -93,6 +96,7 @@ This is practice. For a pull request, take an [open issue](https://github.com/ob
 | Symptom                                    | Cause                                          | Fix                                                |
 | ------------------------------------------ | ---------------------------------------------- | -------------------------------------------------- |
 | `goreleaser: No such file or directory`    | GoReleaser is missing; only packaging needs it | Install it, or leave out `make package`            |
+| `exec: "syft": executable file not found`  | Syft is missing; only packaging needs it       | Install it, or leave out `make package`            |
 | `make smoke` cannot enter `dist`           | There are no packages yet                      | Run `make package` first                           |
 | `Code style issues found` from `make docs` | A Markdown file is not formatted               | Run the format command in [CONTRIBUTING.md][style] |
 | `leaks found` from `make scan`             | A commit holds something that looks like a key | See [Dependencies and security][security]          |

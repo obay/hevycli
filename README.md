@@ -55,6 +55,43 @@ go install github.com/obay/hevycli@latest
 
 Download pre-built binaries from the [Releases](https://github.com/obay/hevycli/releases) page.
 
+### Verify a download
+
+Every release **after v0.4.2** carries what you need to check that its files were built by this repository's release workflow, from the tag, and not changed since. v0.4.2 and older have only the checksums.
+
+| File                          | What it is                                                                                                  |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `checksums.txt`               | The SHA-256 checksum of every archive and inventory                                                         |
+| `checksums.txt.sigstore.json` | The signature of `checksums.txt`, by [Cosign](https://docs.sigstore.dev/cosign/system_config/installation/) |
+| `<archive>.sbom.json`         | The dependency inventory (SBOM) of the archive, in SPDX format: every library and the Go version            |
+
+You need Cosign 3. Set the version and the archive you want:
+
+```bash
+version=1.0.0
+archive=hevycli_${version}_linux_amd64.tar.gz
+base=https://github.com/obay/hevycli/releases/download/v$version
+curl -fsSLO "$base/$archive" -O "$base/checksums.txt" -O "$base/checksums.txt.sigstore.json"
+
+cosign verify-blob checksums.txt \
+  --bundle checksums.txt.sigstore.json \
+  --certificate-identity "https://github.com/obay/hevycli/.github/workflows/release.yaml@refs/tags/v$version" \
+  --certificate-oidc-issuer https://token.actions.githubusercontent.com
+shasum -a 256 --check --ignore-missing checksums.txt
+```
+
+It is in order when Cosign prints `Verified OK` and `shasum` prints `OK` after the name of the archive. If either fails, do not run the program, and [report it](SECURITY.md).
+
+GitHub also keeps a provenance attestation, which names the commit and the workflow run that built the file. The [GitHub CLI](https://cli.github.com/), signed in to any GitHub account, checks it, and ends with exit code 0 when it is in order:
+
+```bash
+gh attestation verify "$archive" --repo obay/hevycli \
+  --signer-workflow obay/hevycli/.github/workflows/release.yaml \
+  --source-ref "refs/tags/v$version"
+```
+
+Homebrew and Scoop compare the checksum of the archive, but not the signature. `go install` builds from the source and checks it against the Go checksum database.
+
 ## Quick Start
 
 1. Get your API key from [Hevy Developer Settings](https://hevy.com/settings?developer) (requires Hevy Pro)
@@ -326,19 +363,20 @@ cd hevycli
 make build
 ```
 
-| Command         | Does                                                                             | Successful result                                           |
-| --------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `make build`    | Builds the program                                                               | The file `hevycli`                                          |
-| `make test`     | Runs all tests, and those that compare text again with colour forced on          | `ok` for every package that has tests                       |
-| `make lint`     | Runs the linter                                                                  | `0 issues.`                                                 |
-| `make scan`     | Looks for secrets in the branch's commits and for known vulnerabilities          | `no leaks found` and `No vulnerabilities found.`            |
-| `make package`  | Builds the release archives without publishing. Needs [GoReleaser][goreleaser] 2 | Archives and `checksums.txt` in `dist/`                     |
-| `make smoke`    | Checks these archives and starts the program from the one for this machine       | `smoke: hevycli_… is in order`                              |
-| `make version`  | Prints the version, derived from the Git tag                                     | Such as `0.4.2`, or `0.4.2-3-g2d8d2e8` after 3 more commits |
-| `make docs`     | Checks the documents. Needs Node.js                                              | `0 issues` and `doccheck: … are in order`                   |
-| `make e2e-live` | Compares hevycli with the real Hevy API, [only reading][live]                    | `PASS`                                                      |
+| Command         | Does                                                                                | Successful result                                           |
+| --------------- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `make build`    | Builds the program                                                                  | The file `hevycli`                                          |
+| `make test`     | Runs all tests, and those that compare text again with colour forced on             | `ok` for every package that has tests                       |
+| `make lint`     | Runs the linter                                                                     | `0 issues.`                                                 |
+| `make scan`     | Looks for secrets in the branch's commits and for known vulnerabilities             | `no leaks found` and `No vulnerabilities found.`            |
+| `make package`  | Builds unsigned archives and SBOMs. Needs [GoReleaser][goreleaser] and [Syft][syft] | Archives, SBOMs and `checksums.txt` in `dist/`              |
+| `make smoke`    | Checks these archives and starts the program from the one for this machine          | `smoke: hevycli_… is in order`                              |
+| `make version`  | Prints the version, derived from the Git tag                                        | Such as `0.4.2`, or `0.4.2-3-g2d8d2e8` after 3 more commits |
+| `make docs`     | Checks the documents. Needs Node.js                                                 | `0 issues` and `doccheck: … are in order`                   |
+| `make e2e-live` | Compares hevycli with the real Hevy API, [only reading][live]                       | `PASS`                                                      |
 
 [goreleaser]: https://goreleaser.com/install/
+[syft]: https://github.com/anchore/syft#installation
 [live]: CONTRIBUTING.md#live-read-only-tests
 
 ### Repository map
@@ -363,18 +401,19 @@ Nothing is vendored or generated, except `go.sum`. `dist/` and the file `hevycli
 
 ### Release
 
-A pushed version tag such as `v1.0.0` makes GoReleaser build the archives, publish the GitHub release, and update the Homebrew tap and the Scoop bucket. Nothing is deployed anywhere: users install the new version. The steps are in [CONTRIBUTING.md](CONTRIBUTING.md#release), and checking or undoing a release is in the [runbook](docs/runbook.md#release-verification).
+A pushed version tag such as `v1.0.0` makes GoReleaser build and sign the archives, publish the GitHub release, and update the Homebrew tap and the Scoop bucket. Nothing is deployed anywhere: users install the new version. The steps are in [CONTRIBUTING.md](CONTRIBUTING.md#release), and checking or undoing a release is in the [runbook](docs/runbook.md#release-verification).
 
 ### Major technology versions
 
-| Technology                                                     | Version                                    | Support, checked 2026-12-28                                                     | Action                                                                        |
-| -------------------------------------------------------------- | ------------------------------------------ | ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
-| Go                                                             | 1.24 or later to build; CI uses the latest | Go supports its two newest versions, now 1.27 and 1.26. Releases use the latest | None                                                                          |
-| [Cobra](https://github.com/spf13/cobra), commands              | 1.8.1                                      | 1.10.2 is available. Support for 1.8 is not known                               | None planned                                                                  |
-| [Viper](https://github.com/spf13/viper), configuration         | 1.19.0                                     | 1.21.0 is available. Support for 1.19 is not known                              | None planned                                                                  |
-| [Resty](https://github.com/go-resty/resty), HTTP               | 2.16.2                                     | 2.17.2 is available. Support for 2.16 is not known                              | None planned                                                                  |
-| [Lip Gloss](https://github.com/charmbracelet/lipgloss), tables | 1.1.0                                      | Deprecated by its authors in favour of `charm.land/lipgloss/v2`                 | HEV-660: move to v2, or record why not. Owner: the maintainer, due 2027-01-29 |
-| GoReleaser                                                     | The latest 2.x                             | Current                                                                         | [Exception E3](docs/policy/repository-policy.md#exceptions)                   |
+| Technology                                                     | Version                                    | Support, checked 2026-12-28                                                 | Action                                                                        |
+| -------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Go                                                             | 1.24 or later to build; CI uses the latest | Go supports its two newest versions, now 1.27 and 1.26. Releases use 1.27.5 | Before each release: update `.go-version`                                     |
+| [Cobra](https://github.com/spf13/cobra), commands              | 1.8.1                                      | 1.10.2 is available. Support for 1.8 is not known                           | None planned                                                                  |
+| [Viper](https://github.com/spf13/viper), configuration         | 1.19.0                                     | 1.21.0 is available. Support for 1.19 is not known                          | None planned                                                                  |
+| [Resty](https://github.com/go-resty/resty), HTTP               | 2.16.2                                     | 2.17.2 is available. Support for 2.16 is not known                          | None planned                                                                  |
+| [Lip Gloss](https://github.com/charmbracelet/lipgloss), tables | 1.1.0                                      | Deprecated by its authors in favour of `charm.land/lipgloss/v2`             | HEV-660: move to v2, or record why not. Owner: the maintainer, due 2027-01-29 |
+| GoReleaser                                                     | 2.20.7 for releases                        | Current                                                                     | None                                                                          |
+| Syft and Cosign, inventory and signature                       | 1.58.0 and 3.1.7 for releases              | Current                                                                     | None                                                                          |
 
 `go.mod` has every dependency. `make scan` found no known vulnerability in the code that hevycli uses.
 
@@ -382,7 +421,7 @@ A pushed version tag such as `v1.0.0` makes GoReleaser build the archives, publi
 
 - The Hevy API needs a Hevy Pro subscription and [limits requests](docs/api-parity.md).
 - The API cannot delete workouts, routines, folders or exercises, so a wrong write has to be removed in the app.
-- The macOS and Windows programs are not signed.
+- The macOS and Windows programs have no Apple or Microsoft signature, so these systems may warn about a program downloaded by hand. The [signature of the release](#verify-a-download) does not change that.
 
 **Open items,** which the repository cannot answer for itself. The maintainer owns them:
 

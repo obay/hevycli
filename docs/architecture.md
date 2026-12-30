@@ -64,15 +64,17 @@ hevycli is one executable without a runtime or a server. It runs on the user's m
 ```mermaid
 flowchart LR
     T["Tag v*"] --> R["Release workflow: GoReleaser"]
-    R --> G["GitHub release: archives, checksums"]
+    R --> G["GitHub release: archives, inventories, signed checksums"]
+    R --> P["GitHub attestations: provenance"]
     R --> B["obay/homebrew-tap"]
     R --> S["obay/scoop-bucket"]
     G --> M["User's machine"]
     B --> M
     S --> M
+    P -. "checked by the user" .-> M
 ```
 
-The tap and the bucket hold only the address and checksum of the archives. `go install` builds from the source instead.
+The tap and the bucket hold only the address and checksum of the archives. `go install` builds from the source instead. How a release is signed is in [TDD-0001](tdd/TDD-0001-signed-releases.md).
 
 ## Trust boundaries
 
@@ -85,6 +87,7 @@ _Where does the trust level change, and what is enforced there?_
 | Disk to hevycli            | API key, settings      | The config file is written with mode `0600`. The key is stored as plain text                                                                              |
 | Pull request to CI         | Code of anyone         | CI runs with a read-only token and no secrets                                                                                                             |
 | Release to tap and bucket  | Package definitions    | A GitHub App token that lasts one hour and can write only to these two repositories                                                                       |
+| Release to the user        | The program            | The checksums are signed with the identity of the release workflow. Nobody has to check it: Homebrew and Scoop compare only the checksum                  |
 
 ## Data ownership and flows
 
@@ -124,7 +127,7 @@ The versions are in [README.md](../README.md#major-technology-versions). One fac
 - **The API makes a workout public** when an update leaves out `is_private`, and never returns the setting. `workout update` therefore refuses a file without it.
 - **The API needs a Hevy Pro subscription.**
 - **Fetching every page is not a snapshot.** Data that changes meanwhile can be missed.
-- **The macOS binary is not signed.** The Homebrew cask removes the quarantine flag, or macOS would stop it. See exception E3 in the [repository policy](policy/repository-policy.md#exceptions).
+- **The macOS binary has no Apple signature.** The Homebrew cask removes the quarantine flag, or macOS would stop it. The signature of the release does not help here, because macOS does not know it.
 
 ## Decisions
 

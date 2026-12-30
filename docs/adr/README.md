@@ -19,10 +19,11 @@ Statuses: `proposed`, `accepted`, `rejected`, `deprecated`, `superseded`.
 
 ## Index
 
-| ID       | Title                                                            | Status   | Date       |
-| -------- | ---------------------------------------------------------------- | -------- | ---------- |
-| ADR-0000 | [Record architecture decisions using MADR](0000-use-madr.md)     | accepted | 2026-12-28 |
-| ADR-0001 | [hevycli is not interactive](0001-hevycli-is-not-interactive.md) | accepted | 2026-12-26 |
+| ID       | Title                                                              | Status   | Date       |
+| -------- | ------------------------------------------------------------------ | -------- | ---------- |
+| ADR-0000 | [Record architecture decisions using MADR](0000-use-madr.md)       | accepted | 2026-12-28 |
+| ADR-0001 | [hevycli is not interactive](0001-hevycli-is-not-interactive.md)   | accepted | 2026-12-26 |
+| ADR-0002 | [Sign releases without a key](0002-sign-releases-without-a-key.md) | proposed | 2026-12-30 |
 
 ## Decisions without a record
 

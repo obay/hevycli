@@ -6,13 +6,14 @@ hevycli is a program on its users' machines, not a service. There is nothing to 
 
 ## Service and environments
 
-| What          | Identifier                                                                                  | Holds                      |
-| ------------- | ------------------------------------------------------------------------------------------- | -------------------------- |
-| Source and CI | [obay/hevycli](https://github.com/obay/hevycli)                                             | Code, workflows, rules     |
-| Releases      | [GitHub releases](https://github.com/obay/hevycli/releases)                                 | Archives and checksums     |
-| Homebrew      | [obay/homebrew-tap](https://github.com/obay/homebrew-tap), `Casks/hevycli.rb`               | Address and checksum       |
-| Scoop         | [obay/scoop-bucket](https://github.com/obay/scoop-bucket), `hevycli.json`                   | Address and checksum       |
-| Hevy API      | `https://api.hevyapp.com/v1`, described at [api.hevyapp.com](https://api.hevyapp.com/docs/) | Belongs to Hevy, not to us |
+| What          | Identifier                                                                                  | Holds                                       |
+| ------------- | ------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| Source and CI | [obay/hevycli](https://github.com/obay/hevycli)                                             | Code, workflows, rules                      |
+| Releases      | [GitHub releases](https://github.com/obay/hevycli/releases)                                 | Archives, inventories, checksums, signature |
+| Provenance    | [GitHub attestations](https://github.com/obay/hevycli/attestations)                         | Which commit and run built a file           |
+| Homebrew      | [obay/homebrew-tap](https://github.com/obay/homebrew-tap), `Casks/hevycli.rb`               | Address and checksum                        |
+| Scoop         | [obay/scoop-bucket](https://github.com/obay/scoop-bucket), `hevycli.json`                   | Address and checksum                        |
+| Hevy API      | `https://api.hevyapp.com/v1`, described at [api.hevyapp.com](https://api.hevyapp.com/docs/) | Belongs to Hevy, not to us                  |
 
 ## Support
 
@@ -46,7 +47,8 @@ brew update && brew upgrade --cask hevycli
 hevycli version
 ```
 
-- **Expected result:** the run is `completed success` (about 2 to 3 minutes so far). The release has `checksums.txt`, 5 `.tar.gz` and 2 `.zip` files. `hevycli version` prints the new version.
+- **Expected result:** the run is `completed success` (2 to 3 minutes up to v0.4.2; the scan and the signature came later and add to it). The release has 16 files: 5 `.tar.gz`, 2 `.zip`, an `.sbom.json` for each of these 7, `checksums.txt` and `checksums.txt.sigstore.json`. `hevycli version` prints the new version.
+- **Then verify it as a user would:** run both commands in [Verify a download](../README.md#verify-a-download). Expected: `Verified OK`, and exit code 0 from `gh attestation verify`.
 - **If that fails:** go to [the release workflow failed](#the-release-workflow-failed).
 - **Escalate to:** the maintainer.
 
@@ -107,7 +109,7 @@ The answer was not what hevycli expects. Either Hevy changed its API, or somethi
 
 ### macOS stops hevycli after a Homebrew installation
 
-The binary is not signed. The cask removes the quarantine flag, but an installation from v0.4.0 or older, or by hand, does not.
+The binary has no Apple signature. The cask removes the quarantine flag, but an installation from v0.4.0 or older, or by hand, does not.
 
 - **Action:** `xattr -d com.apple.quarantine "$(which hevycli)"`
 - **Expected result:** `hevycli version` prints the version.
@@ -117,11 +119,14 @@ The binary is not signed. The cask removes the quarantine flag, but an installat
 
 - **Action:** read the failed step with `gh run view --repo obay/hevycli --log-failed <run-id>`.
 
-| Failed step                              | Cause                                                         | What to do                                                                                         |
-| ---------------------------------------- | ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| Take the release notes from CHANGELOG.md | No section for the tag, or an empty one. Nothing is public    | Add the section through a pull request, then release it as the next version                        |
-| Get a token for the tap and the bucket   | The GitHub App's key or its access is gone. Nothing is public | Repair the App or the two secrets, then run the workflow again                                     |
-| Run GoReleaser                           | Look at the log. The GitHub release may already be public     | If the release exists but the tap or the bucket does not have it, escalate before you run it again |
+| Failed step                              | Cause                                                                                                           | What to do                                                                                         |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| govulncheck                              | The Go in `.go-version` or a dependency has a known vulnerability that hevycli is exposed to. Nothing is public | Update it through a pull request, then release it as the next version                              |
+| Take the release notes from CHANGELOG.md | No section for the tag, or an empty one. Nothing is public                                                      | Add the section through a pull request, then release it as the next version                        |
+| Get a token for the tap and the bucket   | The GitHub App's key or its access is gone. Nothing is public                                                   | Repair the App or the two secrets, then run the workflow again                                     |
+| Run GoReleaser, at `signing artifacts`   | Sigstore did not answer or refused the workflow's identity. Nothing is public                                   | Check [Sigstore's status](https://status.sigstore.dev/), then run the workflow again               |
+| Run GoReleaser, later                    | Look at the log. The GitHub release may already be public                                                       | If the release exists but the tap or the bucket does not have it, escalate before you run it again |
+| Attest the provenance                    | The release is public and signed, but has no provenance                                                         | Do not run the workflow again: it would build and publish a second time. Escalate                  |
 
 - **Never** move or reuse the tag.
 - **Escalate to:** the maintainer.

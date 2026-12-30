@@ -10,7 +10,7 @@ How a change gets into hevycli, from the first edit to a release. What GitHub an
 
 ## Prerequisites
 
-You need Git, Go, Node.js (for the document checks) and, for `make package` only, GoReleaser. No Hevy account is needed to build or test. [Onboarding](docs/onboarding.md) has the steps from a clean machine.
+You need Git, Go, Node.js (for the document checks) and, for `make package` only, GoReleaser and Syft. No Hevy account is needed to build or test. [Onboarding](docs/onboarding.md) has the steps from a clean machine.
 
 ## Work records and branches
 
@@ -136,7 +136,7 @@ HEVYCLI_API_KEY=<key> make e2e-live REPO=/path/to/checkout   # another checkout,
 
 Only the maintainer, or a session the maintainer asked to, publishes a release.
 
-1. Add a section for the version to `CHANGELOG.md`, with the tag and the date as its heading, such as `## v1.0.0 - 2027-01-31`, through a pull request.
+1. Through a pull request, add a section for the version to `CHANGELOG.md`, with the tag and the date as its heading, such as `## v1.0.0 - 2027-01-31`. Set `.go-version` to the [latest Go](https://go.dev/dl/) if it is older: the release is built with exactly that version, and stops when it has a known vulnerability that hevycli is exposed to.
 2. Run `make e2e-live` on the commit to be released, as described under [Live read-only tests](#live-read-only-tests).
 3. Tag that commit and push the tag:
 
@@ -145,8 +145,10 @@ Only the maintainer, or a session the maintainer asked to, publishes a release.
    git push origin v1.0.0
    ```
 
-4. The Release workflow builds the archives, publishes the GitHub release and updates the Homebrew tap and the Scoop bucket. It stops before it publishes anything if the changelog section is missing or empty.
+4. The Release workflow scans for known vulnerabilities, builds the archives with their dependency inventories, signs the checksums, publishes the GitHub release and updates the Homebrew tap and the Scoop bucket. Last, it attests the provenance. It stops before it publishes anything if the changelog section is missing or empty, or if the scan or the signature fails.
 5. Check the result as described in the [runbook](docs/runbook.md#release-verification).
+
+**Do not rename or move `.github/workflows/release.yaml`.** Its path is part of the identity that signs, and users check it: see [ADR-0002](docs/adr/0002-sign-releases-without-a-key.md).
 
 A pushed tag is never moved or reused. A mistake is corrected in a new version.
 

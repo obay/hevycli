@@ -20,6 +20,8 @@ Statuses: `draft`, `in-review`, `approved`, `implementing`, `delivered`, `cancel
 
 ## Index
 
-No design documents exist yet. The first one is listed here with its ID, title, status, date, requirements, decisions and link.
+| ID       | Title                                          | Status    | Date       | Requirements               | Decisions                                              |
+| -------- | ---------------------------------------------- | --------- | ---------- | -------------------------- | ------------------------------------------------------ |
+| TDD-0001 | [Signed releases](TDD-0001-signed-releases.md) | in-review | 2026-12-30 | None: a baseline exception | [ADR-0002](../adr/0002-sign-releases-without-a-key.md) |
 
 Work that is already planned is designed in the [build plan](../plan.md), with its scope and exit evidence for each increment. That file was written before this directory existed.

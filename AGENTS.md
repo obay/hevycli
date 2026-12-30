@@ -25,7 +25,7 @@ Run these, not something inferred from the build files. CI runs the same ones.
 | `make test`     | Runs every test, then those that compare text again with colour forced on                    |
 | `make lint`     | Runs golangci-lint, also on the live suite                                                   |
 | `make scan`     | Looks for secrets in every commit of the branch, and for known vulnerabilities that are used |
-| `make package`  | Builds the release archives in `dist/` without publishing. Needs GoReleaser                  |
+| `make package`  | Builds unsigned release archives in `dist/`, without publishing. Needs GoReleaser and Syft   |
 | `make smoke`    | Checks the archives in `dist/` and starts the one for this machine                           |
 | `make version`  | Prints the version, derived from the Git tag                                                 |
 | `make docs`     | Checks the documents: formatting, lint, required files, links, template markers              |
