@@ -9,8 +9,8 @@ on:
 permissions:
   contents: read
 
-# The ruleset of main requires test, lint and markdown by name: see
-# docs/policy/repository-policy.md before renaming a job.
+# The ruleset of main requires jobs by name: see
+# docs/policy/repository-policy.md before renaming one.
 jobs:
   test:
     runs-on: ubuntu-latest
