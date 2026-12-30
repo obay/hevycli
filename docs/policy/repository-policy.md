@@ -18,7 +18,7 @@ These fail when you run them. Nothing makes you run them before a push, but CI r
 | The required files exist, relative links and headings resolve, no template marker is left                 | `make docs`                  |
 | The commands in the product requirements match the program                                                | `make test`                  |
 | Every command is on the live suite's list, as allowed or as never run                                     | `make test`                  |
-| The packages match their checksums, and the one for this machine starts and reports its version           | `make package`, `make smoke` |
+| Packages match their checksums, have an SBOM and the right Go version, and this machine's one starts      | `make package`, `make smoke` |
 
 ## Enforced in the pipeline
 
@@ -35,7 +35,13 @@ CI runs on every pull request to `main` and on every push to it (`.github/workfl
 - **The required checks are matched by job name.** Renaming or removing a job in `ci.yaml` blocks every pull request until the ruleset is changed to match.
 - **`vulnerabilities` can fail without a fault in the change**, when a vulnerability is published. That is why it does not block. A failure still needs a task.
 
-The Release workflow runs on a pushed `v*` tag. It stops before it publishes anything when `CHANGELOG.md` has no section for the tag.
+The Release workflow runs on a pushed `v*` tag. It stops before it publishes anything when:
+
+- the code calls a function with a known vulnerability, checked with the Go version in `.go-version`, which builds the release;
+- `CHANGELOG.md` has no section for the tag; or
+- an archive gets no dependency inventory, or the checksums cannot be signed.
+
+Its actions are pinned to a commit, and GoReleaser, Syft and Cosign to a version. `make test` checks that. The provenance is attested after the release is published, so a failure there does not stop it.
 
 ## Enforced by the platform
 
@@ -52,7 +58,7 @@ The `main: required checks` ruleset applies to everyone, administrators too. `gh
 | Private vulnerability reports            | On, since 2026-12-28                                                                                                                     |
 | Dependency alerts                        | Off: exception E4                                                                                                                        |
 | `CODEOWNERS`                             | GitHub requests the review. It does not wait for it: exception E1                                                                        |
-| Token of the workflows                   | Read-only by default. Only the Release workflow can write, and it runs only for a tag                                                    |
+| Token of the workflows                   | Read-only by default. Only the publishing job of the Release workflow can write and sign, and it runs only for a tag                     |
 
 `gh api repos/obay/hevycli --jq '{allow_rebase_merge, allow_squash_merge, allow_merge_commit}'` shows the merge methods; only the first is `true`. An administrator can turn the others back on: do not, because step 4 of the [merge procedure](../../CONTRIBUTING.md#merge-procedure) depends on it.
 
@@ -81,10 +87,12 @@ Controls of the baseline that this repository does not meet. **None is approved 
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------- | ------- | ---------- |
 | E1  | An approved review is required before a merge, and the platform merges on a green gate                                                     | Only one account has access, and GitHub does not let it approve its own pull requests. The reviewer merges by hand | The [merge procedure](../../CONTRIBUTING.md#merge-procedure): a separate session reviews and names the commit it approved | HEV-652 | 2027-03-31 |
 | E2  | Business owner, technical owner and `CODEOWNERS` are durable groups                                                                        | The repository belongs to a personal account, which has no groups. Both owners are the same person                 | None for the case that the maintainer is unavailable. The code is public under the MIT license, so others can continue it | HEV-652 | 2027-03-31 |
-| E3  | Releases are signed and carry a dependency inventory (SBOM) and a provenance statement. The build is reproducible from recorded inputs     | Not built yet. The Go version of a release is "the latest" and is recorded only in the workflow log                | Archives have SHA-256 checksums, which Homebrew and Scoop check. The same commit and Go version give the same binaries    | HEV-653 | 2027-03-31 |
+| E3  | Releases are signed and carry a dependency inventory (SBOM) and a provenance statement                                                     | Built on 2026-12-30, but no published release has them yet. Only the next one can prove signature and provenance   | v0.4.2 and older have SHA-256 checksums. Snapshot builds proved the inventories, and the signing step with a test key     | HEV-653 | 2027-03-31 |
 | E4  | Every applicable check blocks, and dependencies are watched                                                                                | `package` is new, and branches without it would be blocked. The rest is not built                                  | `package` and `vulnerabilities` run on every pull request, and the reviewer sees them                                     | HEV-654 | 2027-03-31 |
 | E5  | `SECURITY.md` names supported versions and a response time                                                                                 | The maintainer has not decided them                                                                                | It says so openly, and the private channel works                                                                          | HEV-655 | 2027-01-29 |
 | E6  | Onboarding is verified by somebody without the maintainer's setup, the rollback is exercised, and the documents are attested every quarter | Nobody has done it yet                                                                                             | Both documents say so. CI repeats the build, tests, scan and packaging from a clean checkout                              | HEV-656 | 2027-03-31 |
+
+**E3 ends when the [release verification](../runbook.md#release-verification) of the next release passes.** The macOS and Windows programs have no Apple or Microsoft signature. The baseline asks for a signature on each artifact, which the signed checksums give, and does not name these two, so this is a known constraint and not an exception.
 
 ## Changing this page
 
