@@ -398,6 +398,7 @@ Nothing is vendored or generated, except `go.sum`. `dist/` and the file `hevycli
 - [Build plan](docs/plan.md): what gets built next
 - [Requirements](docs/prd/README.md), [designs](docs/tdd/README.md) and [decisions](docs/adr/README.md)
 - [Repository policy](docs/policy/repository-policy.md): what is enforced, and what is not
+- [Attestations](docs/policy/attestations.md): when the owner last said that the documents are true
 - [AGENTS.md](AGENTS.md): facts for automated contributors
 
 ### Release

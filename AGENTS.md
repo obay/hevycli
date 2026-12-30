@@ -49,6 +49,7 @@ Two more are for CI: `make scan-new-vulnerabilities` looks only for vulnerabilit
 | `scripts/doccheck/`     | The document check behind `make docs`                                                                    |
 | `scripts/mermaidcheck/` | The check of the Mermaid diagrams, also behind `make docs`, with its npm packages                        |
 | `scripts/newvulns/`     | The comparison behind `make scan-new-vulnerabilities`                                                    |
+| `scripts/attestation/`  | Says when the owner has to attest the documents again, for the Attestation workflow                      |
 | `scripts/codeowners.sh` | The check behind `make codeowners`                                                                       |
 | `scripts/smoke.sh`      | The check behind `make smoke`                                                                            |
 | `docs/`                 | [Architecture](docs/architecture.md), runbook, onboarding, policy and records                            |
