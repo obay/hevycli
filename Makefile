@@ -39,6 +39,13 @@ scan-secrets:
 scan-vulnerabilities:
 	$(GOVULNCHECK) ./...
 
+# Fails only for calls of vulnerable functions that the commit BASE does not
+# have. CI runs it on pull requests, where it blocks the merge.
+BASE ?= origin/main
+.PHONY: scan-new-vulnerabilities
+scan-new-vulnerabilities:
+	go run ./scripts/newvulns $(BASE) $(GOVULNCHECK) -format json ./...
+
 # The release archives, unpublished and unsigned, in dist/. Built with the Go
 # of a release, which Go downloads when another version is installed.
 .PHONY: package
