@@ -9,7 +9,24 @@ permissions:
   contents: write
 
 jobs:
+  # CI scans with the latest Go. A release is built with the one in
+  # .go-version, which gets old, so scan with that one before publishing.
+  vulnerabilities:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+
+      - name: Set up Go
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: .go-version
+
+      - name: govulncheck
+        run: make scan-vulnerabilities
+
   goreleaser:
+    needs: vulnerabilities
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -20,7 +37,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v7.1.0
         with:
-          go-version: stable
+          go-version-file: .go-version
 
       # Stops the release when CHANGELOG.md has no section for the tag. The
       # file is outside the checkout, because GoReleaser refuses a dirty one.

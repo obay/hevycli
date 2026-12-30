@@ -39,10 +39,11 @@ scan-secrets:
 scan-vulnerabilities:
 	$(GOVULNCHECK) ./...
 
-# The release archives, unpublished, in dist/.
+# The release archives, unpublished and unsigned, in dist/. Built with the Go
+# of a release, which Go downloads when another version is installed.
 .PHONY: package
 package:
-	$(GORELEASER) release --snapshot --clean
+	GOTOOLCHAIN=go$$(cat .go-version) $(GORELEASER) release --snapshot --clean --skip=sign
 
 .PHONY: smoke
 smoke:
