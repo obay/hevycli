@@ -372,7 +372,7 @@ make build
 | `make package`  | Builds unsigned archives and SBOMs. Needs [GoReleaser][goreleaser] and [Syft][syft] | Archives, SBOMs and `checksums.txt` in `dist/`              |
 | `make smoke`    | Checks these archives and starts the program from the one for this machine          | `smoke: hevycli_… is in order`                              |
 | `make version`  | Prints the version, derived from the Git tag                                        | Such as `0.4.2`, or `0.4.2-3-g2d8d2e8` after 3 more commits |
-| `make docs`     | Checks the documents. Needs Node.js                                                 | `0 issues` and `doccheck: … are in order`                   |
+| `make docs`     | Checks the documents. Needs Node.js                                                 | `0 issues`, and last `mermaidcheck: … diagrams parse`       |
 | `make e2e-live` | Compares hevycli with the real Hevy API, [only reading][live]                       | `PASS`                                                      |
 
 [goreleaser]: https://goreleaser.com/install/

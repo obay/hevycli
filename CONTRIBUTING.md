@@ -68,7 +68,7 @@ Maintenance, fixes and dependency updates need none, as long as they do none of 
 ## Style
 
 - **Go:** `gofmt`, and no findings from `make lint`.
-- **Markdown:** one line per paragraph, never wrapped by hand; aligned tables; a language on every code block; Mermaid for diagrams. `make docs` checks formatting and links. This command fixes the formatting:
+- **Markdown:** one line per paragraph, never wrapped by hand; aligned tables; a language on every code block; Mermaid for diagrams. `make docs` checks formatting, links and that the diagrams parse. This command fixes the formatting:
 
 ```bash
 npx --yes prettier@3.10.3 --prose-wrap never --print-width Infinity --write "**/*.md"
@@ -128,7 +128,7 @@ HEVYCLI_API_KEY=<key> make e2e-live REPO=/path/to/checkout   # another checkout,
 ## Dependencies and security
 
 - **Dependencies** are declared in `go.mod` and locked in `go.sum`. They come through the Go module proxy, checked against the Go checksum database. A new one needs a reason in the pull request, and the review checks it.
-- **Known vulnerabilities:** `make scan` fails when the code calls a vulnerable function. CI runs the same check on every pull request.
+- **Known vulnerabilities:** `make scan` fails when the code calls a vulnerable function. On a pull request CI fails only for calls that `main` does not have, and warns about the others: `make scan-new-vulnerabilities` does the same. If `make scan` fails for something your change did not add, say so in the pull request.
 - **Secrets:** `make scan` reads every commit of the branch. A made-up test value that looks like a key goes into `.gitleaksignore` with its fingerprint. A real one is revoked first and reported to the maintainer, because removing it from the branch does not make it secret again.
 - **A vulnerability in hevycli** is never reported in a discussion, an issue or a pull request. [SECURITY.md](SECURITY.md) has the private way.
 
