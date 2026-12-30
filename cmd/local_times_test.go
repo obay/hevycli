@@ -79,3 +79,54 @@ func TestWorkoutEventsPlainPrintsLocalTimes(t *testing.T) {
 		})
 	}
 }
+
+// HEV-23: the Date column of the workout list is the local day.
+func TestWorkoutListShowsLocalDates(t *testing.T) {
+	const reply = `{"page":1,"page_count":1,"workouts":[
+		{"id":"evening","title":"Legs","start_time":"2026-12-25T02:00:00Z","end_time":"2026-12-25T03:00:00Z"},
+		{"id":"morning","title":"Push","start_time":"2026-12-23T23:30:00Z","end_time":"2026-12-24T00:30:00Z"}]}`
+
+	for zone, want := range map[string][]string{
+		"Asia/Tokyo":          {"evening|Legs|2026-12-25|1h 0m|0", "morning|Push|2026-12-24|1h 0m|0"},
+		"America/Los_Angeles": {"evening|Legs|2026-12-24|1h 0m|0", "morning|Push|2026-12-23|1h 0m|0"},
+		"UTC":                 {"evening|Legs|2026-12-25|1h 0m|0", "morning|Push|2026-12-23|1h 0m|0"},
+	} {
+		t.Run(zone, func(t *testing.T) {
+			t.Parallel()
+			c := newCLI(t, newFakeAPI(t, respond(http.StatusOK, reply)).URL)
+			c.env = []string{"TZ=" + zone}
+
+			res := c.run("workout", "list", "-o", "plain")
+			require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+			assert.Subset(t, strings.Split(res.stdout, "\n"), want)
+
+			res = c.run("workout", "list", "-o", "table")
+			require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+			for _, row := range want {
+				cells := strings.Split(row, "|")
+				assert.Regexp(t, cells[0]+` .*\b`+cells[2]+`\b`, res.stdout)
+			}
+		})
+	}
+}
+
+// HEV-23: the Time column of the events table is local.
+func TestWorkoutEventsTableShowsLocalTimes(t *testing.T) {
+	for zone, want := range map[string][2]string{
+		"Asia/Tokyo":          {"2026-12-25 11:00:00", "2026-07-02 01:30:00"},
+		"America/Los_Angeles": {"2026-12-24 18:00:00", "2026-07-01 09:30:00"},
+		"UTC":                 {"2026-12-25 02:00:00", "2026-07-01 16:30:00"},
+	} {
+		t.Run(zone, func(t *testing.T) {
+			t.Parallel()
+			c := newCLI(t, newFakeAPI(t, respond(http.StatusOK, localTimesEvents)).URL)
+			c.env = []string{"TZ=" + zone}
+
+			res := c.run("workout", "events", "--all", "-o", "table")
+
+			require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+			assert.Regexp(t, `w1\b.*`+want[0], res.stdout)
+			assert.Regexp(t, `w2\b.*`+want[1], res.stdout)
+		})
+	}
+}
