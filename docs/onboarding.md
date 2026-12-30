@@ -19,13 +19,23 @@ Steps 2 to 7 need no Hevy account.
 | Git        | Any current one                                  | `git --version`        |
 | Go         | At least the one in `go.mod`; CI uses the latest | `go version`           |
 | Make       | Any                                              | `make --version`       |
-| Node.js    | A supported one, for `make docs`                 | `node --version`       |
+| Node.js    | 22 or later, for `make docs`                     | `node --version`       |
 | GoReleaser | 2.x, only for `make package` and `make smoke`    | `goreleaser --version` |
 
 On macOS with Homebrew:
 
 ```bash
 brew install go node goreleaser
+```
+
+On Ubuntu, take Go and Node.js from snap. The ones that `apt` installs on Ubuntu 24.04 are too old: `make docs` fails with Node.js 18.
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git make gcc
+sudo snap install go --classic
+sudo snap install node --classic
+sudo snap install goreleaser --classic
 ```
 
 `make test` uses Go's race detector, which needs a C compiler: Xcode's command line tools on macOS, `gcc` on Linux. The Makefile has not been tried on Windows.
@@ -94,6 +104,7 @@ This is practice. For a pull request, take an [open issue](https://github.com/ob
 | ------------------------------------------ | ---------------------------------------------- | -------------------------------------------------- |
 | `goreleaser: No such file or directory`    | GoReleaser is missing; only packaging needs it | Install it, or leave out `make package`            |
 | `make smoke` cannot enter `dist`           | There are no packages yet                      | Run `make package` first                           |
+| `SyntaxError` from `make docs`             | Node.js is older than 22                       | Install a newer one, as in step 2                  |
 | `Code style issues found` from `make docs` | A Markdown file is not formatted               | Run the format command in [CONTRIBUTING.md][style] |
 | `leaks found` from `make scan`             | A commit holds something that looks like a key | See [Dependencies and security][security]          |
 | `make e2e-live` skips and tests nothing    | `HEVYCLI_API_KEY` is not set                   | Nothing: you only need it for changes to API calls |
@@ -103,10 +114,16 @@ This is practice. For a pull request, take an [open issue](https://github.com/ob
 
 ## 8. Clean up
 
+This throws away the practice change of step 6, then the branch:
+
 ```bash
+git restore internal/output/units_test.go
 git switch main
 git branch -D first-change
+git status --short
 ```
+
+The last command prints nothing.
 
 ## 9. What to read next
 
