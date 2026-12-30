@@ -134,4 +134,7 @@ The last command prints nothing.
 
 ## Verification
 
-The maintainer's session ran steps 3 to 7 on 2026-12-28 in a fresh clone on macOS, on a machine that already had the tools. **Nobody without the maintainer's setup has followed this page yet.** That is exception E6 in the [repository policy](policy/repository-policy.md#exceptions).
+- **2026-12-30:** an AI session of the maintainer followed steps 2 to 8 word for word on a new Ubuntu 24.04 machine that had none of the maintainer's setup or credentials. The first pass found three defects. They are corrected here, and a second new machine then passed every step. The [evidence](policy/evidence/2026-12-30-onboarding-and-rollback.md#onboarding) says what was run.
+- **2026-12-28:** a session ran steps 3 to 7 in a fresh clone on macOS, on a machine that already had the tools.
+
+**Not tried:** the macOS commands of step 2 on a clean machine, a fork, and a run by a person who does not know the repository.

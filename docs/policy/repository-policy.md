@@ -37,6 +37,8 @@ CI runs on every pull request to `main` and on every push to it (`.github/workfl
 
 The Release workflow runs on a pushed `v*` tag. It stops before it publishes anything when `CHANGELOG.md` has no section for the tag.
 
+The Attestation workflow runs every Monday and opens an issue when the owner has to [attest the documents](attestations.md). It blocks nothing.
+
 ## Enforced by the platform
 
 The `main: required checks` ruleset applies to everyone, administrators too. `gh api repos/obay/hevycli/rules/branches/main` shows the rules in force.
@@ -52,7 +54,7 @@ The `main: required checks` ruleset applies to everyone, administrators too. `gh
 | Private vulnerability reports            | On, since 2026-12-28                                                                                                                     |
 | Dependency alerts                        | Off: exception E4                                                                                                                        |
 | `CODEOWNERS`                             | GitHub requests the review. It does not wait for it: exception E1                                                                        |
-| Token of the workflows                   | Read-only by default. Only the Release workflow can write, and it runs only for a tag                                                    |
+| Token of the workflows                   | Read-only by default. Release can write, only for a tag. Attestation can write issues, and nothing else                                  |
 
 `gh api repos/obay/hevycli --jq '{allow_rebase_merge, allow_squash_merge, allow_merge_commit}'` shows the merge methods; only the first is `true`. An administrator can turn the others back on: do not, because step 4 of the [merge procedure](../../CONTRIBUTING.md#merge-procedure) depends on it.
 
@@ -71,7 +73,7 @@ These hold because the people and sessions who work here follow them. The mainta
 | `CODEOWNERS` has no errors                                                  | Checked by hand: `gh api repos/obay/hevycli/codeowners/errors` | E4                |
 | A material change has its requirements, design or decision record           | The reviewer decides                                           | E1                |
 | Links to other sites work                                                   | They fail for reasons outside this repository                  | None planned      |
-| Documents are attested every quarter                                        | No reminder exists                                             | E6                |
+| Documents are attested every quarter                                        | A workflow reminds the owner, but nothing makes them do it     | E6                |
 
 ## Exceptions
 
@@ -84,7 +86,7 @@ Controls of the baseline that this repository does not meet. **None is approved 
 | E3  | Releases are signed and carry a dependency inventory (SBOM) and a provenance statement. The build is reproducible from recorded inputs     | Not built yet. The Go version of a release is "the latest" and is recorded only in the workflow log                | Archives have SHA-256 checksums, which Homebrew and Scoop check. The same commit and Go version give the same binaries    | HEV-653 | 2027-03-31 |
 | E4  | Every applicable check blocks, and dependencies are watched                                                                                | `package` is new, and branches without it would be blocked. The rest is not built                                  | `package` and `vulnerabilities` run on every pull request, and the reviewer sees them                                     | HEV-654 | 2027-03-31 |
 | E5  | `SECURITY.md` names supported versions and a response time                                                                                 | The maintainer has not decided them                                                                                | It says so openly, and the private channel works                                                                          | HEV-655 | 2027-01-29 |
-| E6  | Onboarding is verified by somebody without the maintainer's setup, the rollback is exercised, and the documents are attested every quarter | Nobody has done it yet                                                                                             | Both documents say so. CI repeats the build, tests, scan and packaging from a clean checkout                              | HEV-656 | 2027-03-31 |
+| E6  | Onboarding is verified by a person without the maintainer's own setup, the rollback was used for real, and the owner attests every quarter | An AI session did the run and a rehearsal; the reviewer decides if that is enough. No attestation yet              | [Evidence](evidence/2026-12-30-onboarding-and-rollback.md) of both, and a weekly check that opens an issue                | HEV-656 | 2027-03-31 |
 
 ## Changing this page
 
