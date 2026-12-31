@@ -15,6 +15,7 @@ import (
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/muesli/termenv"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/stretchr/testify/require"
 )
 
@@ -29,6 +30,10 @@ import (
 // flags in package variables, so each run needs its own process.
 const cliArgsEnv = "HEVYCLI_TEST_CLI_ARGS"
 
+// cliReadTOONEnv makes the re-run test binary read TOON files. hevycli itself does not
+// know it: TestMain is not part of the program.
+const cliReadTOONEnv = "HEVYCLI_TEST_READ_TOON"
+
 // TestMain turns colour off, here and in the re-run binary: the tests compare
 // plain text, and with CLICOLOR_FORCE set lipgloss would add escape sequences.
 func TestMain(m *testing.M) {
@@ -39,6 +44,7 @@ func TestMain(m *testing.M) {
 			panic(err)
 		}
 		os.Args = append(os.Args[:1], args...)
+		cmdutil.ReadTOON = os.Getenv(cliReadTOONEnv) != ""
 		Execute()
 		os.Exit(0)
 	}
