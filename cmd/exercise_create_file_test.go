@@ -136,3 +136,77 @@ func TestExerciseCreateSendsExerciseFromFile(t *testing.T) {
 		})
 	}
 }
+
+// An exercise without a type, equipment or muscle must not be sent with these empty. The
+// error names what is missing, as the key in the file and as the flag. A flag's default
+// does not fill the gap: it could be wrong, and the exercise stays for good.
+func TestExerciseCreateNamesMissingFields(t *testing.T) {
+	const (
+		typ       = `"exercise_type" (or --type)`
+		muscle    = `"muscle_group" (or --muscle)`
+		equipment = `"equipment_category" (or --equipment)`
+	)
+	tests := []struct {
+		name, content string
+		flags         []string
+		missing       []string
+		present       []string
+	}{
+		{"no type", `{"title":"Old","muscle_group":"chest","equipment_category":"none"}`, nil,
+			[]string{typ}, []string{muscle, equipment}},
+		{"no muscle", `{"title":"Old","exercise_type":"duration","equipment_category":"none"}`, nil,
+			[]string{muscle}, []string{typ, equipment}},
+		{"no equipment", `{"title":"Old","exercise_type":"duration","muscle_group":"chest"}`, nil,
+			[]string{equipment}, []string{typ, muscle}},
+		{"title only", `{"title":"Old"}`, nil, []string{typ, muscle, equipment}, nil},
+		{"null, empty and blank", `{"title":"Old","exercise_type":null,"muscle_group":"","equipment_category":" "}`, nil,
+			[]string{typ, muscle, equipment}, nil},
+		{"fields as exercise get prints them", `{"title":"Old","type":"duration","primary_muscle_group":"chest","equipment":"none"}`, nil,
+			[]string{typ, muscle, equipment}, nil},
+		{"title flag", `{"title":"Old"}`, []string{"--title", "New"}, []string{typ, muscle, equipment}, nil},
+		{"one flag of three", `{"title":"Old"}`, []string{"--type", "duration"}, []string{muscle, equipment}, []string{typ}},
+		{"empty flag over the file", fileExercise, []string{"--type", ""}, []string{typ}, []string{muscle, equipment}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			res, sent := runExerciseCreate(t, `{"exercise":`+tt.content+`}`, tt.flags...)
+
+			message := refusedMessage(t, res, sent)
+			assert.Contains(t, message, "nothing was sent")
+			for _, field := range tt.missing {
+				assert.Contains(t, message, field)
+			}
+			for _, field := range tt.present {
+				assert.NotContains(t, message, field)
+			}
+		})
+	}
+}
+
+// Flags can give what the file leaves out, also with the value that is their default.
+func TestExerciseCreateFillsFileFromFlags(t *testing.T) {
+	res, sent := runExerciseCreate(t, `{"exercise":{"title":"Old","other_muscles":["triceps"]}}`,
+		"--type", "weight_reps", "--muscle", "chest", "--equipment", "none")
+
+	assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+	require.Len(t, sent, 1)
+	assert.JSONEq(t, `{"exercise":{"title":"Old","exercise_type":"weight_reps","muscle_group":"chest",
+		"equipment_category":"none","other_muscles":["triceps"]}}`, sent[0])
+}
+
+// Without a file, the flags and their defaults make the exercise.
+func TestExerciseCreateFromFlagsAlone(t *testing.T) {
+	bodies := make(chan string, 10)
+	server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		body, _ := io.ReadAll(r.Body)
+		bodies <- string(body)
+		respond(http.StatusOK, `{"id":123}`)(w, r)
+	})
+
+	res := newCLI(t, server.URL).run("exercise", "create", "--title", "Fly", "--muscle", "chest")
+
+	assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+	require.Len(t, bodies, 1)
+	assert.JSONEq(t, `{"exercise":{"title":"Fly","exercise_type":"weight_reps","muscle_group":"chest",
+		"equipment_category":"none"}}`, <-bodies)
+}
