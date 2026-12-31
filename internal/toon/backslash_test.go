@@ -81,8 +81,7 @@ func TestBackslashGuardAgreesWithTheLibrary(t *testing.T) {
 			"l[1]:\n  - r[1" + mark + "]{a" + d + "b}:\n      " + text() + d + text() + "\n    b: " + text(),
 			"l[2:" + mark + "]{a" + d + "b}:\n  k: " + text() + d + text() + "\n  m: " + text() + d + text() + "\nb: " + text(),
 		}[random.IntN(9)]
-		// Not strict, so that a wrong number of rows does not hide a line from the test.
-		value, err := lib.Decode([]byte(document), lib.WithStrictMode(false))
+		value, err := lib.Decode([]byte(document))
 		if err != nil {
 			continue
 		}
