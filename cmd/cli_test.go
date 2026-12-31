@@ -68,7 +68,8 @@ type cli struct {
 	stdin string   // what the user types
 	env   []string // extra environment variables, as NAME=value
 
-	stdinFile *os.File // if set, standard input instead of stdin
+	stdinFile  *os.File // if set, standard input instead of stdin
+	stdoutFile *os.File // if set, standard output, and the result has none
 }
 
 type cliResult struct {
@@ -178,6 +179,9 @@ func (c *cli) start(args ...string) cliResult {
 		cmd.Stdin = c.stdinFile
 	}
 	cmd.Stdout = &stdout
+	if c.stdoutFile != nil {
+		cmd.Stdout = c.stdoutFile
+	}
 	cmd.Stderr = &stderr
 
 	err := cmd.Run()
