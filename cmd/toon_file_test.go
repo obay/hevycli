@@ -266,12 +266,12 @@ func TestTOONIsChecked(t *testing.T) {
 	const start = "title: Old\nstart_time: 2026-12-01T09:00:00Z\nend_time: 2026-12-01T10:00:00Z\nis_private: true\n"
 	const exercise = "exercises[1]:\n  - exercise_template_id: D04AC939\n"
 	tests := []struct{ kind, name, content, want string }{
-		{"routine", "title is a number", "title: 100\nexercises: []", `"title" is a number, but has to be text: put the value in quotes`},
+		{"routine", "title is a number", "title: 100\nexercises: []", `"title" is a number, but has to be text: put it in double quotes, such as "100"`},
 		{"routine", "title is a number, wrapped", "routine:\n  title: 100\n  exercises: []",
-			`"title" in "routine" is a number, but has to be text: put the value in quotes`},
+			`"title" in "routine" is a number, but has to be text: put it in double quotes, such as "100"`},
 		{"routine", "ID made of digits", "title: Old\nexercises[1]:\n  - exercise_template_id: 12345678\n    sets: []",
-			`"exercise_template_id" in item 1 of "exercises" is a number, but has to be text: put the value in quotes`},
-		{"routine", "ID like 1E5", "title: Old\nexercises[1]:\n  - exercise_template_id: 1E5\n    sets: []", `put the value in quotes`},
+			`"exercise_template_id" in item 1 of "exercises" is a number, but has to be text: put it in double quotes, such as "100"`},
+		{"routine", "ID like 1E5", "title: Old\nexercises[1]:\n  - exercise_template_id: 1E5\n    sets: []", `put it in double quotes, such as "100"`},
 		{"routine", "weight in quotes", "title: Old\n" + exercise + "    sets[2]{type,weight_kg}:\n      normal,60\n      normal,\"60\"",
 			`"weight_kg" in item 2 of "sets" in item 1 of "exercises" is text, but has to be a number`},
 		{"routine", "decimal reps", "title: Old\n" + exercise + "    sets[1]{type,reps}:\n      normal,8.5", `"reps" in item 1 of "sets"`},
@@ -298,7 +298,7 @@ func TestTOONIsChecked(t *testing.T) {
 		{"workout", "is_private in quotes", strings.Replace(start, "true", `"true"`, 1) + "exercises: []", `"is_private" is text, but has to be true or false`},
 
 		{"exercise", "alone", "title: Old\nexercise_type: duration", `the file has no "exercise" key`},
-		{"exercise", "title is a number", "exercise:\n  title: 21", `"title" in "exercise" is a number, but has to be text: put the value in quotes`},
+		{"exercise", "title is a number", "exercise:\n  title: 21", `"title" in "exercise" is a number, but has to be text: put it in double quotes, such as "100"`},
 	}
 	for _, tt := range tests {
 		commands := [][]string{{"create"}}
