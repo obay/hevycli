@@ -2,6 +2,12 @@
 
 Changes that people and scripts using hevycli need to know about, by version and release date (UTC). The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
+## Unreleased
+
+### Changes scripts may notice
+
+- **`create` and `update` for workouts and routines stop when the file holds no workout or routine.** They send nothing, and end with exit code 1 and `INVALID_INPUT`. The error says how to correct the file: the record must be inside the outer key `"workout"` or `"routine"`. This concerns a file without that key, such as the output of `routine get -o json` saved as it is, a file where the key is `null` or empty, and a workout file given to a routine command, or the other way round. Before, `routine create`, `routine update` and `workout create` accepted such a file when `--title` was given: its content was not sent, Hevy got the new title without any exercises, and the command reported success. **What to check:** if you used `--title` with such a file, look at that routine or workout in Hevy. A file with the outer key works as before.
+
 ## v0.5.0 - 2026-12-31
 
 **This version can break scripts.** Commands that needed a person at the terminal are removed, some dates and times in text output are now local, `routine get` prints more fields, and a file whose notes disagree is refused. JSON output keeps its fields and times and gains `pinned_notes`. Each item under "Breaking changes" says what to change.
