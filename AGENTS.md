@@ -44,6 +44,7 @@ Two more are for CI: `make scan-new-vulnerabilities` looks only for vulnerabilit
 | `internal/cmdutil/`     | What commands share: loading the configuration, making the client, paging, checking IDs and titles       |
 | `internal/config/`      | The config file and the `HEVYCLI_*` variables                                                            |
 | `internal/output/`      | JSON, table and plain output, units, and removing control characters from stored text                    |
+| `internal/toon/`        | TOON to JSON and back, the only user of the TOON library. Switched off for now: [plan](docs/plan.md)     |
 | `e2e/`                  | The live, read-only test suite. `e2e/guard.go` lists every command and says which ones the suite may run |
 | `scripts/releasenotes/` | Takes a version's section out of `CHANGELOG.md` for the release                                          |
 | `scripts/doccheck/`     | The document check behind `make docs`                                                                    |
