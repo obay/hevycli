@@ -53,7 +53,9 @@ In detail:
 - **Short lists, counts, next steps, error codes and exit codes hold in every format.** They are about what is said, not how it is written.
 - **Errors go to stdout in `axi` and `json`, and to stderr in the human view.** A program then reads one stream. A person's shell keeps working as it does.
 - **Long text is never cut, in any format,** although AXI cuts it. A shortened note that is sent back is saved shortened.
-- **A person gets every field from `get`, and from a list with `--full`.** The human view may add, order and label. It may not leave out, cut, or round a stored value.
+- **A person gets every field from `get`, and from a list with `--full`.** The human view may add, order and label. It may not leave out, cut, or round a stored value. The [build plan](../plan.md#the-three-formats) names the few things that need `--verbose`.
+- **`--quiet` removes the next steps in every format,** and in the human view also the line with counts and pages. In `axi` and `json` those are fields and stay.
+- **`axi` stays switched off until it is equal.** A release made before that refuses it as an unknown value.
 - **`table` stays the name of the human view, and the default.** `plain` stays exactly as it is and gains nothing. It is not one of the three, because fixed fields in fixed places are what it is for.
 
 The rules, the fields of the short lists and the exit evidence are in the [build plan](../plan.md#the-three-formats).
@@ -65,12 +67,12 @@ The rules, the fields of the short lists and the exit evidence are in the [build
 - Bad, because an agent that sets nothing gets the human view. It holds all the data, but it is longer and is not meant for parsing. The help has to tell the agent, and the agent skill in the plan will.
 - Bad, because every command is built, documented and tested in three formats, for good.
 - Bad, because JSON errors move from stderr to stdout, and JSON lists become short. Scripts that rely on either break once.
-- Bad, because the human view gets longer: more columns, whole titles, next steps. `--quiet` removes only the last.
+- Bad, because the human view gets longer: more columns, whole titles, next steps. `--quiet` removes the count line, as today, and the next steps.
 - Neutral, because `plain` remains as a fourth value that has less than the others. The help says so.
 
 ### Confirmation
 
-A test walks the command tree and runs every command in the three formats, with a result, an empty result, several pages and an error. It reads the TOON back and compares it with the JSON, and it looks for every JSON value in the human view. A command without a case fails it. This is the exit evidence of [increment 3](../plan.md#increment-3-agent-contract). Until that increment is built, this record describes a decision, not the program.
+A test walks the command tree and runs every command in the three formats, with a result, an empty result, several pages and an error. It reads the TOON back and compares it with the JSON. It looks for every JSON field in the human view, label and value together, and for anything in the human view that the JSON lacks. A command without a case fails it. This is the exit evidence of [increment 3](../plan.md#increment-3-agent-contract). Until that increment is built, this record describes a decision, not the program.
 
 ## Pros and cons of the options
 

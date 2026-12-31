@@ -36,11 +36,15 @@ Which code writes and reads it?
 
 Chosen option: **`toon-go`, version 1.0.1**, because it is the only one of the two libraries that also reads TOON, it comes from the organisation that owns the specification, and it passed everything below.
 
-Three rules go with it:
+Five rules go with it:
 
 - **One package of hevycli imports it.** Replacing it is then a change in one place.
 - **TOON is always made from JSON, and turned into JSON when read.** hevycli's types never go to the library directly. It refuses hevycli's set type (`toon: unsupported value of type api.SetType`), and it writes a time that Hevy did not send as year 1 instead of leaving it out. Through JSON, both formats also have the same fields by construction.
+- **The JSON is turned into the library's ordered object, `toon.Object`, field by field.** The library sorts the fields of a Go map by name when it writes, which would lose the order.
+- **Whole numbers beyond 2^53 − 1 are an error, in both directions.** The library holds every number as a `float64` and changes larger ones without an error: a `folder_id` of 123456789012345678 came out as 123456789012345680.
 - **It reads in strict mode, which is its default.** A list with a wrong number of rows and a field that appears twice are then errors.
+
+Strict mode does not notice a file that was cut off, so [the build plan](../plan.md#input-files) adds an end mark: the last line of a TOON file has to be `end_of: routine`, or the name of the other record. Requiring only the fields that must be there was tried and is not enough, as the next table shows.
 
 ### What was checked
 
@@ -55,7 +59,17 @@ On 2026-12-31, in a scratch copy of hevycli at `22f0e04` that is not kept:
 | A routine with `null`, an empty list, half-empty rep ranges, a title `100` and exercise IDs such as `12345678`, as an update request | The same bytes as from JSON                 |
 | A list with a row missing, a field given twice, an ID or title without its quotes                                                    | Each an error, nothing guessed              |
 
-Two results need care when it is built. An empty file reads as an empty record without an error, and so can broken JSON read as TOON. The [rules for input files](../plan.md#input-files) cover both.
+**Cut files,** tested on 2026-12-31 with a prototype of these rules on top of the fix for HEV-691 (`94a52aa`). A routine of 36 lines and a workout of 38, each alone and wrapped, were cut after every line and given to `routine update` or `workout update`. A local fake server counted the requests, which were the same alone and wrapped:
+
+| Rules                                     | Different incomplete routines sent | Different incomplete workouts sent |
+| ----------------------------------------- | ---------------------------------- | ---------------------------------- |
+| Strict mode only                          | 10                                 | 5                                  |
+| And the required fields (K21 in the plan) | 4                                  | 1                                  |
+| And the end mark                          | **0**                              | **0**                              |
+
+With all rules, the reading code also refused a cut after every single byte, up to the final line break. In the second row the last set was sent without its weight, reps or rep range.
+
+Two more results need care when it is built. An empty file reads as an empty record without an error, and so can broken JSON read as TOON. The [rules for input files](../plan.md#input-files) cover both.
 
 ### Consequences
 
@@ -63,12 +77,14 @@ Two results need care when it is built. An empty file reads as an empty record w
 - Good, because the licence is MIT, as hevycli's is, and the library brings no other dependency. The program grows by 134 kB, 1.1 per cent.
 - Bad, because the library is young: its first release was on 2026-10-02 and version 1.0 on 2026-10-08. An update is reviewed like any dependency, and hevycli's round-trip tests have to pass.
 - Bad, because reading a list header with very deep nesting takes quadratic time ([issue 33](https://github.com/toon-format/toon-go/issues/33)). hevycli reads only a file that its user gives it, so nobody else can use this.
-- Bad, because TOON has no end mark. Counts and columns show missing rows, but a file cut inside its very last value is read as complete. JSON notices that.
+- Bad, because TOON has no end mark of its own. Ours is an extra line that a file written by hand needs, and that other TOON tools read as a field named `end_of`.
+- Bad, because reading gives Go maps, which have no order. hevycli does not need the order of a file, but a test of the order in its output has to look at the text.
+- Bad, because `axi` cannot show a whole number beyond 2^53 − 1, which `json` can. Hevy's IDs are far smaller today.
 - Neutral, because TOON is not always shorter. A made-up workout of 6 exercises takes 2,236 bytes, against 4,188 as hevycli prints JSON today and 2,194 as JSON without spaces. A short list of 10 workouts takes 1,058, against 2,207 and 1,615. It gains most where all rows have the same fields.
 
 ### Confirmation
 
-The round-trip test in the exit evidence of [increment 3](../plan.md#increment-3-agent-contract) sends each kind of record from `get` back through every command that takes a file, as TOON and as JSON, and compares the bytes a fake server receives. A test checks that only one package imports the library.
+The round-trip test in the exit evidence of [increment 3](../plan.md#increment-3-agent-contract) sends each kind of record from `get` back through every command that takes a file, as TOON and as JSON, and compares the bytes a fake server receives. Another cuts a file after every line and byte and expects that nothing is sent. A test checks that only one package imports the library.
 
 ## Pros and cons of the options
 
