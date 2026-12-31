@@ -324,7 +324,7 @@ The body is `{"routine": {...}}` [spec]. The schema marks no field as required.
 - **Response:** `200` with only `{"id": integer}` [spec]. Custom templates have UUIDs when read [live], so the integer is probably a mistake in the specification. hevycli accepts both: `internal/api/types.go:681`.
 - **Errors:** `400`; `403` `exceeds-custom-exercise-limit` on a free account with 7 [spec].
 - **hevycli:** `exercise create` with `--file`, or `--title`, `--type`, `--muscle`, `--equipment`.
-- **Partial:** `other_muscles` can only be given in a file (`cmd/exercise/create.go:61`). Values are not checked before sending.
+- **Partial:** `other_muscles` can only be given in a file (`cmd/exercise/create.go:61`). Values are not checked before sending; only a file without a type, equipment or muscle is refused.
 - **Agent use: low.** The file covers it.
 
 ### `GET /v1/exercise_templates/{exerciseTemplateId}`
