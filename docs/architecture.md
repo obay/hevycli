@@ -39,7 +39,7 @@ _What are the parts, and what does each one own?_
 ```mermaid
 flowchart TD
     M["main.go"] --> CMD["cmd: command tree, global flags, exit codes"]
-    CMD --> U["internal/cmdutil: setup, paging, input checks"]
+    CMD --> U["internal/cmdutil: setup, paging, input checks, view of a record"]
     CMD --> O["internal/output: JSON, table, plain, axi, units"]
     CMD --> API["internal/api: requests, retry, types, errors"]
     CMD --> CFG["internal/config: file and variables"]
