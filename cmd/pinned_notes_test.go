@@ -56,22 +56,23 @@ func sentExercise(t *testing.T, record string, args ...string) map[string]any {
 func TestPinnedNotesInFileAreSent(t *testing.T) {
 	tests := []struct {
 		name  string
+		notes string
 		field string
 		want  any // nil when pinned_notes must be left out
 	}{
-		{"several notes, in order", `"pinned_notes":[{"content":"Elbows tucked"},{"content":"Pause on the chest"}],`,
+		{"several notes, in order", "Elbows tucked\nPause on the chest", `"pinned_notes":[{"content":"Elbows tucked"},{"content":"Pause on the chest"}],`,
 			[]any{map[string]any{"content": "Elbows tucked"}, map[string]any{"content": "Pause on the chest"}}},
-		{"an empty list", `"pinned_notes":[],`, []any{}},
-		{"no pinned_notes", ``, nil},
+		{"an empty list", "", `"pinned_notes":[],`, []any{}},
+		{"no pinned_notes", "Old note", ``, nil},
 	}
 	for _, cmd := range pinnedNotesCommands {
 		for _, tt := range tests {
 			t.Run(cmd.name+"/"+tt.name, func(t *testing.T) {
-				file := inputFile(t, cmd.before+`{"exercise_template_id":"D04AC939","notes":"Old note",`+tt.field+`"sets":[]}]}}`)
+				file := inputFile(t, cmd.before+`{"exercise_template_id":"D04AC939","notes":`+quoteJSON(t, tt.notes)+`,`+tt.field+`"sets":[]}]}}`)
 
 				exercise := sentExercise(t, cmd.record, append(cmd.args, "--file", file)...)
 
-				assert.Equal(t, "Old note", exercise["notes"])
+				assert.Equal(t, tt.notes, exercise["notes"])
 				if tt.want == nil {
 					assert.NotContains(t, exercise, "pinned_notes")
 					return
