@@ -259,8 +259,12 @@ A short record has the names and nesting of the full one, without the long parts
 - **A workout or routine can stand alone or inside `workout` or `routine`.** `get` prints it alone. Wrapping JSON by hand takes two braces, but wrapping TOON means indenting every line. This builds on the fix for HEV-691, which stops a file without its outer name: such a file is now read as the record itself if it is one, and otherwise the errors of that fix stay. `exercise create` keeps the outer `exercise`, because its field names differ from those that `exercise get` prints.
 - **A record that stands alone must be of the right kind,** because a workout and a routine both have `title` and `exercises`. A workout command needs `start_time` and `end_time` in it and refuses `folder_id`. A routine command refuses `start_time`, `end_time`, `routine_id`, `description` and `is_private`. In TOON the end mark has to name the right kind as well.
 - **TOON is read strictly.** A list that holds more or fewer rows than it declares is an error, and so is a field given twice. An agent that adds a set corrects the number too.
-- **What TOON allows but somebody would not mean is an error** too, because it changes a text without a word. `notes: First\nSecond` without quotes would save a backslash and an `n`, and the second line of a text that was written on two lines would be dropped as an unknown field. So a backslash outside quotes, a field name that Hevy cannot have, such as one with a space, and a field given twice in other capitals stop the command. A line that starts with `#` is a comment in TOON and is not sent. A second line such as `Rest: 90` looks like a field, and only K19 stops it.
-- **A value of the wrong type is an error, never a guess.** TOON reads an unquoted `100` as a number, so a title of `100` needs quotes, and so does an exercise ID made of digits. The error names the field and says to put the value in quotes. It does not show names from the Go code.
+- **What TOON allows but somebody would not mean is an error** too, because it changes a text without a word. `notes: First\nSecond` without quotes would save a backslash and an `n`, and the second line of a text that was written on two lines would be dropped as an unknown field. So a backslash outside quotes, a field name that Hevy cannot have, such as one with a space, and a field given twice in other capitals stop the command.
+- **Needed before TOON input is switched on (HEV-706),** each with a test through the command line. The version that is switched off still loses or changes this without a word:
+  - **An unknown field in a TOON file is refused.** The second line of a text, such as `Rest: 90`, looks like one and is dropped. For TOON files, K19 therefore moves from increment 7 into the last part of this one. The read-only fields that `get` prints, such as `index` and `id`, and the end mark are accepted.
+  - **A line that starts with `#` after the first field is refused.** It is a comment in TOON and is not sent, but it can be the second line of a text, or what an agent writes for the exercises it left out. Comments before the first field are allowed.
+  - **A text in single quotes is refused,** because TOON keeps them as apostrophes. The library writes a text that really has them without double quotes, so the output has to add those.
+- **A value of the wrong type is an error, never a guess.** TOON reads an unquoted `100` as a number, so a title of `100` needs quotes, and so does an exercise ID made of digits. The error names the field and says to put the value in double quotes, and shows them: with single quotes, the title would get apostrophes. It does not show names from the Go code.
 - **A whole number beyond 2^53 − 1 in a TOON file is an error** that names the field and says to use JSON.
 - **The human view cannot be sent back.** The help of each command with `--file` says to start from `get` with `-o axi` or `-o json`.
 - **The library** is `github.com/toon-format/toon-go`; [ADR-0004](adr/0004-read-and-write-toon-with-toon-go.md) has the reasons, its limits and the proof.
@@ -457,7 +461,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
 - **One increment, one release, several pull requests.** Split into two increments, it would either release a format that is not equal yet or break scripts twice. The order inside it keeps `main` fit for release, in case a fix cannot wait:
   1. K21, on its own. Built for JSON files ahead of the rest (HEV-695). It makes some files an error, as the fix for HEV-691 does. A release that contains it says so.
   2. What only adds: the shared output code, the complete human view, help and next steps, and `axi` and TOON input, **both switched off**.
-  3. Last and together: short lists, errors on stdout, the new error and exit codes, and `axi` and TOON input switched on.
+  3. Last and together: short lists, errors on stdout, the new error and exit codes, HEV-706, and `axi` and TOON input switched on.
 - **Switched off means refused.** Until the last pull request, `axi` is an unknown value for `--output`, `HEVYCLI_OUTPUT_FORMAT` and `config set`, a TOON file is an error, and help and documents mention neither. Only the tests build hevycli with both on. So no release can contain an `axi` that is not equal yet and changes later.
 - **Exit evidence:**
   - Test method: **one table-driven test walks the whole command tree and runs every command in all three formats** against a fake server: a result, an empty result, a list with more pages, a list with `--full`, and an error. A command without a case fails the test, so one added later cannot leave a format out.
@@ -477,7 +481,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - An agent that is given only the binary and `--json-help` finds the last workout and one exercise's ID without a failed command, once with `axi` and once with `json`.
   - `make e2e-live` passes, with the suite adapted to the new output. It compares all three formats with the API.
   - The AXI checklist is filled in on the pull request, with only the deviations named in this plan.
-- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Under way. Built, for JSON files: K21 (HEV-695), and `--file -` and records without their outer name from E12 (HEV-690). Built and switched off: TOON files with their end mark. It is not in v0.5.0 and comes in a later breaking release.
+- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Under way. Built, for JSON files: K21 (HEV-695), and `--file -` and records without their outer name from E12 (HEV-690). Built and switched off: TOON files with their end mark; HEV-706 is needed before they are switched on. It is not in v0.5.0 and comes in a later breaking release.
 
 ### Increment 4: Complete the existing reads
 
@@ -583,7 +587,7 @@ Every requirement appears here. Where one is split, the increment that finishes 
 | K16 `folder create`                                 | **3**                                               |
 | K17 `exercise search`                               | **3**                                               |
 | K18 `stats`                                         | **3**                                               |
-| K19 unknown fields refused                          | **7**                                               |
+| K19 unknown fields refused                          | **7**; for TOON files **3** (HEV-706)               |
 | K20 notes that disagree                             | **1**                                               |
 | K21 incomplete records refused                      | **3**; built for JSON before it (HEV-695)           |
 | N1 `workout image add`                              | **9**                                               |
