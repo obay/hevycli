@@ -9,7 +9,7 @@ import (
 )
 
 // recordKinds are the records that hevycli writes with ParseRecord. Each is also the
-// outer key of its file. withArticle is the kind in a sentence, and example shows the
+// outer key of its file, which a routine or workout can leave out. withArticle is the kind in a sentence, and example shows the
 // fields in the advice of an error.
 var recordKinds = []struct{ kind, withArticle, example string }{
 	{"routine", "a routine", `"title": "...", "exercises": [...]`},
@@ -19,13 +19,24 @@ var recordKinds = []struct{ kind, withArticle, example string }{
 
 // ParseRecord reads data, the content of a file, into req, a pointer to the request.
 // record points to the struct in req that is behind the file's outer key, and kind, one
-// of recordKinds, is that key.
+// of recordKinds, is that key. A routine or workout can also stand alone, without the
+// outer key, as get prints it; see standsAlone.
 //
 // It refuses a file from which nothing was read into record. Flags such as --title could
 // otherwise make the request complete, and the file's content would be lost.
 //
 // It also refuses a routine or workout that is not whole; see checkWhole.
 func ParseRecord(kind string, data []byte, req, record any) error {
+	if fields := standsAlone(kind, data); fields != nil {
+		if err := json.Unmarshal(data, record); err != nil {
+			return InvalidInputf("failed to parse JSON: %w", err)
+		}
+		if err := checkKind(kind, fields, record); err != nil {
+			return err
+		}
+		return checkWhole(kind, record)
+	}
+
 	err := json.Unmarshal(data, req)
 	// Whether something was read decides, not which keys the file has: encoding/json
 	// also accepts a key in other capitals, and such a file is fine.
@@ -42,10 +53,80 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 		}
 	}
 	if problem := noRecord(kind, withArticle, data, err != nil); problem != "" {
-		return InvalidInputf(`%s; nothing was sent. The %s must be inside the outer key "%s": {"%s": {%s}}`,
-			problem, kind, kind, kind, example)
+		if kind == "exercise" {
+			return InvalidInputf(`%s; nothing was sent. The exercise must be inside the outer key "exercise": {"exercise": {%s}}`,
+				problem, example)
+		}
+		return InvalidInputf(`%s; nothing was sent. The %s can be as "hevycli %s get" prints it with -o json, or inside the outer key "%s": {"%s": {%s}}`,
+			problem, kind, kind, kind, kind, example)
 	}
 	return InvalidInputf("failed to parse JSON: %w", err)
+}
+
+// standsAlone returns the names of the fields in data, in lower case, when data is a
+// routine or workout without its outer key: an object with a title or exercises. It
+// returns nil when it is not, and always for an exercise: the fields that exercise create
+// sends have other names than those that exercise get prints.
+func standsAlone(kind string, data []byte) map[string]bool {
+	var file map[string]json.RawMessage
+	if kind == "exercise" || json.Unmarshal(data, &file) != nil {
+		return nil
+	}
+	fields := map[string]bool{}
+	for name, value := range file {
+		name = strings.ToLower(name) // encoding/json accepts any capitals
+		if name == kind {
+			return nil
+		}
+		for _, k := range recordKinds {
+			if name == k.kind && value[0] == '{' {
+				return nil // the outer key of another record
+			}
+		}
+		fields[name] = true
+	}
+	if !fields["title"] && !fields["exercises"] {
+		return nil
+	}
+	return fields
+}
+
+// checkKind refuses a record that stands alone and is of the other kind. A routine and a
+// workout both have a title and exercises, and no outer key says which one it is. fields
+// are the names in the file, and record is what was read from it.
+func checkKind(kind string, fields map[string]bool, record any) error {
+	other, foreign := "a workout", []string{"start_time", "end_time", "routine_id", "description", "is_private"}
+	if kind == "workout" {
+		other, foreign = "a routine", []string{"folder_id"}
+	}
+	for _, field := range foreign {
+		if fields[field] {
+			return InvalidInputf(`the file seems to hold %s, not a %s: it has "%s"; nothing was sent. If it is a %s, remove "%s" from the file`,
+				other, kind, field, kind, field)
+		}
+	}
+	if kind != "workout" {
+		return nil
+	}
+
+	sent, err := json.Marshal(record) // read back for the reason in checkWhole
+	if err != nil {
+		return err
+	}
+	var times struct {
+		Start string `json:"start_time"`
+		End   string `json:"end_time"`
+	}
+	if err := json.Unmarshal(sent, &times); err != nil {
+		return err
+	}
+	for _, field := range []struct{ name, value string }{{"start_time", times.Start}, {"end_time", times.End}} {
+		if strings.TrimSpace(field.value) == "" {
+			return InvalidInputf(`the workout has no "%s"; nothing was sent. Without the outer key "workout", the file needs "start_time" and "end_time", because it could be a routine otherwise`,
+				field.name)
+		}
+	}
+	return nil
 }
 
 // checkWhole refuses a routine or workout without its exercises, an exercise without its

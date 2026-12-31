@@ -36,6 +36,10 @@ The JSON file should contain the updated workout data in the following format:
 "is_private" is required. The Hevy API makes a workout public when it is
 omitted, and "workout get" does not return it, so set it explicitly.
 
+The file can also hold the workout alone, without the outer "workout" key, as
+"hevycli workout get <workout-id> -o json" prints it.
+It then needs "start_time" and "end_time", and "is_private" as above. A routine is refused.
+
 An exercise's "pinned_notes" is a list of its notes, in order:
   "pinned_notes": [{"content": "Elbows tucked"}, {"content": "Pause on the chest"}]
 Hevy then ignores the older "notes" field, which holds a single note. An empty
@@ -46,9 +50,9 @@ list removes the exercise's notes.
 nothing.
 
 Examples:
-  hevycli workout update <id> --file workout.json           # Update from JSON file
-  hevycli workout update <id> --file - < workout.json         # Read standard input
-  hevycli workout update <id> --file workout.json -o json   # Output as JSON`,
+  hevycli workout update <id> --file workout.json          # Update from JSON file
+  hevycli workout update <id> --file - < workout.json      # Read standard input
+  hevycli workout update <id> --file workout.json -o json  # Output as JSON`,
 	Args: cmdutil.RequireArgs(1, "<workout-id>"),
 	RunE: runUpdate,
 }
