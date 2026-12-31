@@ -16,9 +16,13 @@ Please include the version (`hevycli version`), your operating system, what happ
 2. The maintainer says in the report whether it is accepted.
 3. An accepted problem is fixed, and the fix is published in a new version.
 4. The new version's section in [CHANGELOG.md](CHANGELOG.md) names it under "Security", without details that would help an attacker against older versions.
-5. The report is closed, and a GitHub advisory can be published from it.
+5. A GitHub security advisory is published for the fixed problem.
 
 The 7 days are for the first answer. No date is promised for a fix.
+
+## Publishing the details
+
+**If you report a problem, you may publish it once a fix is released, or 90 days after your report at the latest**, also when there is no fix by then. Until then, please keep it private.
 
 ## Supported versions
 
@@ -38,10 +42,6 @@ CI checks on every pull request whether the change makes hevycli call code with 
 
 The maintainer, [@obay](https://github.com/obay), is the only security contact. There is no security team behind the project.
 
-## Open items
-
-The maintainer owns this one. It is exception E5 in the [repository policy](docs/policy/repository-policy.md#exceptions).
-
-- When a reporter may publish the details of a vulnerability, and whether every fixed one gets a GitHub advisory.
+## Review of this policy
 
 This file is reviewed at least once a year, and whenever one of the facts above changes. Last reviewed: 2026-12-30.
