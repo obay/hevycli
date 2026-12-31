@@ -210,3 +210,33 @@ func TestExerciseCreateFromFlagsAlone(t *testing.T) {
 	assert.JSONEq(t, `{"exercise":{"title":"Fly","exercise_type":"weight_reps","muscle_group":"chest",
 		"equipment_category":"none"}}`, <-bodies)
 }
+
+// An empty flag, such as --type "$UNSET", must not be sent as an empty value: the exercise
+// cannot be deleted through the API. The error names each flag that is empty.
+func TestExerciseCreateStopsOnEmptyFlag(t *testing.T) {
+	tests := []struct {
+		name  string
+		flags []string
+		want  string
+	}{
+		{"type", []string{"--muscle", "chest", "--type", ""}, "--type cannot be empty"},
+		{"blank type", []string{"--muscle", "chest", "--type", " \t"}, "--type cannot be empty"},
+		{"equipment", []string{"--muscle", "chest", "--equipment", ""}, "--equipment cannot be empty"},
+		{"blank muscle", []string{"--muscle", "  "}, "--muscle cannot be empty"},
+		{"all blank", []string{"--muscle", " ", "--type", "", "--equipment", ""},
+			"--type cannot be empty, --muscle cannot be empty, --equipment cannot be empty"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var sent []string // the CLI has ended before this is read
+			server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+				sent = append(sent, r.Method)
+				respond(http.StatusOK, `{"id":123}`)(w, r)
+			})
+
+			res := newCLI(t, server.URL).run(append([]string{"exercise", "create", "--title", "Fly", "-o", "json"}, tt.flags...)...)
+
+			assert.Equal(t, tt.want+"; nothing was sent", refusedMessage(t, res, sent))
+		})
+	}
+}
