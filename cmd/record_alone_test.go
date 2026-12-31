@@ -85,6 +85,32 @@ func TestRecordAloneOfTheWrongKindIsRefused(t *testing.T) {
 	}
 }
 
+// The outer key of another record says what the file holds, also when fields beside it
+// would make a record that stands alone. Sending those would lose what is behind the key.
+func TestOuterKeyOfAnotherRecordDecides(t *testing.T) {
+	for _, rec := range fileRecords {
+		others := map[string]string{
+			rec.other:                  "a " + rec.other,
+			strings.ToUpper(rec.other): "a " + rec.other,
+			"exercise":                 "an exercise",
+		}
+		for key, holds := range others {
+			content := strings.Replace(rec.fields, `{`, `{"`+key+`":{"title":"Kept"},`, 1)
+			for _, write := range writes {
+				for _, flags := range overrides(rec.kind, write.args[0]) {
+					name := strings.Join(append([]string{rec.kind, write.args[0]}, flags...), " ")
+					t.Run(name+"/"+key, func(t *testing.T) {
+						res, sent := runWrite(t, rec.kind, write.args, content, flags...)
+
+						assert.Contains(t, refusedMessage(t, res, sent),
+							"the file holds "+holds+", not a "+rec.kind+"; nothing was sent")
+					})
+				}
+			}
+		}
+	}
+}
+
 // The other checks of a file hold for a record that stands alone too.
 func TestRecordAloneIsChecked(t *testing.T) {
 	const workout = `"start_time":"2026-12-01T09:00:00Z","end_time":"2026-12-01T10:00:00Z","is_private":true,`
