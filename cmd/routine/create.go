@@ -96,6 +96,9 @@ func runRoutineCreate(cmd *cobra.Command, args []string) error {
 	if err := json.Unmarshal(data, &req); err != nil {
 		return cmdutil.InvalidInputf("failed to parse JSON: %w", err)
 	}
+	if err := cmdutil.CheckRecord("routine", data, req.Routine); err != nil {
+		return err
+	}
 
 	// Override title if provided
 	if routineCreateTitle != "" {
