@@ -16,9 +16,11 @@ import (
 // check the configuration that signs it. scripts/smoke.sh checks the packages.
 
 type workflowStep struct {
-	Uses string            `yaml:"uses"`
-	Run  string            `yaml:"run"`
-	With map[string]string `yaml:"with"`
+	Name  string            `yaml:"name"`
+	Uses  string            `yaml:"uses"`
+	Run   string            `yaml:"run"`
+	Shell string            `yaml:"shell"`
+	With  map[string]string `yaml:"with"`
 }
 
 type workflowJob struct {
