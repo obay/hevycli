@@ -24,11 +24,11 @@ func TestVersionFlagPrintsSameAsVersionCommand(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.args, func(t *testing.T) {
 			c := newCLI(t, defaultURL)
-			want := c.run(strings.Fields(tt.sameAs)...)
+			want := c.start(strings.Fields(tt.sameAs)...)
 			require.Equal(t, 0, want.exitCode, "stderr: %s", want.stderr)
 			require.True(t, strings.HasPrefix(want.stdout, "hevycli "+Version+"\n"), "stdout: %s", want.stdout)
 
-			got := c.run(strings.Fields(tt.args)...)
+			got := c.start(strings.Fields(tt.args)...)
 
 			assert.Equal(t, 0, got.exitCode)
 			assert.Empty(t, got.stderr)

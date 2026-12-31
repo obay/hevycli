@@ -97,7 +97,7 @@ func TestExerciseCreateStopsWhenFileHasNoExercise(t *testing.T) {
 func TestExerciseCreateKeepsParserMessage(t *testing.T) {
 	for content, want := range map[string]string{
 		`{"exercise":{"title":"Old"`:  "unexpected end of JSON input",
-		`title: Old`:                  "invalid character",
+		`{title: Old}`:                "invalid character",
 		`{"exercise":{"title":5}}`:    "title",
 		`{"exercise":` + fileExercise: "unexpected end of JSON input",
 	} {
