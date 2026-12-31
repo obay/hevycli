@@ -19,11 +19,13 @@ Statuses: `proposed`, `accepted`, `rejected`, `deprecated`, `superseded`.
 
 ## Index
 
-| ID       | Title                                                              | Status   | Date       |
-| -------- | ------------------------------------------------------------------ | -------- | ---------- |
-| ADR-0000 | [Record architecture decisions using MADR](0000-use-madr.md)       | accepted | 2026-12-28 |
-| ADR-0001 | [hevycli is not interactive](0001-hevycli-is-not-interactive.md)   | accepted | 2026-12-26 |
-| ADR-0002 | [Sign releases without a key](0002-sign-releases-without-a-key.md) | accepted | 2026-12-30 |
+| ID       | Title                                                                        | Status   | Date       |
+| -------- | ---------------------------------------------------------------------------- | -------- | ---------- |
+| ADR-0000 | [Record architecture decisions using MADR](0000-use-madr.md)                 | accepted | 2026-12-28 |
+| ADR-0001 | [hevycli is not interactive](0001-hevycli-is-not-interactive.md)             | accepted | 2026-12-26 |
+| ADR-0002 | [Sign releases without a key](0002-sign-releases-without-a-key.md)           | accepted | 2026-12-30 |
+| ADR-0003 | [Three equal output formats](0003-three-equal-output-formats.md)             | accepted | 2026-12-31 |
+| ADR-0004 | [Read and write TOON with toon-go](0004-read-and-write-toon-with-toon-go.md) | accepted | 2026-12-31 |
 
 ## Decisions without a record
 
