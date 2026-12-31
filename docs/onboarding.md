@@ -19,7 +19,7 @@ Steps 2 to 7 need no Hevy account.
 | Git        | Any current one                                  | `git --version`        |
 | Go         | At least the one in `go.mod`; CI uses the latest | `go version`           |
 | Make       | Any                                              | `make --version`       |
-| Node.js    | 22 or later, for `make docs`                     | `node --version`       |
+| Node.js    | The latest 22, 24 or 26, for `make docs`         | `node --version`       |
 | GoReleaser | 2.x, only for `make package` and `make smoke`    | `goreleaser --version` |
 | Syft       | 1.x, only for `make package`                     | `syft --version`       |
 
@@ -69,14 +69,14 @@ make scan
 make docs
 ```
 
-| Command             | Expected                                                                                       |
-| ------------------- | ---------------------------------------------------------------------------------------------- |
-| `make build`        | A file `hevycli`                                                                               |
-| `./hevycli version` | `hevycli`, then the last tag, the number of commits since, and the commit                      |
-| `make test`         | `ok` or `no test files` for every package, twice for those in `cmd`                            |
-| `make lint`         | `0 issues.`                                                                                    |
-| `make scan`         | `no leaks found`, then `No vulnerabilities found.`                                             |
-| `make docs`         | `Summary: 0 issues in 0 files`, then `required files, links and template markers are in order` |
+| Command             | Expected                                                                                           |
+| ------------------- | -------------------------------------------------------------------------------------------------- |
+| `make build`        | A file `hevycli`                                                                                   |
+| `./hevycli version` | `hevycli`, then the last tag, the number of commits since, and the commit                          |
+| `make test`         | `ok` or `no test files` for every package, twice for those in `cmd`                                |
+| `make lint`         | `0 issues.`                                                                                        |
+| `make scan`         | `no leaks found`, then `No vulnerabilities found.`                                                 |
+| `make docs`         | `0 issues in 0 files`, `required files, links and template markers are in order`, `diagrams parse` |
 
 The first run downloads the dependencies and the tools.
 
@@ -140,7 +140,7 @@ The last command prints nothing.
 
 ## Verification
 
-- **2026-12-30:** an AI session of the maintainer followed steps 2 to 8 word for word on a new Ubuntu 24.04 machine that had none of the maintainer's setup or credentials. The first pass found three defects. They are corrected here, and two more new machines then passed every step, the last one with Syft. The review decided that this does not meet the control, because the session knew the repository: see exception E6 in the [repository policy](policy/repository-policy.md#exceptions). The [evidence](policy/evidence/2026-12-30-onboarding-and-rollback.md#onboarding) says what was run.
+- **2026-12-30:** an AI session of the maintainer followed steps 2 to 8 word for word on a new Ubuntu 24.04 machine that had none of the maintainer's setup or credentials. The first pass found three defects. They are corrected here, and three more new machines then passed every step, the last one at commit `397a30c`. The review decided that this does not meet the control, because the session knew the repository: see exception E6 in the [repository policy](policy/repository-policy.md#exceptions). The [evidence](policy/evidence/2026-12-30-onboarding-and-rollback.md#onboarding) says what was run.
 - **2026-12-28:** a session ran steps 3 to 7 in a fresh clone on macOS, on a machine that already had the tools.
 
 **Not tried:** the macOS commands of step 2 on a clean machine, a fork, and a run by a person who does not know the repository.
