@@ -43,6 +43,10 @@ An exercise's "pinned_notes" is a list of its notes, in order:
 Hevy then ignores the older "notes" field, which holds a single note. An empty
 list removes the exercise's notes.
 
+"workout get" prints both fields. To change the notes, edit "pinned_notes" and remove
+"notes". When a file has both and their text differs, the update stops and sends
+nothing.
+
 Examples:
   hevycli workout update <id> --file workout.json           # Update from JSON file
   hevycli workout update <id> --file workout.json -o json   # Output as JSON`,
@@ -101,6 +105,12 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	req.Workout.Title, err = cmdutil.CleanTitle("workout", req.Workout.Title)
 	if err != nil {
 		return err
+	}
+
+	for i, e := range req.Workout.Exercises {
+		if err := cmdutil.CheckNotes(i, e.Notes, e.PinnedNotes); err != nil {
+			return err
+		}
 	}
 
 	// Update the workout
