@@ -33,8 +33,10 @@ func wrongType(value any, want reflect.Type, place string) string {
 		switch value := value.(type) {
 		case string:
 			return ""
-		case float64, bool:
-			return mistake("be text: put the value in quotes")
+		case float64:
+			return mistake(`be text: put it in double quotes, such as "100"`)
+		case bool:
+			return mistake(`be text: put it in double quotes, such as "true"`)
 		case map[string]any:
 			if len(value) == 0 { // what TOON reads when nothing follows the colon
 				return place + ` has no value, but has to be text: write "" for an empty text`

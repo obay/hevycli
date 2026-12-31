@@ -95,7 +95,7 @@ func ToJSON(data []byte) ([]byte, error) {
 		return nil, err
 	}
 	if line := unquotedBackslash(data); line > 0 {
-		return nil, fmt.Errorf(`line %d: a \ outside quotes is not read as a line break or another character; put the whole text in quotes, and write a \ that belongs to it as \\`, line)
+		return nil, fmt.Errorf(`line %d: a \ outside quotes is not read as a line break or another character; put the whole text in double quotes, such as "First\nSecond", and write a \ that belongs to it as \\`, line)
 	}
 	if err := check(value, ""); err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func check(value any, place string) error {
 	switch value := value.(type) {
 	case float64:
 		if math.Abs(value) > float64(maxWhole) {
-			return fmt.Errorf("%s is a number beyond %d, which TOON would change; if it is text, put it in quotes, otherwise use JSON",
+			return fmt.Errorf(`%s is a number beyond %d, which TOON would change; if it is text, put it in double quotes, such as "123", otherwise use JSON`,
 				place, maxWhole)
 		}
 	case []any:
@@ -124,7 +124,7 @@ func check(value any, place string) error {
 		seen := map[string]string{}
 		for _, name := range slices.Sorted(maps.Keys(value)) {
 			if !fieldName.MatchString(name) {
-				return fmt.Errorf(`%q is not the name of a field; a text with several lines goes on one line, in quotes, with \n for each line break`, name)
+				return fmt.Errorf(`%q is not the name of a field; a text with several lines goes on one line, in double quotes, such as "First\nSecond"`, name)
 			}
 			if first, ok := seen[strings.ToLower(name)]; ok {
 				return fmt.Errorf("%q and %q are the same field, given twice", first, name)
