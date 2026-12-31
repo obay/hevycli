@@ -18,9 +18,9 @@ func quoteJSON(t *testing.T, s string) string {
 	return string(b)
 }
 
-// updateCommands are the commands that replace a record with the one in a file, each
-// with the start of its file, up to the first exercise, and the API's reply to get.
-var updateCommands = []struct {
+// records are the records that hevycli writes from a file, each with the start of its
+// file, up to the first exercise, and the API's reply to get, create and update.
+var records = []struct {
 	kind   string
 	before string
 	reply  func(exercises string) string
@@ -35,9 +35,19 @@ var updateCommands = []struct {
 		}},
 }
 
+// writes are the ways to send a record from a file, each with its arguments and the
+// method of its request.
+var writes = []struct {
+	args   []string
+	method string
+}{
+	{[]string{"update", "x1"}, http.MethodPut},
+	{[]string{"create"}, http.MethodPost},
+}
+
 // The API ignores notes when pinned_notes is sent. So when the two disagree, an edit
-// made only to notes would be lost: update must stop, and send nothing.
-func TestUpdateStopsWhenNotesDisagree(t *testing.T) {
+// made only to notes would be lost: update and create must stop, and send nothing.
+func TestWriteStopsWhenNotesDisagree(t *testing.T) {
 	const two = `"pinned_notes":[{"content":"Elbows tucked"},{"content":"Pause on the chest"}]`
 	tests := []struct {
 		name   string
@@ -63,73 +73,82 @@ func TestUpdateStopsWhenNotesDisagree(t *testing.T) {
 		{"notes emptied", `"notes":"",` + two, false},
 		{"pinned_notes emptied", `"notes":"Elbows tucked","pinned_notes":[]`, false},
 	}
-	for _, cmd := range updateCommands {
-		for _, tt := range tests {
-			t.Run(cmd.kind+"/"+tt.name, func(t *testing.T) {
-				// The second exercise is the one that is checked, so its number is too.
-				file := inputFile(t, cmd.before+`{"exercise_template_id":"D04AC939","sets":[]},`+
-					`{"exercise_template_id":"79D0BB3A",`+tt.fields+`,"sets":[]}]}}`)
-				requests := make(chan string, 10)
-				server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
-					requests <- r.Method
-					respond(http.StatusOK, cmd.reply(""))(w, r)
+	for _, rec := range records {
+		for _, write := range writes {
+			for _, tt := range tests {
+				t.Run(rec.kind+" "+write.args[0]+"/"+tt.name, func(t *testing.T) {
+					// The second exercise is the one that is checked, so its number is too.
+					file := inputFile(t, rec.before+`{"exercise_template_id":"D04AC939","sets":[]},`+
+						`{"exercise_template_id":"79D0BB3A",`+tt.fields+`,"sets":[]}]}}`)
+					requests := make(chan string, 10)
+					server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+						requests <- r.Method
+						respond(http.StatusOK, rec.reply(""))(w, r)
+					})
+
+					args := append([]string{rec.kind}, write.args...)
+					res := newCLI(t, server.URL).run(append(args, "--file", file, "-o", "json")...)
+
+					if tt.agree {
+						assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+						if assert.Len(t, requests, 1) {
+							assert.Equal(t, write.method, <-requests)
+						}
+						return
+					}
+					assert.Empty(t, requests, "nothing may be sent")
+					assert.Equal(t, 1, res.exitCode)
+					assert.Empty(t, res.stdout)
+					assert.Contains(t, res.stderr, `"INVALID_INPUT"`)
+					for _, want := range []string{"exercise 2", "pinned_notes", "nothing was sent"} {
+						assert.Contains(t, res.stderr, want)
+					}
 				})
-
-				res := newCLI(t, server.URL).run(cmd.kind, "update", "x1", "--file", file, "-o", "json")
-
-				if tt.agree {
-					assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-					assert.Len(t, requests, 1)
-					return
-				}
-				assert.Empty(t, requests, "nothing may be sent")
-				assert.Equal(t, 1, res.exitCode)
-				assert.Empty(t, res.stdout)
-				assert.Contains(t, res.stderr, `"INVALID_INPUT"`)
-				for _, want := range []string{"exercise 2", "pinned_notes", "nothing was sent"} {
-					assert.Contains(t, res.stderr, want)
-				}
-			})
+			}
 		}
 	}
 }
 
-// The output of get, sent back with update: as it is, and with an edit that Hevy
-// would ignore.
-func TestGetEditNotesUpdate(t *testing.T) {
+// The output of get, sent back with update or as a new record with create: as it is,
+// and with an edit that Hevy would ignore.
+func TestGetEditNotesWrite(t *testing.T) {
 	const exercise = `{"index":0,"title":"Bench Press","exercise_template_id":"79D0BB3A",` +
 		`"notes":"Elbows tucked\nPause on the chest","pinned_notes":[` +
 		`{"id":"n1","content":"Elbows tucked","created_at":"2026-12-01T09:00:00Z"},` +
 		`{"id":"n2","content":"Pause on the chest","created_at":"2026-12-02T09:00:00Z"}],"sets":[]}`
-	for _, cmd := range updateCommands {
-		t.Run(cmd.kind, func(t *testing.T) {
-			var writes []string // the CLI has ended before this is read
-			server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
-				if r.Method != http.MethodGet {
-					writes = append(writes, r.Method)
+	for _, rec := range records {
+		for _, write := range writes {
+			t.Run(rec.kind+" "+write.args[0], func(t *testing.T) {
+				var sent []string // the CLI has ended before this is read
+				server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+					if r.Method != http.MethodGet {
+						sent = append(sent, r.Method)
+					}
+					respond(http.StatusOK, rec.reply(exercise))(w, r)
+				})
+				c := newCLI(t, server.URL)
+				got := c.run(rec.kind, "get", "x1", "-o", "json")
+				require.Equal(t, 0, got.exitCode, "stderr: %s", got.stderr)
+				record := strings.TrimSpace(got.stdout)
+				if rec.kind == "workout" {
+					// Required by update, not returned by get.
+					record = strings.Replace(record, "{", `{"is_private":true,`, 1)
 				}
-				respond(http.StatusOK, cmd.reply(exercise))(w, r)
+				file := `{"` + rec.kind + `":` + record + `}`
+				edited := strings.Replace(file, `"notes": "Elbows tucked`, `"notes": "Elbows flared`, 1)
+				require.NotEqual(t, file, edited)
+				args := append([]string{rec.kind}, write.args...)
+
+				res := c.run(append(args, "--file", inputFile(t, edited))...)
+				assert.Equal(t, 1, res.exitCode)
+				assert.Contains(t, res.stderr, "pinned_notes")
+				assert.Empty(t, sent, "nothing may be sent")
+
+				sent = nil
+				res = c.run(append(args, "--file", inputFile(t, file))...)
+				assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
+				assert.Equal(t, []string{write.method}, sent)
 			})
-			c := newCLI(t, server.URL)
-			got := c.run(cmd.kind, "get", "x1", "-o", "json")
-			require.Equal(t, 0, got.exitCode, "stderr: %s", got.stderr)
-			record := strings.TrimSpace(got.stdout)
-			if cmd.kind == "workout" {
-				// Required by update, not returned by get.
-				record = strings.Replace(record, "{", `{"is_private":true,`, 1)
-			}
-			file := `{"` + cmd.kind + `":` + record + `}`
-			edited := strings.Replace(file, `"notes": "Elbows tucked`, `"notes": "Elbows flared`, 1)
-			require.NotEqual(t, file, edited)
-
-			res := c.run(cmd.kind, "update", "x1", "--file", inputFile(t, edited))
-			assert.Equal(t, 1, res.exitCode)
-			assert.Contains(t, res.stderr, "pinned_notes")
-			assert.Empty(t, writes, "nothing may be sent")
-
-			res = c.run(cmd.kind, "update", "x1", "--file", inputFile(t, file))
-			assert.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-			assert.Equal(t, []string{http.MethodPut}, writes)
-		})
+		}
 	}
 }
