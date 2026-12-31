@@ -55,10 +55,10 @@ var axiRuns = map[string][]axiRun{
 		{"error", "", 429, `{}`},
 	},
 	"workout events": {
-		{"result", "", 200, axiPage("events", `{"type":"updated","workout":`+axiWorkout+`}`, `{"type":"deleted","id":"123","deleted_at":"2026-12-03T09:00:00Z"}`)},
+		{"result", "--page 1", 200, axiPage("events", `{"type":"updated","workout":`+axiWorkout+`}`, `{"type":"deleted","id":"123","deleted_at":"2026-12-03T09:00:00Z"}`)},
 		{"all", "--all", 200, axiPage("events", `{"type":"updated","workout":`+axiWorkout+`}`, `{"type":"deleted","id":"123","deleted_at":"2026-12-03T09:00:00Z"}`)},
-		{"empty", "", 200, axiPage("events")},
-		{"error", "", 500, `oops`},
+		{"empty", "--page 1", 200, axiPage("events")},
+		{"error", "--page 1", 500, `oops`},
 	},
 	"workout create": {
 		{"result", "--file FILE", 200, axiWorkout},
@@ -223,6 +223,9 @@ func TestAXIHasWhatJSONHas(t *testing.T) {
 				got := c.start(append(args, "-o", "axi")...)
 
 				assert.Equal(t, want.exitCode, got.exitCode)
+				if run.name == "result" {
+					assert.Zero(t, want.exitCode, want.stderr)
+				}
 				assert.Empty(t, got.stderr)
 				value := want.stdout
 				if want.exitCode != 0 {
