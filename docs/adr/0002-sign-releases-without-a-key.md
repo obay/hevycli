@@ -1,9 +1,9 @@
 ---
 adr-id: ADR-0002
-status: proposed
+status: accepted
 date: "2026-12-30"
 decision-makers:
-  - "The maintainer (@obay)"
+  - "The project manager, in a line of work that the maintainer (@obay) approved"
 consulted: []
 informed: []
 service-id: "github.com/obay/hevycli"
@@ -49,7 +49,7 @@ The provenance attestation uses the same identity.
 
 ### Confirmation
 
-`make test` fails when the release does not sign with the workflow's identity, or when the README names another one. After each release, [the runbook](../runbook.md#release-verification) verifies the published files.
+`make test` fails when the release does not sign with the workflow's identity, or when the README names another one. After each release, [the runbook](../runbook.md#release-verification) verifies the published files. v0.5.0 was the first, and passed: [its release run](https://github.com/obay/hevycli/actions/runs/52897749576) signed the checksums and attested the provenance with the workflow's identity.
 
 ## Pros and cons of the options
 
@@ -70,5 +70,7 @@ The provenance attestation uses the same identity.
 - Bad, for the same reasons as a Cosign key pair, and the key usually names a person and an email address.
 
 ## More information
+
+The maintainer approved the line of work on 2026-12-30. The project manager chose the keyless method inside it.
 
 The design is in [TDD-0001](../tdd/TDD-0001-signed-releases.md). Revisit when the repository moves, or when Sigstore no longer offers its public service.
