@@ -134,10 +134,8 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if exerciseCreateFile != "" {
-		if err := checkFields(req.Exercise); err != nil {
-			return err
-		}
+	if err := checkFields(req.Exercise, exerciseCreateFile != ""); err != nil {
+		return err
 	}
 
 	// Create the exercise
@@ -167,9 +165,9 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 
 // checkFields refuses an exercise without a type, muscle or equipment. Hevy has a fixed
 // list of values for each, and an exercise that was created wrong cannot be deleted
-// through the API.
-func checkFields(exercise api.CreateCustomExerciseData) error {
-	var missing []string
+// through the API. The error names the fields of the file only when there is one.
+func checkFields(exercise api.CreateCustomExerciseData, fromFile bool) error {
+	var missing, emptyFlags []string
 	for _, field := range []struct{ value, key, flag string }{
 		{string(exercise.ExerciseType), "exercise_type", "--type"},
 		{string(exercise.MuscleGroup), "muscle_group", "--muscle"},
@@ -177,11 +175,15 @@ func checkFields(exercise api.CreateCustomExerciseData) error {
 	} {
 		if strings.TrimSpace(field.value) == "" {
 			missing = append(missing, fmt.Sprintf(`"%s" (or %s)`, field.key, field.flag))
+			emptyFlags = append(emptyFlags, field.flag+" cannot be empty")
 		}
 	}
-	if len(missing) > 0 {
-		return cmdutil.InvalidInputf("the exercise has no %s; nothing was sent. Add what is missing to the file or give it with the flag",
-			strings.Join(missing, ", no "))
+	if len(missing) == 0 {
+		return nil
 	}
-	return nil
+	if !fromFile {
+		return cmdutil.InvalidInputf("%s; nothing was sent", strings.Join(emptyFlags, ", "))
+	}
+	return cmdutil.InvalidInputf("the exercise has no %s; nothing was sent. Add what is missing to the file or give it with the flag",
+		strings.Join(missing, ", no "))
 }
