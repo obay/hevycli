@@ -11,6 +11,11 @@ The maintainer decided on 2026-12-26:
 - **No raw `hevycli api` command** that passes any request through.
 - **No webhooks.** A command-line tool is not a server. `workout events --since` is how an agent notices a finished workout.
 
+The maintainer decided on 2026-12-31:
+
+- **Three output formats, supported equally.** Output is human friendly by default. AXI, whose output format is TOON, is the format for agents. JSON is the third. No format lacks data, a command, an error or a next step that another has. [ADR-0003](adr/0003-three-equal-output-formats.md) records this and what follows from it, and [The three formats](#the-three-formats) has the rules.
+- **Increment 3 is approved** with these formats and with [short lists](#short-lists).
+
 What the API offers, and every gap named below, comes from [api-parity.md](api-parity.md). Where the two disagree, that document is right about the API and this one about what gets built.
 
 ## Summary
@@ -20,8 +25,9 @@ What the API offers, and every gap named below, comes from [api-parity.md](api-p
 - **Order:** 11 increments, 0 to 10. The security release goes first, then the outside contributions, then the removal, and only then new work.
 - **Blocked on the maintainer:** increments 6 to 9 need a separate Hevy Pro test account, which only the maintainer can create. See [What the maintainer has to do](#what-the-maintainer-has-to-do).
 - **Not blocked:** increments 0 to 5, which hold every read command.
-- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 and everything after it is not approved.**
-- **To decide:** 4 of the 6 choices, each with a recommendation, under [Choices for the maintainer](#choices-for-the-maintainer). Choices 1 and 5 are carried out.
+- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 is approved since 2026-12-31 and not started. Increment 4 and everything after it is not approved.**
+- **Output:** human friendly by default, AXI (TOON) for agents, and JSON, all three equal. `-o plain` stays as it is for the scripts that use it.
+- **To decide:** 2 of the 6 choices, 4 and 6, each with a recommendation, under [Choices for the maintainer](#choices-for-the-maintainer). Choices 1 and 5 are carried out, and 2 and 3 are decided.
 
 ## Command tree
 
@@ -95,7 +101,7 @@ Each requirement has an ID. [Where each requirement lands](#where-each-requireme
 | K5  | `workout create`  | Accept a decimal `distance_meters`. Refuse a file without `start_time`, `end_time` or `exercises`, which today is sent as `""` or `null`. Refuse an `rpe` other than 6, 7, 7.5, 8, 8.5, 9, 9.5 or 10, and list those values in the error                                                                   |
 | K6  | `workout update`  | As K5. Add `--private` and `--private=false`; only `create` has the flag today. Keep refusing an update that does not state the privacy                                                                                                                                                                    |
 | K7  | `routine list`    | Print `pinned_notes`, `page` and `page_count`                                                                                                                                                                                                                                                              |
-| K8  | `routine get`     | Print `pinned_notes`. Show weight, reps, rest time, distance and duration in the table                                                                                                                                                                                                                     |
+| K8  | `routine get`     | Print `pinned_notes`. Show weight, reps, rest time, distance and duration in the human view                                                                                                                                                                                                                |
 | K9  | `routine create`  | Accept a decimal `distance_meters`. Refuse a file without `exercises`. Refuse `rpe` on a set, which the API does not allow and hevycli drops today                                                                                                                                                         |
 | K10 | `routine update`  | As K9. Send `"folder_id": null` and `"notes": null` instead of dropping them. Add `--folder <id>` and `--folder none`. Do not lose the routine's own `notes` without saying so                                                                                                                             |
 | K11 | `exercise list`   | Print `thumbnail_url`, `page` and `page_count`. Never open a screen. Show 100 by default, which is still one request. Add `--custom` for custom exercises only, filtered locally over every page                                                                                                           |
@@ -146,29 +152,114 @@ A removed command fails with an error that says it was removed and names the rep
 
 ### Agent ergonomics
 
-These hold for **every** command, old and new. They were checked against the agent CLI standard the maintainer uses for such tools, AXI ([axi.md](https://axi.md)).
+These hold for **every** command, old and new, and in **all three formats** unless the row says otherwise. They were checked against the agent CLI standard the maintainer uses for such tools, AXI ([axi.md](https://axi.md)).
 
-| ID  | Requirement                                                                                                                                                                                                     | AXI principle              | hevycli today                                                                                                       |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| E1  | Never prompts, never opens a screen, never waits for input unless told to read stdin                                                                                                                            | Never prompt               | Met since increment 2                                                                                               |
-| E2  | JSON output for every command, `config set` and `version` included. Only `completion` prints a script. A field without a value is left out, not printed as `null`; README.md and `--help` say so                | One structured format      | `config set` and `version` print text only                                                                          |
-| E3  | Structured output without having to ask for it                                                                                                                                                                  | Structured by default      | A table by default; see the choices                                                                                 |
-| E4  | Lists are short by default, with `--full` for whole records                                                                                                                                                     | Short by default           | JSON lists print every set of every workout; see the choices                                                        |
-| E5  | Lists give `count`, `page`, `page_count`, and whether more exists                                                                                                                                               | Totals included            | Only `workout events` gives pages                                                                                   |
-| E6  | An empty result says so and exits 0                                                                                                                                                                             | Explicit "no results"      | Met in JSON (`count: 0`). `stats progress` without a matching exercise is a `GENERAL_ERROR`; it becomes `NOT_FOUND` |
-| E7  | Errors are structured, in the same format and on the same stream as normal output                                                                                                                               | Structured errors          | Structured only with `-o json`, and on stderr                                                                       |
-| E8  | An error's `code` and exit code are enough to decide what to do next, without reading the text; see [Error codes](#error-codes)                                                                                 | Exit codes                 | `400`, `409` and `5xx` share `API_ERROR` and exit 1                                                                 |
-| E9  | A rate limit error says that the window is 5 minutes, or 24 hours for new workouts and images, and that Hevy sends no exact time to wait                                                                        | Actionable errors          | "Please try again later"                                                                                            |
-| E10 | Lists, creates and errors end with a `help` list of the next commands to run. `get` does not, because its output is edited and sent back                                                                        | Next steps                 | None                                                                                                                |
-| E11 | `--help` on every command has flags with defaults, 2 or 3 examples, the fields and allowed values of its input file, and the limits of the API that matter. `--json-help` prints the whole command tree as JSON | Consistent help            | Help exists, but file fields are mostly not described. No `--json-help`                                             |
-| E12 | `--file -` reads stdin on every command that takes a file, and the help says so                                                                                                                                 | Usable with flags alone    | `--file /dev/stdin` works, undocumented                                                                             |
-| E13 | Unknown flags, arguments, fields and values are refused, and the error lists the valid ones                                                                                                                     | Fail on unknown input      | Met for flags and arguments. Not for file fields (K19)                                                              |
-| E14 | hevycli without a command prints the account, the number of workouts and the latest workout. Without a key it prints how to set one                                                                             | Live data, not a help page | Prints the help                                                                                                     |
+| ID  | Requirement                                                                                                                                                                                                                                                                                                                                                           | AXI principle                                                              | hevycli today                                                                                                                                                                     |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1  | Never prompts, never opens a screen, never waits for input unless told to read stdin                                                                                                                                                                                                                                                                                  | Never prompt                                                               | Met since increment 2                                                                                                                                                             |
+| E2  | Three equal formats for every command, `config set` and `version` included: `table`, the human view, `axi` and `json`. Each holds every field, error, warning, count and next step that the others hold; see [The three formats](#the-three-formats). A field without a value is left out, not printed as `null`; README.md and `--help` say so                       | One structured format                                                      | JSON and a human view that lacks fields: rest time, distance, duration, supersets, separate notes, exercise IDs. No TOON. `config set` and `version` print text only              |
+| E3  | The human view is the default. An agent sets its format once, with `HEVYCLI_OUTPUT_FORMAT=axi` or `config set default-output axi`, or gives `-o axi`. The format never depends on whether the output is a terminal                                                                                                                                                    | TOON by default; [left on purpose](#where-this-plan-leaves-axi-on-purpose) | Both settings exist, for `json`, `table` and `plain`                                                                                                                              |
+| E4  | Lists are short by default, with `--full` for whole records; see [Short lists](#short-lists)                                                                                                                                                                                                                                                                          | Short by default                                                           | JSON lists print every set of every workout. The human view is always short and has no `--full`                                                                                   |
+| E5  | Lists give `count`, `page`, `page_count` and `has_more`. With `--all` or another flag that fetches every page, `page` and `page_count` are left out. `workout events` also keeps its `pagination` object, so that scripts still find it                                                                                                                               | Totals included                                                            | Only `workout events` gives pages                                                                                                                                                 |
+| E6  | An empty result says so and exits 0: `count: 0` with an empty list in `axi` and `json`, a sentence in the human view                                                                                                                                                                                                                                                  | Explicit "no results"                                                      | Met in JSON. The human view prints an empty table for workouts, routines and exercises. `stats progress` without a matching exercise is a `GENERAL_ERROR`; it becomes `NOT_FOUND` |
+| E7  | Errors have the same fields in every format and are written in the format that was asked for. In `axi` and `json` they go to stdout, like normal output. In the human view they stay on stderr                                                                                                                                                                        | Structured errors on stdout                                                | Structured only with `-o json`, and on stderr                                                                                                                                     |
+| E8  | An error's `code` and exit code are enough to decide what to do next, without reading the text; see [Error codes](#error-codes). Both are the same in every format, and the human view shows the code                                                                                                                                                                 | Exit codes                                                                 | `400`, `409` and `5xx` share `API_ERROR` and exit 1. The human view shows no code                                                                                                 |
+| E9  | A rate limit error says that the window is 5 minutes, or 24 hours for new workouts and images, and that Hevy sends no exact time to wait                                                                                                                                                                                                                              | Actionable errors                                                          | "Please try again later"                                                                                                                                                          |
+| E10 | Lists, creates and errors end with the next commands to run: a `help` list in `axi` and `json`, lines under `Next:` in the human view. They repeat the `-o`, `--config` and filter flags that were given. `--quiet` leaves them out, except from errors, in every format. `get` has none, because its output is edited and sent back                                  | Next steps                                                                 | None                                                                                                                                                                              |
+| E11 | `--help` on every command has flags with defaults, 2 or 3 examples, the fields and allowed values of its input file, and the limits of the API that matter. The help of `hevycli` itself says how an agent sets its format once. `--json-help` prints the whole command tree as JSON. Help describes the tool and is no result, so it is the same whatever the format | Consistent help                                                            | Help exists, but file fields are mostly not described. No `--json-help`                                                                                                           |
+| E12 | `--file` reads TOON as well as JSON on every command that takes a file, `--file -` reads stdin, and the help says so. The file can be what `get` printed, without wrapping it in `workout`, `routine` or `exercise` first; see [Input files](#input-files)                                                                                                            | Usable with flags alone                                                    | JSON only. `--file /dev/stdin` works, undocumented. Output of `get` has to be wrapped by hand                                                                                     |
+| E13 | Unknown flags, arguments, fields and values are refused, and the error lists the valid ones. The error for a wrong `--output` says that `axi` is TOON                                                                                                                                                                                                                 | Fail on unknown input                                                      | Met for flags and arguments. Not for file fields (K19)                                                                                                                            |
+| E14 | hevycli without a command prints the account, the number of workouts and the latest workout. Without a key it prints how to set one                                                                                                                                                                                                                                   | Live data, not a help page                                                 | Prints the help                                                                                                                                                                   |
 
-**Where this plan leaves AXI on purpose:**
+#### The three formats
 
-- **Long text is not cut.** AXI shortens it by default. Output from `get` is the starting point of an update, so shortened notes would be saved shortened.
-- **JSON instead of TOON**, the compact format AXI prefers, if the choice below is approved. An update needs JSON.
+| Format     | `--output`           | For                       | Layout                                                             |
+| ---------- | -------------------- | ------------------------- | ------------------------------------------------------------------ |
+| Human view | `table`, the default | A person at a terminal    | Tables and labelled lines, local times, the person's units, colour |
+| AXI        | `axi`                | An agent                  | TOON                                                               |
+| JSON       | `json`               | Scripts, tools and agents | JSON                                                               |
+
+- **`axi` and `json` are one value in two notations.** Same field names, same order, same types. The TOON is made from the JSON, so a field cannot be in one and not in the other.
+- **The human view may lay things out, not leave them out.** `get`, and a list with `--full`, print every field of the record with a label. Computed columns, such as a duration, come on top of the fields they are computed from.
+- **A field that only some records have** gets its line or column only when a record in the output has it.
+- **Stored values are never rounded or cut.** Today a weight of 62.25 kg prints as 62.2 kg, and titles in lists end after 30 characters. Weights converted to pounds and figures that hevycli computes, such as averages, may be rounded for reading.
+- **What a person rarely needs comes with `--verbose`:** the time of an error, and the commit and build date in `version`. `axi` and `json` always have them.
+- **A flag that chooses data does the same in every format.** Only `--no-color` and `--verbose` concern the human view alone.
+- **Progress lines go to stderr** in every format, as today.
+- **If the format itself is wrong,** in the flag, the variable or the config file, the error comes in the human view.
+- **`completion` prints a shell script** in every format, because only a shell reads it. Its errors follow the format.
+
+**`-o plain` stays as it is.** It is not one of the three. Scripts use it because the fields of a line do not move, so every command that prints it today keeps exactly those lines, with errors as text on stderr. It gains neither fields, counts nor next steps, and the help says to use `axi` or `json` for complete data. A command that is new prints the rows of its short list, or the lines of its human view, without borders and colour.
+
+A short list and an error in `axi`:
+
+```text
+count: 2
+page: 1
+page_count: 12
+has_more: true
+workouts[2]{id,title,start_time,end_time,exercise_count,set_count}:
+  a1b2c3d4-e5f6-7890-abcd-ef1234567890,Push Day,"2026-12-17T10:00:00Z","2026-12-17T11:15:00Z",5,18
+  b2c3d4e5-f6a7-8901-bcde-f12345678901,Pull Day,"2026-12-15T10:00:00Z","2026-12-15T11:05:00Z",6,21
+help[2]: hevycli workout get <workout-id>,hevycli workout list --page 2
+```
+
+```text
+error:
+  code: NOT_FOUND
+  message: "workout not found: abc"
+  status: 404
+  timestamp: "2026-12-31T18:00:00Z"
+help[1]: hevycli workout list
+```
+
+#### Which AXI rules apply to which format
+
+| AXI rule                       | Human view                         | `axi`            | `json`           |
+| ------------------------------ | ---------------------------------- | ---------------- | ---------------- |
+| TOON                           | No                                 | Yes              | No               |
+| Short lists, `--full`          | Yes                                | Yes              | Yes              |
+| Long text cut, with its length | **No**                             | **No**           | **No**           |
+| Counts and pages               | In a line below the list           | As fields        | As fields        |
+| Explicit empty result          | As a sentence                      | `count: 0`, `[]` | `count: 0`, `[]` |
+| Errors with a code             | On stderr                          | On stdout        | On stdout        |
+| Exit codes                     | Yes                                | The same         | The same         |
+| Next steps                     | Lines under `Next:`                | `help`           | `help`           |
+| Help on every command          | The same text, whatever the format | The same         | The same         |
+
+Errors of the human view stay on stderr because that is where people and shells expect them: on stdout, an error would end up in the file or the next command that was meant to get the result. In `axi` and `json` a program reads one stream and finds either the result or the error, as AXI asks. For scripts that read JSON errors from stderr this is a break, and the release notes say so.
+
+#### Short lists
+
+A short record has the names and nesting of the full one, without the long parts, so a script that reads the title of a workout still finds it. The two counts are new. The same fields are in all three formats.
+
+| Command                            | Fields of a short record                                                                                             |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| `workout list`                     | `id`, `title`, `start_time`, `end_time`, `exercise_count`, `set_count`                                               |
+| `workout events`                   | `type`, and `workout` with the fields of `workout list` and `updated_at`; or `id` and `deleted_at` for a deleted one |
+| `routine list`                     | `id`, `title`, `folder_id`, `updated_at`, `exercise_count`, `set_count`                                              |
+| `exercise list`, `exercise search` | `id`, `title`, `type`, `primary_muscle_group`, `equipment`, `is_custom`                                              |
+| `folder list`                      | The whole record, which is short already. `--full` changes nothing                                                   |
+
+- **The `stats` commands print figures, not records.** They stay as they are and have no `--full`.
+- **A list leaves long fields out, it never cuts them.** While it is short, a next step names `--full`.
+- **`--full` prints whole records in every format:** what `-o json` prints today, and in the human view what `get` prints.
+
+#### Input files
+
+- **hevycli finds out by itself whether a file is TOON or JSON.** A file whose first character, after white space, is `{` is JSON. Everything else is TOON, in which no record starts that way. There is no flag for it, the name of the file does not matter, and stdin works the same.
+- **What is sent does not depend on the format.** TOON is turned into the JSON value first, and the same code reads both. `null`, an empty list and a missing field stay three different things.
+- **The record can stand alone or inside `workout`, `routine` or `exercise`.** `get` prints it alone. Wrapping JSON by hand takes two braces, but wrapping TOON means indenting every line. A file that has neither the outer name nor any field of the record is refused, and so is an empty file.
+- **TOON is read strictly.** A list that holds more or fewer rows than it declares is an error, so a file that lost sets or exercises is not sent. An agent that adds a set corrects the number too. TOON has no end mark, though: a file cut inside its very last value is not noticed, as it would be in JSON.
+- **A value of the wrong type is an error, never a guess.** TOON reads an unquoted `100` as a number, so a title of `100` needs quotes, and so does an exercise ID made of digits. The error names the field and says to put the value in quotes. It does not show names from the Go code.
+- **The human view cannot be sent back.** The help of each command with `--file` says to start from `get` with `-o axi` or `-o json`.
+- **The library** is `github.com/toon-format/toon-go`; [ADR-0004](adr/0004-read-and-write-toon-with-toon-go.md) has the reasons and the proof.
+
+#### Where this plan leaves AXI on purpose
+
+- **Long text is not cut, in any format.** AXI shortens it by default. Output from `get` is the starting point of an update, so shortened notes would be saved shortened, and the API has no way to bring the rest back.
+- **TOON is not the default.** The maintainer wants the default to be for people. An agent sets its format once.
+- **Short lists have up to 6 fields,** where AXI names 3 or 4. An agent needs the times to choose a workout, and the type of an exercise to know what a set of it holds.
 - **No session hook.** AXI makes it optional. The agent skill in increment 10 does that job.
 
 #### Error codes
@@ -186,7 +277,9 @@ These hold for **every** command, old and new. They were checked against the age
 | `5xx`                             | **`API_FAILED`**  | 1             | Try again later; after a write, check first whether it saved        |
 | No usable answer                  | `NETWORK_ERROR`   | 5             | As for `5xx`                                                        |
 
-Codes in bold are new and replace `API_ERROR` in those cases. The error also gets a `status` field with the HTTP status. `API_ERROR` stays for any other status. `DECODE_ERROR`, `REDIRECTED` and `GENERAL_ERROR` stay as they are.
+The codes and exit codes are the same in every format. A file that is neither valid JSON nor valid TOON is `INVALID_INPUT`, and the message gives the line.
+
+Codes in bold are new and replace `API_ERROR` in those cases. The error also gets a `status` field with the HTTP status when the API answered. `API_ERROR` stays for any other status. `DECODE_ERROR`, `REDIRECTED` and `GENERAL_ERROR` stay as they are.
 
 ### Folded-in work
 
@@ -265,12 +358,19 @@ Why this order:
 | ------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | v0.4.2       | 0                | The security fix and everything merged since v0.4.1                                                                                                        |
 | v0.5.0       | 1 and 2          | Contributions, local times, the check for notes that disagree, screens removed. Also the repository baseline, with signed releases. **A breaking release** |
-| Not numbered | 3                | The agent contract. **A second breaking release**, because it changes the output and errors of existing commands                                           |
+| Not numbered | 3                | The agent contract. **A second breaking release**, because it changes the lists and errors of existing commands                                            |
 | v0.6.0       | 4 and 5          | Complete reads                                                                                                                                             |
 | v0.7.0       | 7 and 9          | Complete writes: all 28 operations                                                                                                                         |
 | v0.8.0       | 10               | The agent skill                                                                                                                                            |
 
-The maintainer decided on 2026-12-30 to publish v0.5.0 without increment 3, knowing that this means two breaking releases instead of one. That decision does not approve increment 3. The numbers after v0.5.0 are proposals from before it: increment 3 comes before 4 and 5, so they can move.
+The maintainer decided on 2026-12-30 to publish v0.5.0 without increment 3, knowing that this means two breaking releases instead of one. That decision did not approve increment 3; the one of 2026-12-31 does. Publishing its release still needs the maintainer's word. The numbers after v0.5.0 are proposals from before it: increment 3 comes before 4 and 5, so they can move.
+
+What people and scripts notice in the release of increment 3, which its notes list:
+
+- **With the default output:** lists gain columns, a count line and next steps, titles are no longer cut, `get` shows more fields, and errors show their code. `--quiet` leaves out the count line and the next steps. Errors stay on stderr.
+- **With `-o json`:** lists are short unless `--full` is given. Errors move from stderr to stdout. `help`, `page`, `page_count` and `has_more` are new fields. Everything else keeps its name and place.
+- **With `-o plain`:** results keep their lines. Exit codes and the text of some errors change.
+- **In every format:** a wrong flag, argument, value or file exits with 2 instead of 1, and some errors have new codes.
 
 Increment 7 makes some input files an error that were accepted before (K5, K6, K9, K19). The notes of its release list them. K20 does the same in v0.5.0.
 
@@ -330,24 +430,32 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
 
 ### Increment 3: Agent contract
 
-- **Scope:** E2 to E13 for all existing commands: output format, short lists, page counts, errors, exit codes, rate limit text, next steps, help, `--json-help`, stdin. Also the local changes to `exercise list` and `exercise search`: `--custom` and matching words in any order.
-- **Out of scope:** new API fields, new commands, and refusing unknown file fields (increment 7, because it changes writes).
-- **Depends on:** increment 2. Choices 2 and 3.
-- **Requirements touched:** E2 to E12, E13 (flags, arguments and values), D1, and K1, K7, K11 and K14 (page counts), K3, K15, K16, K17, K18.
+- **Scope:** E2 to E13 for all existing commands: the three formats, a complete human view, short lists, page counts, errors, exit codes, rate limit text, next steps, help, `--json-help`, TOON input and stdin. Also the local changes to `exercise list` and `exercise search`: `--custom` and matching words in any order.
+- **Out of scope:** API fields that hevycli does not print in JSON today, new commands, and refusing unknown file fields (increment 7, because it changes writes). Any change to `-o plain`.
+- **Depends on:** increment 2. Choices 2 and 3, both decided.
+- **Requirements touched:** E2 to E12, E13 (flags, arguments and values), D1, and K1, K7, K11 and K14 (page counts), K2, K4 and K8 (every field in the human view), K3, K15, K16, K17, K18.
+- **One increment, one release, several pull requests.** Split into two increments, it would either release a format that is not equal yet or break scripts twice. Inside it, what only adds comes first: the shared output code with `axi`, TOON input, the complete human view, help and next steps. The breaks come last and together: short lists, errors on stdout, and the new error and exit codes. If a fix has to be released in between, no script breaks by it.
 - **Exit evidence:**
-  - Test method: one table-driven test walks the whole command tree and checks each command for JSON output, a structured error, the right exit code, help with examples, and no unexpected text on stdout. A command added later without meeting the contract fails it.
-  - A fake server returns `400`, `401`, `403`, `404`, `409`, `413`, `415`, `429` and `500`; each gives the code and exit code in the table above.
-  - An agent that is given only the binary and `--json-help` finds the last workout and one exercise's ID without a failed command.
-  - `make e2e-live` passes, with the suite adapted to the new output.
+  - Test method: **one table-driven test walks the whole command tree and runs every command in all three formats** against a fake server: a result, an empty result, a list with more pages, a list with `--full`, and an error. A command without a case fails the test, so one added later cannot leave a format out. For each case it checks that:
+    - `axi`, read back, is the same value as `json`, with the same fields in the same order;
+    - every value in the JSON is also in the human view. Each field of the fixtures has a value of its own, so that a missing one is noticed;
+    - the exit code is the same in all three, and result and error are on the right stream with nothing else on stdout;
+    - the help has examples and names the three formats, and `--json-help` lists the command.
+  - **Round trip:** for every command that takes a file, a full record with notes, an empty list, a `null`, a rep range, a superset, decimals, and text that looks like a number is read with `get`, edited and sent back, once as TOON and once as JSON, from a file and from stdin, alone and wrapped. The fake server receives the same bytes each time.
+  - The format is the same with and without a terminal, and the flag, the variable and the config file each select it, in that order.
+  - Output of `-o plain` is compared with recorded output of v0.5.0 and has not changed.
+  - A fake server returns `400`, `401`, `403`, `404`, `409`, `413`, `415`, `429` and `500`; each gives the code and exit code in the table above, in all three formats.
+  - An agent that is given only the binary and `--json-help` finds the last workout and one exercise's ID without a failed command, once with `axi` and once with `json`.
+  - `make e2e-live` passes, with the suite adapted to the new output. It compares all three formats with the API.
   - The AXI checklist is filled in on the pull request, with only the deviations named in this plan.
-- **Status:** not started, and not approved. It is not in v0.5.0 and comes in a later breaking release.
+- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Not started. It is not in v0.5.0 and comes in a later breaking release.
 
 ### Increment 4: Complete the existing reads
 
-- **Scope:** print `media` and `thumbnail_url`. Add rest time, distance and duration to the `routine get` table. Accept an exact time in `--since` and `--until`. Correct api-parity.md (HEV-643).
+- **Scope:** print `media` and `thumbnail_url`. Accept an exact time in `--since` and `--until`. Correct api-parity.md (HEV-643).
 - **Out of scope:** new commands, writes.
 - **Depends on:** increment 3.
-- **Requirements touched:** K1, K2, K4, K11, K12, B6 (`media`, `thumbnail_url`), B11, K8 (rest time, distance and duration in the table), T1, D1.
+- **Requirements touched:** K1, K2, K4, K11, K12, B6 (`media`, `thumbnail_url`), B11, T1, D1.
 - **Exit evidence:**
   - Test method: raw JSON from a fake server, and the live read-only suite. The suite's list of fields that hevycli leaves out is empty, and from now on a left-out field fails it.
   - `workout events --since <time of the newest event>` returns nothing older than that time, on the fake server and live.
@@ -429,13 +537,13 @@ Every requirement appears here. Where one is split, the increment that finishes 
 | Requirement                                         | Increment                                           |
 | --------------------------------------------------- | --------------------------------------------------- |
 | K1 `workout list`                                   | 1, 3, **4**                                         |
-| K2 `workout get`                                    | 1, **4**                                            |
+| K2 `workout get`                                    | 1, 3, **4**                                         |
 | K3 `workout count`                                  | **3**                                               |
-| K4 `workout events`                                 | 1, **4**                                            |
+| K4 `workout events`                                 | 1, 3, **4**                                         |
 | K5 `workout create`                                 | **7**                                               |
 | K6 `workout update`                                 | **7**                                               |
 | K7 `routine list`                                   | 1, **3**                                            |
-| K8 `routine get`                                    | 1, **4**; 7 if B10 needs it                         |
+| K8 `routine get`                                    | 1, **3**; 7 if B10 needs it                         |
 | K9 `routine create`                                 | **7**                                               |
 | K10 `routine update`                                | **7**                                               |
 | K11 `exercise list`                                 | 2, 3, **4**                                         |
@@ -547,6 +655,7 @@ The maintainer's Hevy account is personal training history. **Nothing is ever cr
 | T1  | Live, read-only      | The real account, `GET` only | That every read command matches the API                   | Review of any change to API calls or output, and releases |
 | T2  | Live, writes         | The test account             | That every write does what it reports, by reading it back | Review of any change to a write, and releases             |
 
+- **All three formats get the same tests** at every level. A check that reads only one format does not count for the others.
 - **T1 exists:** `make e2e-live`, described in [CONTRIBUTING.md](../CONTRIBUTING.md#live-read-only-tests). It takes the key from 1Password through `op run`, and its allowlist stops anything that is not a read. New read commands join the allowlist, and write commands never do.
 - **T2 is new:** `make e2e-write`. No change to what a write sends merges before it has passed there. A fake server cannot show what Hevy does with a request.
 
@@ -595,11 +704,11 @@ The same runs settle three details this plan depends on: whether a decimal `dist
 
 ## Choices for the maintainer
 
-Approving the plan accepts the recommendations. Each can also be changed on its own. **Choices 1 and 5 are carried out as recommended:** v0.4.2 is published, and `config init` is removed. The others are open.
+Approving the plan accepts the recommendations. Each can also be changed on its own. **Choices 1 and 5 are carried out as recommended:** v0.4.2 is published, and `config init` is removed. **Choices 2 and 3 are decided since 2026-12-31**, 2 differently from what was recommended. **Choices 4 and 6 are open.**
 
 1. **When to release v0.4.2.** Recommended: **now, before the rest of the plan is discussed.** It is a security fix, it is approved, and nothing else here changes it. Waiting leaves users with a version that can send their key to another host.
-2. **The default output.** Recommended: **JSON, with `-o table` and `-o plain` for people.** An agent that forgets `-o json` today gets a table without most of the data. AXI prefers TOON, which is shorter, but updates need JSON, and one format for reading and writing is simpler. The cost: people who type commands by hand set `default-output table` once.
-3. **Short lists.** Recommended: **yes, with `--full` for whole records.** `workout list` then prints ID, title, times and the number of exercises and sets instead of every set of 10 workouts. The cost: scripts that read sets from a list need `--full`.
+2. **The default output.** Decided by the maintainer on 2026-12-31: **human friendly by default, AXI (TOON) for agents, JSON third, and all three supported equally.** The recommendation was JSON by default without TOON; it is replaced. The cost: an agent that does not set its format gets the human view, so the help tells it how, and every command is built and tested in three formats. See [ADR-0003](adr/0003-three-equal-output-formats.md).
+3. **Short lists.** Decided with the same approval, which named it: **yes, with `--full` for whole records.** `workout list` then prints ID, title, times and the number of exercises and sets instead of every set of 10 workouts. The cost: scripts that read sets from a list need `--full`.
 4. **`measurement update`.** Recommended: **read first and change only the fields given.** The API itself clears everything left out, so recording only a new weight would erase that day's other measurements. Clearing a field stays possible by giving it as `null` in a file. The cost: one more request, and hevycli does more than the bare API call.
 5. **`config init`.** Recommended: **remove it.** It consists only of prompts. `config set` already creates the file, and `config set api-key -` will read the key from stdin, which keeps it out of the shell history. The cost: setup instructions elsewhere that name `config init` stop working; the error says what to use.
 6. **What the agent skill says about writes.** Recommended: **ask the user before a write, unless the user has given standing permission.** #146 asks before every write, which stops an unattended trainer. Never asking is risky, because most writes cannot be deleted.
