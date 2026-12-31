@@ -360,6 +360,7 @@ func TestAXIIsSelectedOnce(t *testing.T) {
 	res := c.start("config", "set", "default-output", "axi")
 	require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
 	assert.Equal(t, axi, c.start("workout", "count").stdout, "file")
+	assert.Equal(t, "set: units\n", c.start("config", "set", "units", "metric").stdout, "file, config set")
 	assert.Equal(t, "", c.start("workout", "count", "--bogus").stderr, "file, early error")
 
 	c.env = append(c.env, "HEVYCLI_OUTPUT_FORMAT=json")
@@ -369,6 +370,7 @@ func TestAXIIsSelectedOnce(t *testing.T) {
 	c = count.withTOON(t)
 	c.env = append(c.env, "HEVYCLI_OUTPUT_FORMAT=axi")
 	assert.Equal(t, axi, c.start("workout", "count").stdout, "variable")
+	assert.Equal(t, "set: units\n", c.start("config", "set", "units", "metric").stdout, "variable, config set")
 	assert.Equal(t, "", c.start("workout", "count", "--bogus").stderr, "variable, early error")
 	assert.Equal(t, human, c.start("workout", "count", "-o", "table").stdout, "the flag wins")
 }

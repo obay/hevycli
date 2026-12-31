@@ -99,10 +99,22 @@ func writeConfig(t *testing.T, path, apiKey, baseURL string) {
 // With HEVYCLI_TEST_AXI set, a run that asks for JSON gets axi, and the test sees that
 // turned into JSON. So every test of JSON output is a test of axi too, but for those that
 // need the text of JSON itself or a hevycli without TOON: they call start.
+// Without the variable, run checks that TOON holds the JSON that was printed.
 func (c *cli) run(args ...string) cliResult {
 	c.t.Helper()
 	if os.Getenv(cliAXIEnv) == "" {
-		return c.start(args...)
+		res := c.start(args...)
+		for _, printed := range []string{res.stdout, res.stderr} {
+			if !strings.HasPrefix(printed, "{") || !json.Valid([]byte(printed)) {
+				continue
+			}
+			text, err := toon.FromJSON([]byte(printed))
+			require.NoError(c.t, err)
+			back, err := toon.ToJSON(text)
+			require.NoError(c.t, err)
+			require.JSONEq(c.t, printed, string(back))
+		}
+		return res
 	}
 	axiArgs, axiEnv := asAXI(args), asAXI(c.env)
 	if slices.Equal(axiArgs, args) && slices.Equal(axiEnv, c.env) {
