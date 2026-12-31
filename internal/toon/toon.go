@@ -22,6 +22,12 @@ import (
 // of the whole numbers beyond it.
 const maxWhole int64 = 1<<53 - 1 // an int has 32 bits on some machines
 
+// On lets hevycli use TOON: --file reads it as well as JSON, and axi, the output in TOON,
+// is a format. It is off in every build, and no flag, setting or variable of the
+// environment turns it on: only tests do, until axi is complete. See "Switched off means
+// refused" in docs/plan.md.
+var On bool
+
 // FromJSON returns the JSON document data as TOON, with its fields in the same order and
 // without a final line break. A number that the library would change is an error.
 func FromJSON(data []byte) ([]byte, error) {

@@ -29,11 +29,11 @@ var recordKinds = []struct{ kind, withArticle, example string }{
 //
 // It also refuses a routine or workout that is not whole; see checkWhole.
 //
-// The file is JSON or, with ReadTOON, TOON. TOON is turned into JSON first, so that what
+// The file is JSON or, with toon.On, TOON. TOON is turned into JSON first, so that what
 // is sent and refused does not depend on the format.
 func ParseRecord(kind string, data []byte, req, record any) error {
 	failed := func(_ any, err error) error { return InvalidInputf("failed to parse JSON: %w", err) }
-	if ReadTOON && isTOON(data) {
+	if toon.On && isTOON(data) {
 		var err error
 		if data, err = recordFromTOON(kind, data); err != nil {
 			return err

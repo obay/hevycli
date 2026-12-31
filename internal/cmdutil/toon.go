@@ -9,11 +9,6 @@ import (
 	"github.com/obay/hevycli/internal/toon"
 )
 
-// ReadTOON lets ParseRecord read TOON as well as JSON. It is off in every build, and no
-// flag, setting or variable of the environment turns it on: only tests do, until axi, the
-// output in TOON, is complete. See "Switched off means refused" in docs/plan.md.
-var ReadTOON bool
-
 // isTOON reports whether data, the content of a file, is read as TOON: when it does not
 // start like a JSON object. A file that is empty or holds another JSON value, such as a
 // list, holds no record in either format, and the errors for JSON say so.

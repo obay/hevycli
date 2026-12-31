@@ -11,8 +11,8 @@ import (
 
 // The end mark finds a cut after any byte: only the final line break can be missing.
 func TestParseRecordRefusesTOONCutAnywhere(t *testing.T) {
-	ReadTOON = true
-	t.Cleanup(func() { ReadTOON = false })
+	toon.On = true
+	t.Cleanup(func() { toon.On = false })
 
 	const (
 		fields = `"title":"Old","exercises":[{"exercise_template_id":"D04AC939","notes":"Slow\nThen: \"fast\" 💪","sets":[]},` +
