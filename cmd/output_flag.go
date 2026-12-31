@@ -14,13 +14,11 @@ import (
 type outputFlag string
 
 func (f *outputFlag) Set(value string) error {
-	switch output.FormatType(value) {
-	case output.FormatJSON, output.FormatTable, output.FormatPlain:
-		*f = outputFlag(value)
-		return nil
-	default:
+	if !output.FormatType(value).Known() {
 		return errors.New("must be json, table or plain")
 	}
+	*f = outputFlag(value)
+	return nil
 }
 
 func (f *outputFlag) String() string { return string(*f) }

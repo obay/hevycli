@@ -50,14 +50,8 @@ func runShow(cmd *cobra.Command, args []string) error {
 		}
 	}
 
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	if outputFmt == "json" {
-		formatter := output.NewFormatter(output.Options{Format: output.FormatJSON})
-		return output.Print(formatter, newConfigJSON(cmd, displayCfg), os.Stdout)
+	if printer := cmdutil.NewPrinter(cmd, cfg); printer.Structured() {
+		return output.Print(printer.Formatter, newConfigJSON(cmd, displayCfg), os.Stdout)
 	}
 
 	out, err := yaml.Marshal(displayCfg)
@@ -76,7 +70,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-// configJSON is the JSON output of config show. The settings have the same
+// configJSON is what config show prints as JSON and axi. The settings have the same
 // names as in the config file.
 type configJSON struct {
 	ConfigFile *string     `json:"config_file"` // null without a home directory

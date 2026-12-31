@@ -2,7 +2,6 @@ package routine
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -156,44 +155,29 @@ func runList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	allRoutines, err := fetchRoutines(client, opts)
 	if err != nil {
 		return fmt.Errorf("failed to fetch routines: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
+	if printer.Structured() {
 		result := map[string]interface{}{
 			"routines": allRoutines,
 			"count":    len(allRoutines),
 		}
-		out, err := formatter.Format(result)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		out, err := formatter.Format(routineTable(allRoutines, cfg))
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
+		return printer.Print(result)
+	}
 
-		if quiet, _ := cmd.Flags().GetBool("quiet"); outputFmt == "table" && !quiet {
-			fmt.Printf("\nShowing %d routine(s)\n", len(allRoutines))
-		}
+	out, err := printer.Formatter.Format(routineTable(allRoutines, cfg))
+	if err != nil {
+		return err
+	}
+	fmt.Println(out)
+
+	if quiet, _ := cmd.Flags().GetBool("quiet"); printer.Format == output.FormatTable && !quiet {
+		fmt.Printf("\nShowing %d routine(s)\n", len(allRoutines))
 	}
 
 	return nil

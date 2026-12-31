@@ -2,7 +2,6 @@ package workout
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -32,29 +31,14 @@ func runCount(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to fetch workout count: %w", err)
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
-
-	switch outputFmt {
-	case "json":
-		result := map[string]interface{}{
+	switch {
+	case printer.Structured():
+		return printer.Print(map[string]interface{}{
 			"workout_count": count,
-		}
-		out, err := formatter.Format(result)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	case "plain":
+		})
+	case printer.Format == output.FormatPlain:
 		fmt.Println(count)
 	default:
 		fmt.Printf("Total workouts: %d\n", count)

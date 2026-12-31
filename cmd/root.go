@@ -72,8 +72,8 @@ func Execute() {
 		// Format error based on output format
 		if formatter != nil {
 			output.PrintError(formatter, err)
-		} else if requestedFormat(cmd, os.Args[1:]) == output.FormatJSON {
-			output.PrintError(output.NewJSONFormatter(output.Options{}), err)
+		} else if format := requestedFormat(cmd, os.Args[1:]); format.Structured() {
+			output.PrintError(output.NewFormatter(output.Options{Format: format}), err)
 		} else {
 			fmt.Fprintln(os.Stderr, "Error:", err)
 		}

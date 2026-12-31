@@ -2,7 +2,6 @@ package folder
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -40,27 +39,13 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to fetch folder: %w", err)
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
+	printer := cmdutil.NewPrinter(cmd, cfg)
+
+	if printer.Structured() {
+		return printer.Print(folder)
 	}
 
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
-
-	if outputFmt == "json" {
-		out, err := formatter.Format(folder)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		printFolderDetails(folder, cfg)
-	}
+	printFolderDetails(folder, cfg)
 
 	return nil
 }

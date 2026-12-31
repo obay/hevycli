@@ -3,7 +3,6 @@ package stats
 import (
 	"fmt"
 	"math"
-	"os"
 	"sort"
 
 	"github.com/spf13/cobra"
@@ -70,20 +69,10 @@ func runRecords(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	// Fetch all workouts
-	allWorkouts, err := fetchAllWorkouts(cmd, client, outputFmt)
+	allWorkouts, err := fetchAllWorkouts(cmd, client, printer)
 	if err != nil {
 		return err
 	}
@@ -91,14 +80,11 @@ func runRecords(cmd *cobra.Command, args []string) error {
 	// Compute records
 	records := computeRecords(allWorkouts, recordsExercise, recordsLimit)
 
-	// Format output
-	if outputFmt == "json" {
-		out, err := formatter.Format(records)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else if len(records.PersonalRecords) == 0 {
+	if printer.Structured() {
+		return printer.Print(records)
+	}
+
+	if len(records.PersonalRecords) == 0 {
 		fmt.Println("No personal records found.")
 	} else {
 		printRecordsTable(records)

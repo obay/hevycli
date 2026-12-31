@@ -2,7 +2,6 @@ package routine
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -66,17 +65,7 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	// Read routine data from file
 	data, err := cmdutil.ReadInputFile(cmd)
@@ -111,19 +100,14 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to update routine: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
-		out, err := formatter.Format(routine)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		fmt.Println("Routine updated successfully!")
-		fmt.Printf("ID: %s\n", output.Sanitize(routine.ID))
-		fmt.Printf("Title: %s\n", output.Sanitize(routine.Title))
-		fmt.Printf("Exercises: %d\n", len(routine.Exercises))
+	if printer.Structured() {
+		return printer.Print(routine)
 	}
+
+	fmt.Println("Routine updated successfully!")
+	fmt.Printf("ID: %s\n", output.Sanitize(routine.ID))
+	fmt.Printf("Title: %s\n", output.Sanitize(routine.Title))
+	fmt.Printf("Exercises: %d\n", len(routine.Exercises))
 
 	return nil
 }

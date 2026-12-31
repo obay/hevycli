@@ -40,6 +40,12 @@ func (f *JSONFormatter) Format(data interface{}) (string, error) {
 
 // FormatError formats an error as JSON
 func (f *JSONFormatter) FormatError(err error) string {
+	b, _ := json.MarshalIndent(newErrorResponse(err), "", "  ")
+	return string(b)
+}
+
+// newErrorResponse returns the fields of err that JSON and axi show.
+func newErrorResponse(err error) ErrorResponse {
 	errObj := ErrorResponse{
 		Error: ErrorDetail{
 			Code:      "GENERAL_ERROR", // unless err has its own
@@ -66,11 +72,10 @@ func (f *JSONFormatter) FormatError(err error) string {
 		errObj.Error.Details = detailed.Details()
 	}
 
-	b, _ := json.MarshalIndent(errObj, "", "  ")
-	return string(b)
+	return errObj
 }
 
-// ErrorResponse represents a JSON error response
+// ErrorResponse represents an error in JSON and axi
 type ErrorResponse struct {
 	Error ErrorDetail `json:"error"`
 }

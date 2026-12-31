@@ -2,7 +2,6 @@ package stats
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"time"
 
@@ -93,17 +92,7 @@ func runSummary(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	// Calculate date range based on period
 	now := time.Now()
@@ -113,7 +102,7 @@ func runSummary(cmd *cobra.Command, args []string) error {
 	}
 
 	// Fetch all workouts
-	allWorkouts, err := fetchAllWorkouts(cmd, client, outputFmt)
+	allWorkouts, err := fetchAllWorkouts(cmd, client, printer)
 	if err != nil {
 		return err
 	}
@@ -121,16 +110,11 @@ func runSummary(cmd *cobra.Command, args []string) error {
 	// Compute statistics
 	stats := computeSummaryStats(allWorkouts, startDate, now)
 
-	// Format output
-	if outputFmt == "json" {
-		out, err := formatter.Format(stats)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		printSummaryTable(stats, formatter)
+	if printer.Structured() {
+		return printer.Print(stats)
 	}
+
+	printSummaryTable(stats, printer.Formatter)
 
 	return nil
 }
