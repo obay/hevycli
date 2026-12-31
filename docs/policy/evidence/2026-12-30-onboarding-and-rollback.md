@@ -49,6 +49,8 @@ Another new machine from the same image. A script took the commands out of the p
 | `make package` | Passed, with an inventory for each of the 7 archives                                                                       |
 | `make smoke`   | Passed: `smoke: hevycli_0.4.2-SNAPSHOT-5abf80c_linux_amd64.tar.gz is in order`                                             |
 
+The same run on a fourth new machine, with commit `397a30c`, also passed every step. `make docs` checks the Mermaid diagrams since then, and ended with `mermaidcheck: 6 diagrams parse`.
+
 ### Not run
 
 Step 1 and the fork in step 3, because the machine had no GitHub account, and the macOS commands in step 2.
