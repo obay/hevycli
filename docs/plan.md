@@ -306,7 +306,11 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - `get`, edit only `notes`, `update` stops with an error and sends nothing, for a workout and a routine. The same file without the edit is sent. The live suite checks, by reading only, that the notes the API returns agree by this rule.
   - `make e2e-live` passes completely, including `workout list` for one local day, which fails today.
   - #143, #144, #145 and #142 are closed, with alewkinr as author of the merged commits.
-- **Status:** not started. #143, #144 and #145 wait for alewkinr to rebase. If that has not happened when this increment starts, the commits are taken over into our own branch with their author kept, and alewkinr is told.
+- **Status:** in progress.
+  - Done: #143, #144 and #145 are merged with alewkinr as author, #142 is answered and closed, the local times are built (HEV-11), and the missing tests are added (HEV-23, HEV-318).
+  - In review: K20 for `workout update` and `routine update` (HEV-663). `workout create` and `routine create` do not have the check yet.
+  - Checked on the real account, by reading only, on 2026-12-30: every exercise with pinned notes agrees by the rule of K20. None has more than one note, so how the API joins several is still not shown. The live suite now has this check, but the complete suite has not run with it.
+  - Open: tell alewkinr on GitHub what this plan means for #146.
 
 ### Increment 2: Remove the screens
 
