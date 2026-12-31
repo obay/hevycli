@@ -3,6 +3,8 @@ package output
 import (
 	"io"
 	"os"
+
+	"github.com/obay/hevycli/internal/toon"
 )
 
 // Formatter defines the interface for output formatting
@@ -21,6 +23,7 @@ const (
 	FormatJSON  FormatType = "json"
 	FormatTable FormatType = "table"
 	FormatPlain FormatType = "plain"
+	FormatAXI   FormatType = "axi" // TOON, for agents; refused unless toon.On
 )
 
 // Known reports whether f is a format that hevycli can print.
@@ -29,13 +32,13 @@ func (f FormatType) Known() bool {
 	case FormatJSON, FormatTable, FormatPlain:
 		return true
 	}
-	return false
+	return f == FormatAXI && toon.On
 }
 
 // Structured reports whether f prints a result or an error as one value, for programs,
 // and not as text for people.
 func (f FormatType) Structured() bool {
-	return f == FormatJSON
+	return f.Known() && (f == FormatJSON || f == FormatAXI)
 }
 
 // Options holds formatting options
@@ -59,7 +62,12 @@ func NewFormatter(opts Options) Formatter {
 		opts.Writer = os.Stdout
 	}
 
+	if !opts.Format.Known() {
+		return NewTableFormatter(opts)
+	}
 	switch opts.Format {
+	case FormatAXI:
+		return AXIFormatter{}
 	case FormatJSON:
 		return NewJSONFormatter(opts)
 	case FormatPlain:
@@ -79,8 +87,12 @@ func Print(f Formatter, data interface{}, w io.Writer) error {
 	return err
 }
 
-// PrintError outputs the formatted error to stderr
+// PrintError outputs the formatted error to stderr, or to stdout in axi: an agent reads
+// one stream and finds the result or the error there.
 func PrintError(f Formatter, err error) {
-	output := f.FormatError(err)
-	_, _ = io.WriteString(os.Stderr, output+"\n")
+	w := os.Stderr
+	if _, ok := f.(AXIFormatter); ok {
+		w = os.Stdout
+	}
+	_, _ = io.WriteString(w, f.FormatError(err)+"\n")
 }

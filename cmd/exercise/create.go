@@ -136,7 +136,7 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	if printer.Structured() {
-		return printer.Print(exercise)
+		return printer.PrintSaved("exercise", exercise.ID, exercise)
 	}
 
 	fmt.Println("Custom exercise created successfully!")

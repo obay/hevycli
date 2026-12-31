@@ -43,7 +43,7 @@ func runGet(cmd *cobra.Command, args []string) error {
 	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	if printer.Structured() {
-		return printer.Print(routine)
+		return printer.PrintRecord("routine", routine)
 	}
 
 	printRoutineDetails(routine, cfg, printer.Formatter)

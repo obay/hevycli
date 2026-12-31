@@ -19,6 +19,7 @@ import (
 	"github.com/obay/hevycli/internal/cmdutil"
 	internalConfig "github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
+	"github.com/obay/hevycli/internal/toon"
 )
 
 var (
@@ -339,6 +340,17 @@ var versionCmd = &cobra.Command{
 
 // versionText returns what the version command and --version print.
 func versionText() string {
+	if toon.On { // as JSON it is new, and comes with axi
+		if format := requestedFormat(rootCmd, os.Args[1:]); format.Structured() {
+			text, err := output.NewFormatter(output.Options{Format: format}).Format(struct {
+				Version string `json:"version"`
+				Commit  string `json:"commit"`
+				Built   string `json:"built"`
+			}{Version, Commit, Date})
+			cobra.CheckErr(err) // three texts fit every format
+			return text + "\n"
+		}
+	}
 	text := fmt.Sprintf("hevycli %s\n", Version)
 	if verbose {
 		text += fmt.Sprintf("  commit: %s\n  built:  %s\n", Commit, Date)

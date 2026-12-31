@@ -2,6 +2,7 @@ package folder
 
 import (
 	"fmt"
+	"strconv"
 
 	"github.com/spf13/cobra"
 
@@ -52,7 +53,7 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	if printer.Structured() {
-		return printer.Print(folder)
+		return printer.PrintSaved("folder", strconv.Itoa(folder.ID), folder)
 	}
 
 	fmt.Println("Folder created successfully!")

@@ -43,8 +43,8 @@ func recordFromTOON(kind string, data []byte) ([]byte, error) {
 			mistake = fmt.Sprintf(" It also has a mistake, which a cut can cause: %v.", err)
 		}
 		return nil, InvalidInputf(`the file may be cut off: it does not start with "{", so it is read as TOON, and its last line is not the end mark; nothing was sent.%s `+
-			`Check that the file holds the %s to its end, down to the last field of the last set. Only then add this as its last line, not indented: end_of: %s`,
-			mistake, kind, kind)
+			`Check that the file holds the %s to its end, down to the last field of the last set. Only then add this as its last line, not indented: %s`,
+			mistake, kind, toon.EndMark(kind))
 	}
 	if err != nil {
 		return nil, InvalidInputf("failed to read the file as TOON: %w; nothing was sent", err)
