@@ -19,15 +19,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Set up Go
-        uses: actions/setup-go@v7.1.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
 
+      # Not piped: a pipe would hide it when the record cannot be read.
       - name: See whether an attestation is due
-        run: go run ./scripts/attestation "$(date -u +%F)" < docs/policy/attestations.md | tee "$RUNNER_TEMP/reminder.md"
+        run: |
+          go run ./scripts/attestation "$(date -u +%F)" < docs/policy/attestations.md > "$RUNNER_TEMP/reminder.md"
+          cat "$RUNNER_TEMP/reminder.md"
 
       # Only this workflow's own issue counts as open, so that nobody else can
       # stop the reminder with an issue of the same title.
