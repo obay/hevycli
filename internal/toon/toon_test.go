@@ -186,6 +186,7 @@ func TestLargeWholeNumbersAreRefused(t *testing.T) {
 			assert.Contains(t, err.Error(), `"folder_id" in item 2 of "l"`)
 			assert.Contains(t, err.Error(), "9007199254740991")
 			assert.Contains(t, err.Error(), "use JSON")
+			assert.Contains(t, err.Error(), `put it in double quotes, such as "123"`)
 		})
 	}
 	// It does not fit a float64 at all, and the library would write it as text.
@@ -216,6 +217,8 @@ func TestToJSONRefuses(t *testing.T) {
 		{"not UTF-8", "a: 1\ntitle: \xff", "line 2: "},
 
 		{"second line of a text", "notes: First\nSecond set: slow", `"Second set" is not the name of a field`},
+		{"how to write several lines", "notes: First\nSecond set: slow", `in double quotes, such as "First\nSecond"`},
+		{"how to write a line break", `notes: First\nSecond`, `in double quotes, such as "First\nSecond"`},
 		{"line break outside quotes", "a: 1\n" + `notes: First\nSecond`, "line 2: "},
 		{"line break after a quote inside", `notes: 5" plate\nSecond`, "line 1: "},
 		{"line break in quotes inside", `notes: say "a\nb"`, "line 1: "},
@@ -276,11 +279,11 @@ func TestWrongType(t *testing.T) {
 	tests := []struct{ name, document, want string }{
 		{"right", `{"record":{"title":"A","is_private":true,"sets":[{"type":"normal","weight_kg":2.5,"reps":8}],"unknown":5}}`, ``},
 		{"null", `{"record":{"title":null,"is_private":null,"sets":null,"rep_range":null}}`, ``},
-		{"number for text", `{"record":{"title":100}}`, `"title" in "record" is a number, but has to be text: put the value in quotes`},
-		{"true for text", `{"record":{"title":true}}`, `"title" in "record" is true or false, but has to be text: put the value in quotes`},
+		{"number for text", `{"record":{"title":100}}`, `"title" in "record" is a number, but has to be text: put it in double quotes, such as "100"`},
+		{"true for text", `{"record":{"title":true}}`, `"title" in "record" is true or false, but has to be text: put it in double quotes, such as "true"`},
 		{"nothing for text", `{"record":{"title":{}}}`, `"title" in "record" has no value, but has to be text: write "" for an empty text`},
 		{"list for text", `{"record":{"title":[]}}`, `"title" in "record" is a list, but has to be text`},
-		{"in other capitals", `{"record":{"TITLE":100}}`, `"TITLE" in "record" is a number, but has to be text: put the value in quotes`},
+		{"in other capitals", `{"record":{"TITLE":100}}`, `"TITLE" in "record" is a number, but has to be text: put it in double quotes, such as "100"`},
 		{"text for a number", `{"record":{"sets":[{"type":"normal"},{"weight_kg":"100"}]}}`,
 			`"weight_kg" in item 2 of "sets" in "record" is text, but has to be a number: write it without quotes and unit`},
 		{"empty cell for a number", `{"record":{"sets":[{"reps":""}]}}`,
