@@ -1,7 +1,6 @@
 package workout
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 	"time"
@@ -91,10 +90,7 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	var req api.CreateWorkoutRequest
-	if err := json.Unmarshal(data, &req); err != nil {
-		return cmdutil.InvalidInputf("failed to parse JSON: %w", err)
-	}
-	if err := cmdutil.CheckRecord("workout", data, req.Workout); err != nil {
+	if err := cmdutil.ParseRecord("workout", data, &req, &req.Workout); err != nil {
 		return err
 	}
 
