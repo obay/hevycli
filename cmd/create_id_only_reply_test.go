@@ -33,6 +33,8 @@ Title: Cable Fly
 Type: weight_reps
 Primary Muscle: chest
 Equipment: machine
+Secondary Muscles: triceps, shoulders
+Custom: Yes
 `, run(t, `{"id":123}`, "table"))
 	})
 
@@ -58,5 +60,5 @@ func TestFolderCreate_BareReply(t *testing.T) {
 	res := newCLI(t, server.URL).run("folder", "create", "Push", "-o", "table")
 
 	require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
-	assert.Equal(t, "Folder created successfully!\nID: 42\nTitle: Push\n", res.stdout)
+	assert.Equal(t, "Folder created successfully!\nID: 42\nTitle: Push\nIndex: 0\n", res.stdout)
 }
