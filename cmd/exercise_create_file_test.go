@@ -240,3 +240,18 @@ func TestExerciseCreateStopsOnEmptyFlag(t *testing.T) {
 		})
 	}
 }
+
+// HEV-701: with an empty --file, such as from --file "$UNSET", the file that was meant is
+// never read. The flags alone must not make the exercise then, because it cannot be
+// deleted through the API.
+func TestExerciseCreateStopsOnEmptyFile(t *testing.T) {
+	var sent []string // the CLI has ended before this is read
+	server := newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		sent = append(sent, r.Method)
+		respond(http.StatusOK, `{"id":123}`)(w, r)
+	})
+
+	res := newCLI(t, server.URL).run("exercise", "create", "--title", "Fly", "--muscle", "chest", "--file", "", "-o", "json")
+
+	assert.Contains(t, refusedMessage(t, res, sent), "failed to read file")
+}
