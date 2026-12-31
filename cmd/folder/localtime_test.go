@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
@@ -77,7 +78,7 @@ func TestFolderGet_ShowsCreatedAndUpdatedInLocalTimezone(t *testing.T) {
 
 	f := utcFolder(t)
 	out := captureStdout(t, func() {
-		printFolderDetails(&f, config.DefaultConfig())
+		printFolderDetails(&f, cmdutil.Printer{Format: output.FormatTable, Config: config.DefaultConfig()})
 	})
 
 	assert.Contains(t, out, "Created: 2026-08-01\n")

@@ -105,9 +105,7 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	output.Println("Routine updated successfully!")
-	output.Printf("ID: %s\n", output.Sanitize(routine.ID))
-	output.Printf("Title: %s\n", output.Sanitize(routine.Title))
-	output.Printf("Exercises: %d\n", len(routine.Exercises))
+	printSavedRoutine(routine, printer)
 
 	return printer.Saved("routine", routine.ID)
 }

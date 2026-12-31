@@ -3,12 +3,12 @@ package workout
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
 
@@ -47,16 +47,18 @@ func runGet(cmd *cobra.Command, args []string) error {
 	}
 
 	// Formatted output
-	printWorkoutDetails(workout, cfg, printer.Formatter)
+	printWorkoutDetails(workout, printer)
 
 	return nil
 }
 
-func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Formatter) {
+func printWorkoutDetails(w *api.Workout, printer cmdutil.Printer) {
 	output.Printf("Workout: %s\n", output.Sanitize(w.Title))
 	output.Printf("ID: %s\n", output.Sanitize(w.ID))
-	output.Printf("Date: %s\n", output.LocalDate(w.StartTime, cfg.Display.DateFormat+" "+cfg.Display.TimeFormat))
+	output.Printf("Date: %s\n", printer.Time(w.StartTime))
 	output.Printf("Duration: %s\n", workoutDuration(w))
+	printer.PrintTime("End", w.EndTime)
+	printWorkoutOrigin(w, printer)
 
 	if w.Description != "" {
 		output.Printf("Description: %s\n", output.SanitizeLines(w.Description))
@@ -64,41 +66,27 @@ func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Fo
 
 	output.Printf("\nExercises (%d):\n", len(w.Exercises))
 	output.Println(strings.Repeat("-", 60))
+	printer.PrintExercises(w.Exercises, false)
+}
 
-	for i, ex := range w.Exercises {
-		output.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
-
-		if ex.Notes != "" {
-			output.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
-		}
-
-		// Print sets in a table
-		table := output.NewSimpleTable([]string{"Set", "Type", "Weight", "Reps", "RPE"})
-
-		for _, set := range ex.Sets {
-			setNum := fmt.Sprintf("%d", set.Index+1)
-			setType := string(set.SetType)
-
-			weight := output.FormatWeight(set.WeightKg, cfg.Display.Units)
-
-			reps := "-"
-			if set.Reps != nil {
-				reps = fmt.Sprintf("%d", *set.Reps)
-			}
-
-			rpe := "-"
-			if set.RPE != nil {
-				rpe = fmt.Sprintf("%.1f", *set.RPE)
-			}
-
-			table.AddRow(setNum, setType, weight, reps, rpe)
-		}
-
-		out, _ := formatter.Format(table)
-		// Indent the table
-		lines := strings.Split(out, "\n")
-		for _, line := range lines {
-			output.Printf("   %s\n", line)
-		}
+// printSavedWorkout prints a workout that Hevy has just saved.
+func printSavedWorkout(w *api.Workout, printer cmdutil.Printer) {
+	output.Printf("ID: %s\n", output.Sanitize(w.ID))
+	output.Printf("Title: %s\n", output.Sanitize(w.Title))
+	output.Printf("Start: %s\n", output.LocalDate(w.StartTime, time.RFC3339))
+	output.Printf("End: %s\n", output.LocalDate(w.EndTime, time.RFC3339))
+	printWorkoutOrigin(w, printer)
+	printer.PrintText("Description", w.Description)
+	output.Printf("Exercises: %d\n", len(w.Exercises))
+	if printer.Human() {
+		printer.PrintExercises(w.Exercises, false)
 	}
+}
+
+func printWorkoutOrigin(w *api.Workout, printer cmdutil.Printer) {
+	if w.RoutineID != nil {
+		printer.PrintText("Routine", *w.RoutineID)
+	}
+	printer.PrintTime("Created", w.CreatedAt)
+	printer.PrintTime("Updated", w.UpdatedAt)
 }

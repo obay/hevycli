@@ -8,7 +8,6 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
 
@@ -46,12 +45,12 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return printer.Print(exercise)
 	}
 
-	printExerciseDetails(exercise, cfg)
+	printExerciseDetails(exercise)
 
 	return nil
 }
 
-func printExerciseDetails(ex *api.ExerciseTemplate, cfg *config.Config) {
+func printExerciseDetails(ex *api.ExerciseTemplate) {
 	output.Printf("Exercise: %s\n", output.Sanitize(ex.Title))
 	output.Printf("ID: %s\n", output.Sanitize(ex.ID))
 	output.Printf("Primary Muscle: %s\n", output.Sanitize(ex.PrimaryMuscleGroup))
@@ -68,9 +67,12 @@ func printExerciseDetails(ex *api.ExerciseTemplate, cfg *config.Config) {
 		output.Printf("Type: %s\n", output.Sanitize(ex.Type))
 	}
 
-	if ex.IsCustom {
-		output.Println("Custom: Yes")
-	} else {
-		output.Println("Custom: No")
+	output.Printf("Custom: %s\n", yesNo(ex.IsCustom))
+}
+
+func yesNo(value bool) string {
+	if value {
+		return "Yes"
 	}
+	return "No"
 }

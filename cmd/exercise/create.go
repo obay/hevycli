@@ -145,6 +145,8 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 	output.Printf("Type: %s\n", output.Sanitize(exercise.Type))
 	output.Printf("Primary Muscle: %s\n", output.Sanitize(exercise.PrimaryMuscleGroup))
 	output.Printf("Equipment: %s\n", output.Sanitize(exercise.Equipment))
+	printer.PrintText("Secondary Muscles", strings.Join(exercise.SecondaryMuscleGroups, ", "))
+	printer.PrintText("Custom", yesNo(exercise.IsCustom))
 
 	return printer.Saved("exercise", exercise.ID)
 }

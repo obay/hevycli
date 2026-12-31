@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
@@ -61,7 +62,7 @@ func TestPrintWorkoutDetails_ShowsStartTimeInLocalTimezone(t *testing.T) {
 	formatter := output.NewFormatter(output.Options{Format: output.FormatTable, NoColor: true})
 
 	out := captureStdout(t, func() {
-		printWorkoutDetails(utcWorkout(), cfg, formatter)
+		printWorkoutDetails(utcWorkout(), cmdutil.Printer{Format: output.FormatTable, Formatter: formatter, Config: cfg})
 	})
 
 	assert.Contains(t, out, "Date: 2026-09-01 08:30\n")

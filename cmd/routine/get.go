@@ -2,13 +2,13 @@ package routine
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
 
@@ -46,45 +46,12 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return printer.PrintRecord("routine", routine)
 	}
 
-	printRoutineDetails(routine, cfg, printer.Formatter)
+	printRoutineDetails(routine, printer)
 
 	return nil
 }
 
-// routineSetRow returns the Set, Type, Weight and Reps cells for a routine set.
-func routineSetRow(set api.Set, units string) []string {
-	setType := string(set.SetType)
-	if setType == "" {
-		setType = "normal"
-	}
-	return []string{
-		fmt.Sprintf("%d", set.Index+1),
-		setType,
-		output.FormatWeight(set.WeightKg, units),
-		formatRoutineReps(set),
-	}
-}
-
-// formatRoutineReps shows fixed reps, or else the rep range: "8-12" for both
-// ends, "8+" for a start only, "≤12" for an end only. Without either it is "-".
-func formatRoutineReps(set api.Set) string {
-	if set.Reps != nil {
-		return fmt.Sprintf("%d", *set.Reps)
-	}
-	if r := set.RepRange; r != nil {
-		switch {
-		case r.Start != nil && r.End != nil:
-			return fmt.Sprintf("%g-%g", *r.Start, *r.End)
-		case r.Start != nil:
-			return fmt.Sprintf("%g+", *r.Start)
-		case r.End != nil:
-			return fmt.Sprintf("≤%g", *r.End)
-		}
-	}
-	return "-"
-}
-
-func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Formatter) {
+func printRoutineDetails(r *api.Routine, printer cmdutil.Printer) {
 	output.Printf("Routine: %s\n", output.Sanitize(r.Title))
 	output.Printf("ID: %s\n", output.Sanitize(r.ID))
 
@@ -92,33 +59,25 @@ func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Fo
 		output.Printf("Folder: %d\n", *r.FolderID)
 	}
 
-	output.Printf("Created: %s\n", output.LocalDate(r.CreatedAt, cfg.Display.DateFormat))
-	output.Printf("Updated: %s\n", output.LocalDate(r.UpdatedAt, cfg.Display.DateFormat))
+	output.Printf("Created: %s\n", printer.Day(r.CreatedAt))
+	output.Printf("Updated: %s\n", printer.Day(r.UpdatedAt))
 
 	output.Printf("\nExercises (%d):\n", len(r.Exercises))
 	output.Println(strings.Repeat("-", 60))
+	printer.PrintExercises(r.Exercises, true)
+}
 
-	for i, ex := range r.Exercises {
-		output.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
-
-		if ex.Notes != "" {
-			output.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
-		}
-
-		output.Printf("   Sets: %d\n", len(ex.Sets))
-
-		// Show set details
-		if len(ex.Sets) > 0 {
-			table := output.NewSimpleTable([]string{"Set", "Type", "Weight", "Reps"})
-			for _, set := range ex.Sets {
-				table.AddRow(routineSetRow(set, cfg.Display.Units)...)
-			}
-
-			out, _ := formatter.Format(table)
-			lines := strings.Split(out, "\n")
-			for _, line := range lines {
-				output.Printf("   %s\n", line)
-			}
-		}
+// printSavedRoutine prints a routine that Hevy has just saved.
+func printSavedRoutine(r *api.Routine, printer cmdutil.Printer) {
+	output.Printf("ID: %s\n", output.Sanitize(r.ID))
+	output.Printf("Title: %s\n", output.Sanitize(r.Title))
+	if r.FolderID != nil {
+		printer.PrintText("Folder", strconv.Itoa(*r.FolderID))
+	}
+	printer.PrintTime("Created", r.CreatedAt)
+	printer.PrintTime("Updated", r.UpdatedAt)
+	output.Printf("Exercises: %d\n", len(r.Exercises))
+	if printer.Human() {
+		printer.PrintExercises(r.Exercises, true)
 	}
 }

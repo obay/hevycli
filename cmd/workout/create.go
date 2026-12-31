@@ -2,7 +2,6 @@ package workout
 
 import (
 	"fmt"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -119,11 +118,7 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	output.Println("Workout created successfully!")
-	output.Printf("ID: %s\n", output.Sanitize(workout.ID))
-	output.Printf("Title: %s\n", output.Sanitize(workout.Title))
-	output.Printf("Start: %s\n", output.LocalDate(workout.StartTime, time.RFC3339))
-	output.Printf("End: %s\n", output.LocalDate(workout.EndTime, time.RFC3339))
-	output.Printf("Exercises: %d\n", len(workout.Exercises))
+	printSavedWorkout(workout, printer)
 
 	return printer.Saved("workout", workout.ID)
 }
