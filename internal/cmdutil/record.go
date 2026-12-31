@@ -9,8 +9,8 @@ import (
 )
 
 // recordKinds are the records that hevycli writes with ParseRecord. Each is also the
-// outer key of its file, which a routine or workout can leave out. withArticle is the kind in a sentence, and example shows the
-// fields in the advice of an error.
+// outer key of its file, which a routine or workout can leave out. withArticle is the
+// kind in a sentence, and example shows the fields in the advice of an error.
 var recordKinds = []struct{ kind, withArticle, example string }{
 	{"routine", "a routine", `"title": "...", "exercises": [...]`},
 	{"workout", "a workout", `"title": "...", "exercises": [...]`},
