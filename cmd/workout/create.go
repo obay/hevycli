@@ -115,7 +115,7 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	}
 
 	if printer.Structured() {
-		return printer.Print(workout)
+		return printer.PrintSaved("workout", workout.ID, workout)
 	}
 
 	fmt.Println("Workout created successfully!")

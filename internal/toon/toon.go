@@ -43,6 +43,10 @@ func FromJSON(data []byte) ([]byte, error) {
 	return lib.Marshal(value)
 }
 
+// EndMark returns the last line of a TOON file that holds a record of kind, such as
+// "routine". TOON does not show by itself that the end of a file is missing.
+func EndMark(kind string) string { return "end_of: " + kind }
+
 // ordered reads the next value of decoder. It returns an object as the library's own
 // type, because the library sorts the fields of a Go map. place says where the value is.
 func ordered(decoder *json.Decoder, place string) (any, error) {

@@ -10,6 +10,7 @@ import (
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
+	"github.com/obay/hevycli/internal/toon"
 )
 
 var validateKey bool
@@ -68,6 +69,15 @@ func runSet(cmd *cobra.Command, args []string) error {
 
 	key, value := strings.ToLower(args[0]), args[1]
 
+	// The format of the answer can come from the environment, which cfg is without.
+	settings, err := config.Load(cmdutil.ConfigPath(cmd))
+	if err != nil {
+		settings = cfg
+	}
+	printer := cmdutil.NewPrinter(cmd, settings)
+	structured := printer.Structured() && toon.On // as JSON it is new, and comes with axi
+	result := setResult{Set: key}
+
 	// Map key to config field
 	switch key {
 	case "api-key", "apikey", "key":
@@ -75,13 +85,20 @@ func runSet(cmd *cobra.Command, args []string) error {
 			if err := cmdutil.CheckBaseURL(cmd, cfg); err != nil {
 				return err
 			}
-			fmt.Print("Validating API key... ")
+			if !structured {
+				fmt.Print("Validating API key... ")
+			}
 			client := api.NewClient(value, api.WithBaseURL(cfg.GetBaseURL()))
 			if err := client.ValidateAuth(); err != nil {
-				fmt.Println("FAILED")
+				if !structured {
+					fmt.Println("FAILED")
+				}
 				return keyCheckError(err)
 			}
-			fmt.Println("OK")
+			if !structured {
+				fmt.Println("OK")
+			}
+			result.Validated = true
 		}
 		cfg.API.Key = value
 
@@ -130,8 +147,18 @@ func runSet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to save config: %w", err)
 	}
 
+	if structured {
+		return printer.Print(result)
+	}
 	fmt.Printf("Set %s successfully\n", key)
 	return nil
+}
+
+// setResult is what config set prints as JSON and axi. It never holds the value, which
+// can be the API key.
+type setResult struct {
+	Set       string `json:"set"`
+	Validated bool   `json:"validated,omitempty"` // the key was tried at the API
 }
 
 // checkNothingLost returns an error if saving cfg would remove something from

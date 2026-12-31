@@ -101,7 +101,7 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	if printer.Structured() {
-		return printer.Print(routine)
+		return printer.PrintSaved("routine", routine.ID, routine)
 	}
 
 	fmt.Println("Routine updated successfully!")

@@ -46,7 +46,7 @@ func asTOON(t *testing.T, kind, content string) string {
 	t.Helper()
 	text, err := toon.FromJSON([]byte(content))
 	require.NoError(t, err)
-	return string(text) + "\nend_of: " + kind + "\n"
+	return string(text) + "\n" + toon.EndMark(kind) + "\n"
 }
 
 // fullRecords are what the API returns for a record with the values that a text format
