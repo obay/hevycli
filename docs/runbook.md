@@ -188,7 +188,7 @@ gh release edit v1.0.0 --repo obay/hevycli --prerelease
 
 ## Communications
 
-A problem that users have to act on goes into `CHANGELOG.md` and the notes of the release that fixes it. A security problem is not discussed in public before its fix is released.
+A problem that users have to act on goes into `CHANGELOG.md` and the notes of the release that fixes it. The maintainer does not discuss a security problem in public before its fix is released, and then publishes a GitHub security advisory for it. The reporter may publish it once the fix is released, or 90 days after the report at the latest, as [SECURITY.md](../SECURITY.md#publishing-the-details) says.
 
 ## Evidence to retain
 
