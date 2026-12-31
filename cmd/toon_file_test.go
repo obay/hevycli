@@ -76,7 +76,7 @@ const fullExercises = `{"index":0,"title":"Squat","notes":"First line\nSecond: \
 // Hevy receives the same bytes each time.
 func TestRecordIsSentTheSameAsTOON(t *testing.T) {
 	for _, full := range fullRecords {
-		got := newCLI(t, newFakeAPI(t, respond(http.StatusOK, full.reply)).URL).run(full.kind, "get", "x1", "-o", "json")
+		got := newCLI(t, newFakeAPI(t, respond(http.StatusOK, full.reply)).URL).start(full.kind, "get", "x1", "-o", "json")
 		require.Equal(t, 0, got.exitCode, "stderr: %s", got.stderr)
 		alone := strings.Replace(got.stdout, full.from, full.to, 1)
 		require.NotEqual(t, got.stdout, alone)
@@ -353,14 +353,14 @@ func TestTOONIsSwitchedOff(t *testing.T) {
 			c.stdin = content
 
 			for _, from := range []string{path, "-"} {
-				res := c.run(append(file.args, "--file", from, "--title", "New", "-o", "json")...)
+				res := c.start(append(file.args, "--file", from, "--title", "New", "-o", "json")...)
 
 				message := refusedMessage(t, res, server.requestKeys())
 				assert.Contains(t, message, "failed to parse JSON: invalid character")
 				assert.NotContains(t, message, "end_of")
 			}
 
-			help := c.run(file.args[0], file.args[1], "--help")
+			help := c.start(file.args[0], file.args[1], "--help")
 			require.Zero(t, help.exitCode, help.stderr)
 			assert.NotRegexp(t, `(?i)toon|end_of`, help.stdout)
 		})

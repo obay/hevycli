@@ -56,7 +56,7 @@ func TestPRDWorkoutListExampleMatchesTheOutput(t *testing.T) {
 	server := newFakeAPI(t, respond(http.StatusOK,
 		`{"page":1,"page_count":127,"workouts":`+string(list.Workouts)+`}`))
 
-	res := newCLI(t, server.URL).run("workout", "list", "--limit", "1", "--output", "json")
+	res := newCLI(t, server.URL).start("workout", "list", "--limit", "1", "--output", "json")
 
 	require.Zero(t, res.exitCode, res.stderr)
 	assert.Equal(t, example, strings.TrimSpace(res.stdout))

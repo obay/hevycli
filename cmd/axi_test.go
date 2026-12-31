@@ -34,7 +34,7 @@ type axiRun struct {
 	reply      string
 }
 
-// axiRuns has every command that prints a result, with a result, an empty result where
+// axiRuns has every command but help and completion, with a result, an empty result where
 // there can be one, and an error.
 var axiRuns = map[string][]axiRun{
 	"workout list": {
@@ -144,6 +144,10 @@ var axiRuns = map[string][]axiRun{
 		{"refused key", "api-key new-key", 401, `{}`},
 		{"error", "units stones", 200, ``},
 	},
+	"config init":          {{"error", "", 200, ``}}, // these four were removed, and say so
+	"exercise interactive": {{"error", "", 200, ``}},
+	"routine builder":      {{"error", "", 200, ``}},
+	"workout start":        {{"error", "", 200, ``}},
 	"version": {
 		{"result", "", 200, ``},
 		{"error", "--bogus", 200, ``},
@@ -180,15 +184,15 @@ func (run axiRun) arguments(t *testing.T, command string) []string {
 	return args
 }
 
-// printing returns the paths of all commands that print a result: every command that can be run,
-// except those that only print help or a shell script.
-func printing(parent *cobra.Command) []string {
+// allCommands returns the paths of all commands below parent, except the groups, help and
+// completion: what these print is help or a shell script, the same in every format.
+func allCommands(parent *cobra.Command) []string {
 	var paths []string
 	for _, c := range parent.Commands() {
 		path := strings.TrimPrefix(c.CommandPath(), "hevycli ")
 		switch {
 		case c.HasSubCommands():
-			paths = append(paths, printing(c)...)
+			paths = append(paths, allCommands(c)...)
 		case path != "help" && path != "completion":
 			paths = append(paths, path)
 		}
@@ -200,8 +204,8 @@ func printing(parent *cobra.Command) []string {
 // same order, with the same values, and exits with the same code. A result and an error
 // are on stdout, with nothing else.
 func TestAXIHasWhatJSONHas(t *testing.T) {
-	commands := printing(rootCmd)
-	require.Greater(t, len(commands), 20)
+	commands := allCommands(rootCmd)
+	require.Greater(t, len(commands), 25)
 	for command := range axiRuns {
 		assert.Contains(t, commands, command, "a case for a command that does not exist")
 	}
@@ -243,7 +247,9 @@ func TestAXIHasWhatJSONHas(t *testing.T) {
 				assert.JSONEq(t, value, string(back))
 			})
 		}
-		assert.True(t, names["result"], "%s has no run with a result", command)
+		found, _, err := rootCmd.Find(strings.Fields(command))
+		require.NoError(t, err)
+		assert.True(t, names["result"] || found.Short == "Removed", "%s has no run with a result", command)
 		assert.True(t, names["error"], "%s has no run with an error", command)
 	}
 }
@@ -294,6 +300,34 @@ func TestAXIText(t *testing.T) {
 			assert.Empty(t, res.stderr)
 			assert.Equal(t, tt.want, axiTimestamp.ReplaceAllString(res.stdout, "  timestamp: now"))
 		})
+	}
+}
+
+// What get prints is edited and sent back. In axi it is a whole file as it is, and Hevy
+// receives the same as from JSON.
+func TestAXIFromGetIsSentBack(t *testing.T) {
+	for _, full := range fullRecords {
+		var sent [][]string
+		for _, format := range []string{"json", "axi"} {
+			got := axiRun{status: http.StatusOK, reply: full.reply}.withTOON(t).start(full.kind, "get", "x1", "-o", format)
+			require.Equal(t, 0, got.exitCode, got.stdout+got.stderr)
+			edited := got.stdout
+			for _, notes := range []string{`"notes": "true\n-5",`, `    notes: "true\n-5"` + "\n"} { // not together with pinned_notes
+				edited = strings.Replace(edited, notes, "", 1)
+			}
+			if full.kind == "workout" { // get cannot print it, and update needs it
+				edited = strings.Replace(edited, `"title": "100",`, `"title": "100", "is_private": true,`, 1)
+				edited = strings.Replace(edited, "title: \"100\"\n", "title: \"100\"\nis_private: true\n", 1)
+			}
+
+			res, bodies := runTOON(t, edited, true, full.kind, "update", "x1", "--title", "Edited")
+
+			require.Equal(t, 0, res.exitCode, res.stderr)
+			require.Len(t, bodies, 1)
+			assert.Contains(t, bodies[0], `"title":"Edited"`)
+			sent = append(sent, bodies)
+		}
+		assert.Equal(t, sent[0], sent[1])
 	}
 }
 
@@ -393,7 +427,7 @@ func TestAXIIsSwitchedOff(t *testing.T) {
 	}
 
 	t.Run("flag", func(t *testing.T) {
-		for _, command := range append(printing(rootCmd), "completion", "bogus", "--version") {
+		for _, command := range append(allCommands(rootCmd), "completion", "bogus", "--version") {
 			res := newRun(t).start(append(strings.Fields(command), "-o", "axi")...)
 
 			assert.Equal(t, 1, res.exitCode, command)
@@ -462,7 +496,7 @@ func TestAXIIsSwitchedOff(t *testing.T) {
 	})
 
 	t.Run("help", func(t *testing.T) {
-		for _, command := range append(printing(rootCmd), "", "workout", "routine", "exercise", "folder", "stats", "config", "completion") {
+		for _, command := range append(allCommands(rootCmd), "", "workout", "routine", "exercise", "folder", "stats", "config", "completion") {
 			res := newRun(t).start(append(strings.Fields(command), "--help")...)
 
 			require.Equal(t, 0, res.exitCode, command)

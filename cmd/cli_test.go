@@ -97,7 +97,8 @@ func writeConfig(t *testing.T, path, apiKey, baseURL string) {
 // instead of reaching the real Hevy API.
 //
 // With HEVYCLI_TEST_AXI set, a run that asks for JSON gets axi, and the test sees that
-// turned into JSON. So every test of JSON output is a test of axi too.
+// turned into JSON. So every test of JSON output is a test of axi too, but for those that
+// need the text of JSON itself or a hevycli without TOON: they call start.
 func (c *cli) run(args ...string) cliResult {
 	c.t.Helper()
 	if os.Getenv(cliAXIEnv) == "" {
