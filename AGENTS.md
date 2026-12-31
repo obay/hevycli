@@ -19,17 +19,17 @@ What gets built next, and what does not, is in the [build plan](docs/plan.md).
 
 Run these, not something inferred from the build files. CI runs the same ones.
 
-| Command         | Does                                                                                         |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| `make build`    | Builds `./hevycli`                                                                           |
-| `make test`     | Runs every test, then those that compare text again with colour forced on                    |
-| `make lint`     | Runs golangci-lint, also on the live suite                                                   |
-| `make scan`     | Looks for secrets in every commit of the branch, and for known vulnerabilities that are used |
-| `make package`  | Builds unsigned release archives in `dist/`, without publishing. Needs GoReleaser and Syft   |
-| `make smoke`    | Checks the archives in `dist/` and starts the one for this machine                           |
-| `make version`  | Prints the version, derived from the Git tag                                                 |
-| `make docs`     | Checks the documents: formatting, lint, required files, links, template markers, diagrams    |
-| `make e2e-live` | Reads a real Hevy account. Only as described in [Live read-only tests][live]                 |
+| Command         | Does                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------- |
+| `make build`    | Builds `./hevycli`                                                                                      |
+| `make test`     | Runs every test, then those of the commands again with colour forced on and with `axi` in place of JSON |
+| `make lint`     | Runs golangci-lint, also on the live suite                                                              |
+| `make scan`     | Looks for secrets in every commit of the branch, and for known vulnerabilities that are used            |
+| `make package`  | Builds unsigned release archives in `dist/`, without publishing. Needs GoReleaser and Syft              |
+| `make smoke`    | Checks the archives in `dist/` and starts the one for this machine                                      |
+| `make version`  | Prints the version, derived from the Git tag                                                            |
+| `make docs`     | Checks the documents: formatting, lint, required files, links, template markers, diagrams               |
+| `make e2e-live` | Reads a real Hevy account. Only as described in [Live read-only tests][live]                            |
 
 Two more are for CI: `make scan-new-vulnerabilities` looks only for vulnerabilities that the branch adds to `origin/main`, and `make codeowners` asks GitHub for errors in `CODEOWNERS` at a pushed commit.
 
@@ -37,23 +37,23 @@ Two more are for CI: `make scan-new-vulnerabilities` looks only for vulnerabilit
 
 ## Component map
 
-| Path                    | Owns                                                                                                     |
-| ----------------------- | -------------------------------------------------------------------------------------------------------- |
-| `main.go`, `cmd/`       | The command tree, one package per group. `cmd/root.go` holds the global flags, error output, exit codes  |
-| `internal/api/`         | The only code that talks to Hevy: requests, one retry for reads, redirects, API types, error codes       |
-| `internal/cmdutil/`     | What commands share: loading the configuration, making the client, paging, checking IDs and titles       |
-| `internal/config/`      | The config file and the `HEVYCLI_*` variables                                                            |
-| `internal/output/`      | JSON, table and plain output, units, and removing control characters from stored text                    |
-| `internal/toon/`        | TOON to JSON and back, the only user of the TOON library. Switched off for now: [plan](docs/plan.md)     |
-| `e2e/`                  | The live, read-only test suite. `e2e/guard.go` lists every command and says which ones the suite may run |
-| `scripts/releasenotes/` | Takes a version's section out of `CHANGELOG.md` for the release                                          |
-| `scripts/doccheck/`     | The document check behind `make docs`                                                                    |
-| `scripts/mermaidcheck/` | The check of the Mermaid diagrams, also behind `make docs`, with its npm packages                        |
-| `scripts/newvulns/`     | The comparison behind `make scan-new-vulnerabilities`                                                    |
-| `scripts/attestation/`  | Says when the owner has to attest the documents again, for the Attestation workflow                      |
-| `scripts/codeowners.sh` | The check behind `make codeowners`                                                                       |
-| `scripts/smoke.sh`      | The check behind `make smoke`                                                                            |
-| `docs/`                 | [Architecture](docs/architecture.md), runbook, onboarding, policy and records                            |
+| Path                    | Owns                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main.go`, `cmd/`       | The command tree, one package per group. `cmd/root.go` holds the global flags, error output, exit codes                                      |
+| `internal/api/`         | The only code that talks to Hevy: requests, one retry for reads, redirects, API types, error codes                                           |
+| `internal/cmdutil/`     | What commands share: loading the configuration, making the client, paging, checking IDs and titles, printing the result in the chosen format |
+| `internal/config/`      | The config file and the `HEVYCLI_*` variables                                                                                                |
+| `internal/output/`      | JSON, table, plain and `axi` output, units, and removing control characters from stored text. `axi` is switched off: [plan](docs/plan.md)    |
+| `internal/toon/`        | TOON to JSON and back, the only user of the TOON library. Switched off for now: [plan](docs/plan.md)                                         |
+| `e2e/`                  | The live, read-only test suite. `e2e/guard.go` lists every command and says which ones the suite may run                                     |
+| `scripts/releasenotes/` | Takes a version's section out of `CHANGELOG.md` for the release                                                                              |
+| `scripts/doccheck/`     | The document check behind `make docs`                                                                                                        |
+| `scripts/mermaidcheck/` | The check of the Mermaid diagrams, also behind `make docs`, with its npm packages                                                            |
+| `scripts/newvulns/`     | The comparison behind `make scan-new-vulnerabilities`                                                                                        |
+| `scripts/attestation/`  | Says when the owner has to attest the documents again, for the Attestation workflow                                                          |
+| `scripts/codeowners.sh` | The check behind `make codeowners`                                                                                                           |
+| `scripts/smoke.sh`      | The check behind `make smoke`                                                                                                                |
+| `docs/`                 | [Architecture](docs/architecture.md), runbook, onboarding, policy and records                                                                |
 
 Tests in `cmd/` read `docs/prd/PRD-0001-hevycli.md`: its command reference and examples have to match the program.
 

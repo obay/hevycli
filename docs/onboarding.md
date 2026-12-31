@@ -69,14 +69,14 @@ make scan
 make docs
 ```
 
-| Command             | Expected                                                                                           |
-| ------------------- | -------------------------------------------------------------------------------------------------- |
-| `make build`        | A file `hevycli`                                                                                   |
-| `./hevycli version` | `hevycli`, then the last tag, the number of commits since, and the commit                          |
-| `make test`         | `ok` or `no test files` for every package, twice for those in `cmd`                                |
-| `make lint`         | `0 issues.`                                                                                        |
-| `make scan`         | `no leaks found`, then `No vulnerabilities found.`                                                 |
-| `make docs`         | `0 issues in 0 files`, `required files, links and template markers are in order`, `diagrams parse` |
+| Command             | Expected                                                                                              |
+| ------------------- | ----------------------------------------------------------------------------------------------------- |
+| `make build`        | A file `hevycli`                                                                                      |
+| `./hevycli version` | `hevycli`, then the last tag, the number of commits since, and the commit                             |
+| `make test`         | `ok` or `no test files` for every package, twice for those in `cmd` and a third time for `cmd` itself |
+| `make lint`         | `0 issues.`                                                                                           |
+| `make scan`         | `no leaks found`, then `No vulnerabilities found.`                                                    |
+| `make docs`         | `0 issues in 0 files`, `required files, links and template markers are in order`, `diagrams parse`    |
 
 The first run downloads the dependencies and the tools.
 
