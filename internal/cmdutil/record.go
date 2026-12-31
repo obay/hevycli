@@ -3,6 +3,7 @@ package cmdutil
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"reflect"
 	"strings"
 )
@@ -22,12 +23,17 @@ var recordKinds = []struct{ kind, withArticle, example string }{
 //
 // It refuses a file from which nothing was read into record. Flags such as --title could
 // otherwise make the request complete, and the file's content would be lost.
+//
+// It also refuses a routine or workout that is not whole; see checkWhole.
 func ParseRecord(kind string, data []byte, req, record any) error {
 	err := json.Unmarshal(data, req)
 	// Whether something was read decides, not which keys the file has: encoding/json
 	// also accepts a key in other capitals, and such a file is fine.
 	if err == nil && !reflect.ValueOf(record).Elem().IsZero() {
-		return nil
+		if kind == "exercise" {
+			return nil // its flags can fill the gaps, so exercise create checks it
+		}
+		return checkWhole(kind, record)
 	}
 	var withArticle, example string
 	for _, k := range recordKinds {
@@ -40,6 +46,53 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 			problem, kind, kind, kind, example)
 	}
 	return InvalidInputf("failed to parse JSON: %w", err)
+}
+
+// checkWhole refuses a routine or workout without its exercises, an exercise without its
+// template ID or sets, and a set without its type. A create or update sends the whole
+// record, so what is missing or misspelled could be removed in Hevy. A list that is
+// empty but written out is whole.
+func checkWhole(kind string, record any) error {
+	// Read back from what would be sent, where the fields have one name in every request
+	// and a missing list is null.
+	sent, err := json.Marshal(record)
+	if err != nil {
+		return err
+	}
+	var whole struct {
+		Exercises []struct {
+			TemplateID string `json:"exercise_template_id"`
+			Sets       []struct {
+				Type string `json:"type"`
+			} `json:"sets"`
+		} `json:"exercises"`
+	}
+	if err := json.Unmarshal(sent, &whole); err != nil {
+		return err
+	}
+
+	missing := func(where, field, advice string) error {
+		return InvalidInputf(`%s has no "%s"; nothing was sent. Add it to the file, or correct its name there. %s`, where, field, advice)
+	}
+	if whole.Exercises == nil {
+		return missing("the "+kind, "exercises", `A `+kind+` without exercises needs "exercises": []`)
+	}
+	for i, exercise := range whole.Exercises {
+		where := fmt.Sprintf("exercise %d", i+1)
+		if strings.TrimSpace(exercise.TemplateID) == "" {
+			return missing(where, "exercise_template_id", `"hevycli exercise search" finds the ID`)
+		}
+		if exercise.Sets == nil {
+			return missing(where, "sets", `An exercise without sets needs "sets": []`)
+		}
+		for j, set := range exercise.Sets {
+			if strings.TrimSpace(set.Type) == "" {
+				return missing(fmt.Sprintf("set %d of %s", j+1, where), "type",
+					`It is "normal", "warmup", "failure" or "dropset"`)
+			}
+		}
+	}
+	return nil
 }
 
 // noRecord says why data holds no record of this kind. It returns "" when the file did
