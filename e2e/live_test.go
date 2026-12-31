@@ -146,7 +146,10 @@ func (s *suite) workoutGet(t *testing.T) {
 		)
 	}
 	for _, w := range sample(s.workouts) {
-		want := []string{"End: " + s.local(w, "end_time", "2006-01-02 15:04") + "\n"}
+		var want []string
+		if !instant(w, "end_time").IsZero() {
+			want = append(want, "End: "+s.local(w, "end_time", "2006-01-02 15:04")+"\n")
+		}
 		for _, exercise := range list(w, "exercises") {
 			e, _ := exercise.(object)
 			want = append(want, "Template: "+str(e, "exercise_template_id")+"\n")
