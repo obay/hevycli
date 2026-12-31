@@ -74,7 +74,7 @@ func commandLine(t *testing.T, path string) []string {
 	t.Helper()
 	body := filepath.Join(t.TempDir(), "body.json")
 	require.NoError(t, os.WriteFile(body,
-		[]byte(`{"workout":{"title":"T","is_private":true},"routine":{"title":"T"}}`), 0o600))
+		[]byte(`{"workout":{"title":"T","is_private":true,"exercises":[]},"routine":{"title":"T","exercises":[]}}`), 0o600))
 
 	args := strings.Fields(path)
 	for _, arg := range apiCommands[path] {

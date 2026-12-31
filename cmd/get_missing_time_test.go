@@ -17,7 +17,7 @@ import (
 // Commands that show one item then print "-", not a date in the year 0 or 1.
 func TestSingleItemShowsDashForMissingTime(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "workout.json")
-	require.NoError(t, os.WriteFile(file, []byte(`{"workout":{"title":"Legs","is_private":true}}`), 0o600))
+	require.NoError(t, os.WriteFile(file, []byte(`{"workout":{"title":"Legs","is_private":true,"exercises":[]}}`), 0o600))
 
 	const (
 		workoutAbsent = `{"id":"w1","title":"Legs"}`

@@ -16,8 +16,8 @@ import (
 // Sent as it is, it would make a private workout public.
 func TestWorkoutUpdateRequiresIsPrivate(t *testing.T) {
 	for name, body := range map[string]string{
-		"omitted": `{"workout":{"title":"Legs"}}`,
-		"null":    `{"workout":{"title":"Legs","is_private":null}}`,
+		"omitted": `{"workout":{"title":"Legs","exercises":[]}}`,
+		"null":    `{"workout":{"title":"Legs","is_private":null,"exercises":[]}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			server := newFakeAPI(t, respond(http.StatusOK, `{"workout":[{"id":"w1","title":"Legs"}]}`))

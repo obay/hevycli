@@ -16,7 +16,7 @@ import (
 
 func TestWorkoutWritesPrintLocalTimes(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "workout.json")
-	require.NoError(t, os.WriteFile(file, []byte(`{"workout":{"title":"Legs","is_private":true}}`), 0o600))
+	require.NoError(t, os.WriteFile(file, []byte(`{"workout":{"title":"Legs","is_private":true,"exercises":[]}}`), 0o600))
 	const reply = `{"workout":[{"id":"w1","title":"Legs","start_time":"2026-12-25T02:00:00Z","end_time":"2026-12-25T03:30:00Z"}]}`
 
 	commands := map[string][]string{
