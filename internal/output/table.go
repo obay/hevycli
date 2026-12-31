@@ -40,6 +40,8 @@ func (f *TableFormatter) Format(data interface{}) (string, error) {
 	// Apply styling
 	if !f.opts.NoColor {
 		t = t.StyleFunc(f.styleFunc)
+	} else if f.opts.Padded {
+		t = t.StyleFunc(func(_, _ int) lipgloss.Style { return lipgloss.NewStyle().Padding(0, 1) })
 	}
 
 	return t.Render(), nil

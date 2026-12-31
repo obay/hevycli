@@ -21,6 +21,7 @@ import (
 //	// the view for people, or plain
 type Printer struct {
 	Format output.FormatType
+	Color  bool
 	// Formatter lays out tables, for the view for people and for plain.
 	Formatter output.Formatter
 }
@@ -32,14 +33,31 @@ func NewPrinter(cmd *cobra.Command, cfg *config.Config) Printer {
 		value, _ := cmd.Flags().GetString("output")
 		format = output.FormatType(value)
 	}
+	color := useColor(cmd, cfg)
 	return Printer{
 		Format: format,
+		Color:  color,
 		Formatter: output.NewFormatter(output.Options{
 			Format:  format,
-			NoColor: !cfg.Display.Color,
-			Writer:  os.Stdout,
+			NoColor: !color,
+			// The setting has always printed narrower tables, which a script may read.
+			Padded: cfg.Display.Color,
+			Writer: os.Stdout,
 		}),
 	}
+}
+
+// useColor reports whether to print in colour: not with --no-color, HEVYCLI_NO_COLOR or
+// NO_COLOR, and otherwise as cfg says. --no-color=false turns on what cfg turns off.
+func useColor(cmd *cobra.Command, cfg *config.Config) bool {
+	if os.Getenv("HEVYCLI_NO_COLOR") != "" || os.Getenv("NO_COLOR") != "" {
+		return false
+	}
+	if cmd.Flags().Changed("no-color") {
+		noColor, _ := cmd.Flags().GetBool("no-color")
+		return !noColor
+	}
+	return cfg.Display.Color
 }
 
 // Structured reports whether the whole result is printed as one value, as JSON or axi.

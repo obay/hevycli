@@ -45,6 +45,8 @@ func (f FormatType) Structured() bool {
 type Options struct {
 	Format  FormatType
 	NoColor bool
+	// Padded keeps the space around the cells of a table when NoColor is set.
+	Padded  bool
 	Quiet   bool
 	Verbose bool
 	Writer  io.Writer

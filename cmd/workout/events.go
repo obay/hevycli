@@ -142,14 +142,20 @@ func runEvents(cmd *cobra.Command, args []string) error {
 			return nil
 		}
 
+		color := func(code string) lipgloss.Style {
+			if !printer.Color {
+				return lipgloss.NewStyle()
+			}
+			return lipgloss.NewStyle().Foreground(lipgloss.Color(code))
+		}
 		rows := make([][]string, len(filteredEvents))
 		for i, event := range filteredEvents {
 			typeStr := output.Sanitize(string(event.Type))
 			switch event.Type {
 			case api.EventTypeUpdated:
-				typeStr = lipgloss.NewStyle().Foreground(lipgloss.Color("12")).Render("updated")
+				typeStr = color("12").Render("updated")
 			case api.EventTypeDeleted:
-				typeStr = lipgloss.NewStyle().Foreground(lipgloss.Color("9")).Render("deleted")
+				typeStr = color("9").Render("deleted")
 			}
 
 			title := "-"
@@ -167,7 +173,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 
 		t := table.New().
 			Border(lipgloss.NormalBorder()).
-			BorderStyle(lipgloss.NewStyle().Foreground(lipgloss.Color("240"))).
+			BorderStyle(color("240")).
 			Headers("Type", "Workout ID", "Title", "Time").
 			Rows(rows...)
 
