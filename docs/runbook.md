@@ -139,7 +139,7 @@ The binary has no Apple signature. The cask removes the quarantine flag, but an 
 
 ## Rollback
 
-A published version is not withdrawn. The preferred way is always to fix the problem and release the next version: expect the time of a pull request plus about 3 minutes for the workflow.
+A published version is not withdrawn. The preferred way is always to fix the problem and release the next version: expect the time of a pull request plus the release workflow, which took 2 to 3 minutes up to v0.4.2 and takes longer since the scan and the signature.
 
 When a fix takes longer, take the version back from Homebrew and Scoop.
 
