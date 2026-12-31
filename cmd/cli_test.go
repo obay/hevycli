@@ -36,10 +36,15 @@ const cliArgsEnv = "HEVYCLI_TEST_CLI_ARGS"
 // itself does not know it: TestMain is not part of the program.
 const cliTOONEnv = "HEVYCLI_TEST_TOON"
 
+// cliColorEnv lets the re-run test binary print colour, as hevycli does.
+const cliColorEnv = "HEVYCLI_TEST_COLOR"
+
 // TestMain turns colour off, here and in the re-run binary: the tests compare
 // plain text, and with CLICOLOR_FORCE set lipgloss would add escape sequences.
 func TestMain(m *testing.M) {
-	lipgloss.SetColorProfile(termenv.Ascii)
+	if os.Getenv(cliColorEnv) == "" {
+		lipgloss.SetColorProfile(termenv.Ascii)
+	}
 	if raw, ok := os.LookupEnv(cliArgsEnv); ok {
 		var args []string
 		if err := json.Unmarshal([]byte(raw), &args); err != nil {
