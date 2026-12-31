@@ -9,6 +9,8 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -93,7 +95,62 @@ func writeConfig(t *testing.T, path, apiKey, baseURL string) {
 // HEVYCLI_* variables, and its HTTPS traffic goes to a proxy that refuses it,
 // so a command that ignores the configured base URL fails with NETWORK_ERROR
 // instead of reaching the real Hevy API.
+//
+// With HEVYCLI_TEST_AXI set, a run that asks for JSON gets axi, and the test sees that
+// turned into JSON. So every test of JSON output is a test of axi too.
 func (c *cli) run(args ...string) cliResult {
+	c.t.Helper()
+	if os.Getenv(cliAXIEnv) == "" {
+		return c.start(args...)
+	}
+	axiArgs, axiEnv := asAXI(args), asAXI(c.env)
+	if slices.Equal(axiArgs, args) && slices.Equal(axiEnv, c.env) {
+		return c.start(args...)
+	}
+	asked := c.env
+	c.env = append(axiEnv, cliTOONEnv+"=1")
+	res := c.start(axiArgs...)
+	c.env = asked
+	return res.fromAXI()
+}
+
+// cliAXIEnv is for go test, not for hevycli; see run.
+const cliAXIEnv = "HEVYCLI_TEST_AXI"
+
+// asAXI returns args, or the variables of an environment, with axi where they ask for JSON.
+func asAXI(args []string) []string {
+	args = slices.Clone(args)
+	for i, arg := range args {
+		if arg == "json" && i > 0 && regexp.MustCompile(`^(-[a-z]*o|--output)$`).MatchString(args[i-1]) {
+			args[i] = "axi"
+		}
+		args[i] = regexp.MustCompile(`^(-[a-z]*o|--output=|HEVYCLI_(DISPLAY_)?OUTPUT_FORMAT=)json$`).ReplaceAllString(args[i], "${1}axi")
+	}
+	return args
+}
+
+// fromAXI returns res with JSON instead of axi, and an error on stderr, where JSON has it.
+// Output that is no TOON, such as help, stays as it is.
+func (res cliResult) fromAXI() cliResult {
+	text := regexp.MustCompile(`\nend_of: (workout|routine)\n$`).ReplaceAllString(res.stdout, "\n")
+	value, err := toon.ToJSON([]byte(text))
+	if text == "" || err != nil {
+		return res
+	}
+	var indented bytes.Buffer
+	if err := json.Indent(&indented, value, "", "  "); err != nil {
+		return res
+	}
+	indented.WriteString("\n")
+	res.stdout = indented.String()
+	if res.exitCode != 0 {
+		res.stdout, res.stderr = "", res.stderr+res.stdout
+	}
+	return res
+}
+
+// start is run without that.
+func (c *cli) start(args ...string) cliResult {
 	c.t.Helper()
 	cmd, cleanUp := c.command(args...)
 
