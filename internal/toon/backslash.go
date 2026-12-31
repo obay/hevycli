@@ -21,7 +21,7 @@ func unquotedBackslash(data []byte) int {
 		indent := len(line) - len(content)
 
 		var values []string
-		if open.indent == indent && open.hasRow(content) {
+		if open.delimiter != 0 && open.indent == indent {
 			if open.keyed {
 				content = content[indexUnquoted(content, ':')+1:]
 			}
@@ -39,22 +39,12 @@ func unquotedBackslash(data []byte) int {
 }
 
 // table is a list or, when it is keyed, an object that has its fields in the header and
-// a row on each line below. The zero table has no rows.
+// a row on each line below. Nothing else can stand at the indentation of the rows: the
+// library refuses it. The zero table has no rows.
 type table struct {
 	indent    int // of its rows
 	delimiter byte
 	keyed     bool
-}
-
-// hasRow reports whether content, at the indentation of the rows, is one of them. A field
-// after the rows of a table in an item stands there too.
-func (t table) hasRow(content string) bool {
-	if t.delimiter == 0 {
-		return false
-	}
-	colon := indexUnquoted(content, ':')
-	delimiter := indexUnquoted(content, t.delimiter)
-	return t.keyed || colon < 0 || delimiter >= 0 && delimiter < colon
 }
 
 // valuesOf returns the values on a line that is not a row, and the table that it opens.
