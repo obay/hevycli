@@ -13,7 +13,6 @@ import (
 )
 
 var (
-	exerciseCreateFile      string
 	exerciseCreateTitle     string
 	exerciseCreateType      string
 	exerciseCreateMuscle    string
@@ -53,13 +52,14 @@ JSON file format:
 
 Examples:
   hevycli exercise create --file exercise.json
+  hevycli exercise create --file - < exercise.json   # Read standard input
   hevycli exercise create --title "Cable Fly" --type weight_reps --muscle chest --equipment machine
   hevycli exercise create --title "Plank" --type duration --muscle abdominals --equipment none`,
 	RunE: runExerciseCreate,
 }
 
 func init() {
-	createCmd.Flags().StringVarP(&exerciseCreateFile, "file", "f", "", "JSON file with exercise data")
+	createCmd.Flags().StringP("file", "f", "", "JSON file with exercise data, or - for standard input")
 	createCmd.Flags().StringVar(&exerciseCreateTitle, "title", "", "Exercise title")
 	createCmd.Flags().StringVar(&exerciseCreateType, "type", "weight_reps", "Exercise type")
 	createCmd.Flags().StringVar(&exerciseCreateMuscle, "muscle", "", "Primary muscle group")
@@ -90,9 +90,9 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 	// not a request to use the flags alone.
 	fromFile := cmd.Flags().Changed("file")
 	if fromFile {
-		data, err := os.ReadFile(exerciseCreateFile)
+		data, err := cmdutil.ReadInputFile(cmd)
 		if err != nil {
-			return cmdutil.InvalidInputf("failed to read file: %w", err)
+			return err
 		}
 
 		if err := cmdutil.ParseRecord("exercise", data, &req, &req.Exercise); err != nil {

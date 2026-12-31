@@ -13,7 +13,6 @@ import (
 )
 
 var (
-	createFile    string
 	createTitle   string
 	createPrivate bool
 )
@@ -54,12 +53,13 @@ nothing.
 
 Examples:
   hevycli workout create --file workout.json           # Create from JSON file
+  hevycli workout create --file - < workout.json         # Read standard input
   hevycli workout create --file workout.json -o json   # Output as JSON`,
 	RunE: runCreate,
 }
 
 func init() {
-	createCmd.Flags().StringVarP(&createFile, "file", "f", "", "JSON file with workout data (required)")
+	createCmd.Flags().StringP("file", "f", "", "JSON file with workout data, or - for standard input (required)")
 	createCmd.Flags().StringVar(&createTitle, "title", "", "Workout title (overrides file)")
 	createCmd.Flags().BoolVar(&createPrivate, "private", false, "Make workout private")
 	cobra.CheckErr(createCmd.MarkFlagRequired("file"))
@@ -84,9 +84,9 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	})
 
 	// Read workout data from file
-	data, err := os.ReadFile(createFile)
+	data, err := cmdutil.ReadInputFile(cmd)
 	if err != nil {
-		return cmdutil.InvalidInputf("failed to read file: %w", err)
+		return err
 	}
 
 	var req api.CreateWorkoutRequest

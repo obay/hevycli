@@ -12,7 +12,6 @@ import (
 )
 
 var (
-	routineUpdateFile  string
 	routineUpdateTitle string
 )
 
@@ -41,13 +40,14 @@ nothing.
 
 Examples:
   hevycli routine update <id> --file routine.json           # Update from JSON file
+  hevycli routine update <id> --file - < routine.json         # Read standard input
   hevycli routine update <id> --file routine.json -o json   # Output as JSON`,
 	Args: cmdutil.RequireArgs(1, "<routine-id>"),
 	RunE: runRoutineUpdate,
 }
 
 func init() {
-	updateCmd.Flags().StringVarP(&routineUpdateFile, "file", "f", "", "JSON file with routine data (required)")
+	updateCmd.Flags().StringP("file", "f", "", "JSON file with routine data, or - for standard input (required)")
 	updateCmd.Flags().StringVar(&routineUpdateTitle, "title", "", "Update routine title (overrides file)")
 	cobra.CheckErr(updateCmd.MarkFlagRequired("file"))
 }
@@ -76,9 +76,9 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 	})
 
 	// Read routine data from file
-	data, err := os.ReadFile(routineUpdateFile)
+	data, err := cmdutil.ReadInputFile(cmd)
 	if err != nil {
-		return cmdutil.InvalidInputf("failed to read file: %w", err)
+		return err
 	}
 
 	var req api.UpdateRoutineRequest
