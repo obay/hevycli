@@ -3,7 +3,6 @@ package output
 import (
 	"errors"
 	"fmt"
-	"os"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -41,7 +40,6 @@ func TestNewFormatter(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			f := NewFormatter(Options{
 				Format: tt.format,
-				Writer: os.Stdout,
 			})
 			assert.NotNil(t, f)
 		})

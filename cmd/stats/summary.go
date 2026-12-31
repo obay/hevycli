@@ -1,7 +1,6 @@
 package stats
 
 import (
-	"fmt"
 	"sort"
 	"time"
 
@@ -312,39 +311,39 @@ func calculateStreaks(workoutDates, periodDates map[string]bool, endDate time.Ti
 }
 
 func printSummaryTable(stats SummaryStats, formatter output.Formatter) {
-	fmt.Printf("\n📊 Workout Summary (%s to %s)\n\n", stats.Period.Start, stats.Period.End)
+	output.Printf("\n📊 Workout Summary (%s to %s)\n\n", stats.Period.Start, stats.Period.End)
 
 	// Workouts section
-	fmt.Println("📅 Workouts")
-	fmt.Printf("   Total workouts:      %d\n", stats.Workouts.Total)
+	output.Println("📅 Workouts")
+	output.Printf("   Total workouts:      %d\n", stats.Workouts.Total)
 	if stats.Workouts.unknownDuration {
-		fmt.Println("   Average duration:    -")
-		fmt.Println("   Total time:          -")
+		output.Println("   Average duration:    -")
+		output.Println("   Total time:          -")
 	} else {
-		fmt.Printf("   Average duration:    %.0f min\n", stats.Workouts.AverageDurationMinutes)
-		fmt.Printf("   Total time:          %.1f hours\n", stats.Workouts.TotalDurationHours)
+		output.Printf("   Average duration:    %.0f min\n", stats.Workouts.AverageDurationMinutes)
+		output.Printf("   Total time:          %.1f hours\n", stats.Workouts.TotalDurationHours)
 	}
 
 	// Volume section
-	fmt.Println("\n💪 Volume")
-	fmt.Printf("   Total volume:        %.0f kg\n", stats.Volume.TotalKg)
-	fmt.Printf("   Avg per workout:     %.0f kg\n", stats.Volume.AveragePerWorkout)
+	output.Println("\n💪 Volume")
+	output.Printf("   Total volume:        %.0f kg\n", stats.Volume.TotalKg)
+	output.Printf("   Avg per workout:     %.0f kg\n", stats.Volume.AveragePerWorkout)
 
 	// Exercises section
-	fmt.Println("\n🏋️ Exercises")
-	fmt.Printf("   Unique exercises:    %d\n", stats.Exercises.UniqueCount)
-	fmt.Printf("   Total sets:          %d\n", stats.Exercises.TotalSets)
+	output.Println("\n🏋️ Exercises")
+	output.Printf("   Unique exercises:    %d\n", stats.Exercises.UniqueCount)
+	output.Printf("   Total sets:          %d\n", stats.Exercises.TotalSets)
 	if len(stats.Exercises.MostFrequent) > 0 {
-		fmt.Println("   Most frequent:")
+		output.Println("   Most frequent:")
 		for i, ex := range stats.Exercises.MostFrequent {
-			fmt.Printf("     %d. %s (%d)\n", i+1, output.Sanitize(ex.Name), ex.Count)
+			output.Printf("     %d. %s (%d)\n", i+1, output.Sanitize(ex.Name), ex.Count)
 		}
 	}
 
 	// Consistency section
-	fmt.Println("\n📈 Consistency")
-	fmt.Printf("   Workouts/week:       %.1f\n", stats.Consistency.WorkoutsPerWeek)
-	fmt.Printf("   Longest streak:      %d days\n", stats.Consistency.LongestStreakDays)
-	fmt.Printf("   Current streak:      %d days\n", stats.Consistency.CurrentStreakDays)
-	fmt.Println()
+	output.Println("\n📈 Consistency")
+	output.Printf("   Workouts/week:       %.1f\n", stats.Consistency.WorkoutsPerWeek)
+	output.Printf("   Longest streak:      %d days\n", stats.Consistency.LongestStreakDays)
+	output.Printf("   Current streak:      %d days\n", stats.Consistency.CurrentStreakDays)
+	output.Println()
 }

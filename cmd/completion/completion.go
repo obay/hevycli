@@ -2,9 +2,10 @@ package completion
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
+
+	"github.com/obay/hevycli/internal/output"
 )
 
 // Cmd is the completion command
@@ -69,15 +70,19 @@ PowerShell:
 }
 
 func runCompletion(cmd *cobra.Command, args []string) error {
+	var err error
 	switch args[0] {
 	case "bash":
-		return cmd.Root().GenBashCompletion(os.Stdout)
+		err = cmd.Root().GenBashCompletion(output.Stdout)
 	case "zsh":
-		return cmd.Root().GenZshCompletion(os.Stdout)
+		err = cmd.Root().GenZshCompletion(output.Stdout)
 	case "fish":
-		return cmd.Root().GenFishCompletion(os.Stdout, true)
+		err = cmd.Root().GenFishCompletion(output.Stdout, true)
 	case "powershell":
-		return cmd.Root().GenPowerShellCompletionWithDesc(os.Stdout)
+		err = cmd.Root().GenPowerShellCompletionWithDesc(output.Stdout)
 	}
-	return nil
+	if failed := output.WriteError(); failed != nil {
+		return failed
+	}
+	return err
 }

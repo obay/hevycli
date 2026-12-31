@@ -39,9 +39,9 @@ func runCount(cmd *cobra.Command, args []string) error {
 			"workout_count": count,
 		})
 	case printer.Format == output.FormatPlain:
-		fmt.Println(count)
+		output.Println(count)
 	default:
-		fmt.Printf("Total workouts: %d\n", count)
+		output.Printf("Total workouts: %d\n", count)
 	}
 
 	return nil

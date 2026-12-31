@@ -42,7 +42,6 @@ func NewPrinter(cmd *cobra.Command, cfg *config.Config) Printer {
 			NoColor: !color,
 			// The setting has always printed narrower tables, which a script may read.
 			Padded: cfg.Display.Color,
-			Writer: os.Stdout,
 		}),
 	}
 }
@@ -81,6 +80,9 @@ func (p Printer) PrintRecord(kind string, record any) error {
 // format, the error says that it is saved: whoever sends it again has it twice.
 func (p Printer) PrintSaved(kind, id string, record any) error {
 	err := p.Print(record)
+	if failed := p.Saved(kind, id); failed != nil {
+		return failed
+	}
 	var notTOON *output.NotTOONError
 	if errors.As(err, &notTOON) {
 		return fmt.Errorf("the %s was saved in Hevy, do not send it again. It cannot be printed with -o axi: %w. To read it, run: hevycli %s get %s -o json",
@@ -89,11 +91,19 @@ func (p Printer) PrintSaved(kind, id string, record any) error {
 	return err
 }
 
+// Saved returns an error if the output could not be written after Hevy saved a record.
+func (p Printer) Saved(kind, id string) error {
+	if err := output.WriteError(); err != nil {
+		return fmt.Errorf("the %s was saved in Hevy, do not send it again. %w. To read it, run: hevycli %s get %s", kind, err, kind, id)
+	}
+	return nil
+}
+
 func (p Printer) print(value any, end string) error {
 	text, err := p.Formatter.Format(value)
 	if err != nil {
 		return err
 	}
-	fmt.Println(text + end)
-	return nil
+	output.Println(text + end)
+	return output.WriteError()
 }

@@ -53,23 +53,23 @@ func runGet(cmd *cobra.Command, args []string) error {
 }
 
 func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Formatter) {
-	fmt.Printf("Workout: %s\n", output.Sanitize(w.Title))
-	fmt.Printf("ID: %s\n", output.Sanitize(w.ID))
-	fmt.Printf("Date: %s\n", output.LocalDate(w.StartTime, cfg.Display.DateFormat+" "+cfg.Display.TimeFormat))
-	fmt.Printf("Duration: %s\n", workoutDuration(w))
+	output.Printf("Workout: %s\n", output.Sanitize(w.Title))
+	output.Printf("ID: %s\n", output.Sanitize(w.ID))
+	output.Printf("Date: %s\n", output.LocalDate(w.StartTime, cfg.Display.DateFormat+" "+cfg.Display.TimeFormat))
+	output.Printf("Duration: %s\n", workoutDuration(w))
 
 	if w.Description != "" {
-		fmt.Printf("Description: %s\n", output.SanitizeLines(w.Description))
+		output.Printf("Description: %s\n", output.SanitizeLines(w.Description))
 	}
 
-	fmt.Printf("\nExercises (%d):\n", len(w.Exercises))
-	fmt.Println(strings.Repeat("-", 60))
+	output.Printf("\nExercises (%d):\n", len(w.Exercises))
+	output.Println(strings.Repeat("-", 60))
 
 	for i, ex := range w.Exercises {
-		fmt.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
+		output.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
 
 		if ex.Notes != "" {
-			fmt.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
+			output.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
 		}
 
 		// Print sets in a table
@@ -98,7 +98,7 @@ func printWorkoutDetails(w *api.Workout, cfg *config.Config, formatter output.Fo
 		// Indent the table
 		lines := strings.Split(out, "\n")
 		for _, line := range lines {
-			fmt.Printf("   %s\n", line)
+			output.Printf("   %s\n", line)
 		}
 	}
 }

@@ -121,7 +121,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(results) == 0 {
-		fmt.Println("No exercises found matching your search criteria.")
+		output.Println("No exercises found matching your search criteria.")
 		return nil
 	}
 
@@ -140,10 +140,10 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(out)
+	output.Println(out)
 
 	if printer.Format == output.FormatTable && !quiet {
-		fmt.Printf("\nFound %d exercise(s)\n", len(results))
+		output.Printf("\nFound %d exercise(s)\n", len(results))
 	}
 
 	return nil

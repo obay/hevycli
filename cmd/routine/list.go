@@ -174,10 +174,10 @@ func runList(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(out)
+	output.Println(out)
 
 	if quiet, _ := cmd.Flags().GetBool("quiet"); printer.Format == output.FormatTable && !quiet {
-		fmt.Printf("\nShowing %d routine(s)\n", len(allRoutines))
+		output.Printf("\nShowing %d routine(s)\n", len(allRoutines))
 	}
 
 	return nil

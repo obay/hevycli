@@ -49,7 +49,6 @@ type Options struct {
 	Padded  bool
 	Quiet   bool
 	Verbose bool
-	Writer  io.Writer
 }
 
 // TableData defines the interface for data that can be rendered as a table
@@ -60,10 +59,6 @@ type TableData interface {
 
 // NewFormatter creates a formatter based on options
 func NewFormatter(opts Options) Formatter {
-	if opts.Writer == nil {
-		opts.Writer = os.Stdout
-	}
-
 	if !opts.Format.Known() {
 		return NewTableFormatter(opts)
 	}
@@ -79,22 +74,15 @@ func NewFormatter(opts Options) Formatter {
 	}
 }
 
-// Print outputs the formatted data to the writer
-func Print(f Formatter, data interface{}, w io.Writer) error {
-	output, err := f.Format(data)
-	if err != nil {
-		return err
-	}
-	_, err = io.WriteString(w, output+"\n")
-	return err
-}
-
 // PrintError outputs the formatted error to stderr, or to stdout in axi: an agent reads
-// one stream and finds the result or the error there.
+// one stream and finds the result or the error there. If stdout cannot be written, the
+// error is on stderr in axi too.
 func PrintError(f Formatter, err error) {
-	w := os.Stderr
+	text := f.FormatError(err) + "\n"
 	if _, ok := f.(AXIFormatter); ok {
-		w = os.Stdout
+		if _, failed := io.WriteString(Stdout, text); failed == nil {
+			return
+		}
 	}
-	_, _ = io.WriteString(w, f.FormatError(err)+"\n")
+	_, _ = io.WriteString(os.Stderr, text)
 }

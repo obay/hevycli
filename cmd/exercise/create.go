@@ -139,14 +139,14 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		return printer.PrintSaved("exercise", exercise.ID, exercise)
 	}
 
-	fmt.Println("Custom exercise created successfully!")
-	fmt.Printf("ID: %s\n", output.Sanitize(exercise.ID))
-	fmt.Printf("Title: %s\n", output.Sanitize(exercise.Title))
-	fmt.Printf("Type: %s\n", output.Sanitize(exercise.Type))
-	fmt.Printf("Primary Muscle: %s\n", output.Sanitize(exercise.PrimaryMuscleGroup))
-	fmt.Printf("Equipment: %s\n", output.Sanitize(exercise.Equipment))
+	output.Println("Custom exercise created successfully!")
+	output.Printf("ID: %s\n", output.Sanitize(exercise.ID))
+	output.Printf("Title: %s\n", output.Sanitize(exercise.Title))
+	output.Printf("Type: %s\n", output.Sanitize(exercise.Type))
+	output.Printf("Primary Muscle: %s\n", output.Sanitize(exercise.PrimaryMuscleGroup))
+	output.Printf("Equipment: %s\n", output.Sanitize(exercise.Equipment))
 
-	return nil
+	return printer.Saved("exercise", exercise.ID)
 }
 
 // checkFields refuses an exercise without a type, muscle or equipment. Hevy has a fixed

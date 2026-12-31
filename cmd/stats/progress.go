@@ -304,27 +304,27 @@ func computeEstimated1RM(sets []api.Set) float64 {
 }
 
 func printProgressTable(data ProgressData) {
-	fmt.Printf("\n📈 Progress: %s\n", output.Sanitize(data.Exercise))
-	fmt.Printf("   Metric: %s (%s)\n\n", data.Metric, data.Unit)
+	output.Printf("\n📈 Progress: %s\n", output.Sanitize(data.Exercise))
+	output.Printf("   Metric: %s (%s)\n\n", data.Metric, data.Unit)
 
 	// Show data points
-	fmt.Println("   Date         Value")
-	fmt.Println("   ──────────────────────")
+	output.Println("   Date         Value")
+	output.Println("   ──────────────────────")
 	for _, dp := range data.DataPoints {
-		fmt.Printf("   %s    %.1f\n", dp.Date, dp.Value)
+		output.Printf("   %s    %.1f\n", dp.Date, dp.Value)
 	}
 
 	// Show analysis
 	if data.Analysis.Trend != "" && data.Analysis.Trend != "insufficient_data" {
-		fmt.Println("\n   📊 Analysis")
-		fmt.Printf("   Starting:    %.1f %s\n", data.Analysis.StartingValue, data.Unit)
-		fmt.Printf("   Current:     %.1f %s\n", data.Analysis.CurrentValue, data.Unit)
+		output.Println("\n   📊 Analysis")
+		output.Printf("   Starting:    %.1f %s\n", data.Analysis.StartingValue, data.Unit)
+		output.Printf("   Current:     %.1f %s\n", data.Analysis.CurrentValue, data.Unit)
 
 		changeSign := ""
 		if data.Analysis.AbsoluteChange > 0 {
 			changeSign = "+"
 		}
-		fmt.Printf("   Change:      %s%.1f (%s%.1f%%)\n",
+		output.Printf("   Change:      %s%.1f (%s%.1f%%)\n",
 			changeSign, data.Analysis.AbsoluteChange,
 			changeSign, data.Analysis.PercentChange)
 
@@ -335,7 +335,7 @@ func printProgressTable(data ProgressData) {
 		case "decreasing":
 			trendEmoji = "📉"
 		}
-		fmt.Printf("   Trend:       %s %s\n", trendEmoji, data.Analysis.Trend)
+		output.Printf("   Trend:       %s %s\n", trendEmoji, data.Analysis.Trend)
 	}
-	fmt.Println()
+	output.Println()
 }

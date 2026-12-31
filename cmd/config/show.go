@@ -2,7 +2,6 @@ package config
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
@@ -51,7 +50,7 @@ func runShow(cmd *cobra.Command, args []string) error {
 	}
 
 	if printer := cmdutil.NewPrinter(cmd, cfg); printer.Structured() {
-		return output.Print(printer.Formatter, newConfigJSON(cmd, displayCfg), os.Stdout)
+		return printer.Print(newConfigJSON(cmd, displayCfg))
 	}
 
 	out, err := yaml.Marshal(displayCfg)
@@ -60,12 +59,12 @@ func runShow(cmd *cobra.Command, args []string) error {
 	}
 
 	if path, err := configFile(cmd); err == nil {
-		fmt.Printf("# Configuration file: %s\n", path)
+		output.Printf("# Configuration file: %s\n", path)
 	} else {
-		fmt.Printf("# Configuration file: none (%v)\n", err)
+		output.Printf("# Configuration file: none (%v)\n", err)
 	}
-	fmt.Println()
-	fmt.Print(string(out))
+	output.Println()
+	output.Printf("%s", out)
 
 	return nil
 }

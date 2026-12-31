@@ -85,27 +85,27 @@ func formatRoutineReps(set api.Set) string {
 }
 
 func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Formatter) {
-	fmt.Printf("Routine: %s\n", output.Sanitize(r.Title))
-	fmt.Printf("ID: %s\n", output.Sanitize(r.ID))
+	output.Printf("Routine: %s\n", output.Sanitize(r.Title))
+	output.Printf("ID: %s\n", output.Sanitize(r.ID))
 
 	if r.FolderID != nil {
-		fmt.Printf("Folder: %d\n", *r.FolderID)
+		output.Printf("Folder: %d\n", *r.FolderID)
 	}
 
-	fmt.Printf("Created: %s\n", output.LocalDate(r.CreatedAt, cfg.Display.DateFormat))
-	fmt.Printf("Updated: %s\n", output.LocalDate(r.UpdatedAt, cfg.Display.DateFormat))
+	output.Printf("Created: %s\n", output.LocalDate(r.CreatedAt, cfg.Display.DateFormat))
+	output.Printf("Updated: %s\n", output.LocalDate(r.UpdatedAt, cfg.Display.DateFormat))
 
-	fmt.Printf("\nExercises (%d):\n", len(r.Exercises))
-	fmt.Println(strings.Repeat("-", 60))
+	output.Printf("\nExercises (%d):\n", len(r.Exercises))
+	output.Println(strings.Repeat("-", 60))
 
 	for i, ex := range r.Exercises {
-		fmt.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
+		output.Printf("\n%d. %s\n", i+1, output.Sanitize(ex.Title))
 
 		if ex.Notes != "" {
-			fmt.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
+			output.Printf("   Notes: %s\n", output.SanitizeLines(ex.Notes))
 		}
 
-		fmt.Printf("   Sets: %d\n", len(ex.Sets))
+		output.Printf("   Sets: %d\n", len(ex.Sets))
 
 		// Show set details
 		if len(ex.Sets) > 0 {
@@ -117,7 +117,7 @@ func printRoutineDetails(r *api.Routine, cfg *config.Config, formatter output.Fo
 			out, _ := formatter.Format(table)
 			lines := strings.Split(out, "\n")
 			for _, line := range lines {
-				fmt.Printf("   %s\n", line)
+				output.Printf("   %s\n", line)
 			}
 		}
 	}
