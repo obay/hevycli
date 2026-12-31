@@ -449,13 +449,13 @@ hevycli workout count
 
 # Create workout from a JSON file
 hevycli workout create [flags]
-  --file string      JSON file with workout data (required)
+  --file string      JSON file with workout data, or - for standard input (required)
   --title string     Workout title (overrides the file)
   --private          Make the workout private
 
 # Update workout
 hevycli workout update <workout-id> [flags]
-  --file string      JSON file with updated workout data (required)
+  --file string      JSON file with updated workout data, or - for standard input (required)
   --title string     Update workout title (overrides the file)
 
 # Get workout events/changes
@@ -482,13 +482,13 @@ hevycli routine get <routine-id>
 
 # Create routine from a JSON file
 hevycli routine create [flags]
-  --file string      JSON file with routine data (required)
+  --file string      JSON file with routine data, or - for standard input (required)
   --title string     Routine title (overrides the file)
   --folder int       Folder ID to place routine in
 
 # Update routine
 hevycli routine update <routine-id> [flags]
-  --file string      JSON file with updated routine data (required)
+  --file string      JSON file with updated routine data, or - for standard input (required)
   --title string     Update routine title (overrides the file)
 ```
 
@@ -512,7 +512,7 @@ hevycli exercise search <query> [flags]
 
 # Create custom exercise from a JSON file or from flags
 hevycli exercise create [flags]
-  --file string      JSON file with exercise data
+  --file string      JSON file with exercise data, or - for standard input
   --title string     Exercise title (required without --file)
   --muscle string    Primary muscle group (required without --file)
   --type string      Exercise type (default: weight_reps)

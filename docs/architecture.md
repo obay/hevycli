@@ -23,7 +23,7 @@ An agent, a script or a person starts hevycli as a process. It reads its setting
 
 ```mermaid
 flowchart LR
-    U["AI agent, script or person"] -->|"command, JSON file"| H["hevycli process"]
+    U["AI agent, script or person"] -->|"command, JSON file or input"| H["hevycli process"]
     C["Config file and HEVYCLI_* variables"] -->|"API key, settings"| H
     H -->|"HTTPS, api-key header"| A["Hevy API"]
     H -->|"stdout, stderr, exit code"| U

@@ -123,6 +123,7 @@ hevycli workout get <id>          # Get workout details
 hevycli workout count             # Get total workout count
 hevycli workout create --file w.json   # Create from JSON
 hevycli workout update <id> --file w.json  # Update workout
+hevycli workout update <id> --file - < w.json  # The same, from standard input
 hevycli workout events --since 2025-01-01  # Changes (updates, deletes) since a date
 hevycli workout events --all      # All changes in your history
 hevycli workout events --page 2   # One page of changes
@@ -189,7 +190,10 @@ hevycli routine list --folder 123 # Every routine in a folder
 hevycli routine get <id>          # Get routine details
 hevycli routine create --file r.json   # Create from JSON
 hevycli routine update <id> --file r.json  # Update routine
+hevycli routine update <id> --file - < r.json  # The same, from standard input
 ```
+
+A workout or routine file can be what `get` prints with `-o json`, so an edited record goes straight back. `workout update` also needs `"is_private"` in it, which Hevy does not return. The record can also be inside an outer key, `{"workout": {...}}` or `{"routine": {...}}`. `exercise create` needs that key, `{"exercise": {...}}`.
 
 ### Exercises
 

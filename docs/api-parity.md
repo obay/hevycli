@@ -178,7 +178,7 @@ The body is `{"workout": {...}}`, the same for create and update [spec].
 ### `POST /v1/workouts`
 
 - **Response:** `201` with `{"workout": [Workout]}`, a list of one [spec]. hevycli also accepts a single object: `internal/api/types.go:488`. **Errors:** `400` [spec].
-- **hevycli:** `workout create --file` with `--title` and `--private`. `--file /dev/stdin` works, so no temporary file is needed [fake]; the help does not say so.
+- **hevycli:** `workout create --file` with `--title` and `--private`. `--file /dev/stdin` works, so no temporary file is needed [fake]. Since HEV-690, `--file -` does the same, and the help says so.
 - **Wrong:** a decimal `distance_meters` stops with `INVALID_INPUT` (`internal/api/types.go:388`) [fake]. Tracked as HEV-62.
 - **Missing:** the API has no `routine_id` in the request [spec], so a workout an agent logs cannot be linked to the routine it followed.
 - **Silent:** field names hevycli does not know are dropped without a warning [fake], so a misspelled field disappears and the command reports success.
