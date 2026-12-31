@@ -43,6 +43,10 @@ The JSON file should contain the workout data in the following format:
   }
 }
 
+The file can also hold the workout alone, without the outer "workout" key, as
+"hevycli workout get <workout-id> -o json" prints it.
+It then needs "start_time" and "end_time". A routine is refused.
+
 An exercise's "pinned_notes" is a list of its notes, in order:
   "pinned_notes": [{"content": "Elbows tucked"}, {"content": "Pause on the chest"}]
 Hevy then ignores the older "notes" field, which holds a single note.
@@ -52,9 +56,9 @@ Hevy then ignores the older "notes" field, which holds a single note.
 nothing.
 
 Examples:
-  hevycli workout create --file workout.json           # Create from JSON file
-  hevycli workout create --file - < workout.json         # Read standard input
-  hevycli workout create --file workout.json -o json   # Output as JSON`,
+  hevycli workout create --file workout.json          # Create from JSON file
+  hevycli workout create --file - < workout.json      # Read standard input
+  hevycli workout create --file workout.json -o json  # Output as JSON`,
 	RunE: runCreate,
 }
 

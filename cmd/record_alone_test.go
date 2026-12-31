@@ -92,6 +92,7 @@ func TestRecordAloneIsChecked(t *testing.T) {
 		tests := []struct{ name, record, want string }{
 			{"no exercises", start + `"title":"Old"}`, `the ` + kind + ` has no "exercises"`},
 			{"exercises null", start + `"title":"Old","exercises":null}`, `the ` + kind + ` has no "exercises"`},
+			{"exercises misspelled", start + `"title":"Old","exercise":[]}`, `the ` + kind + ` has no "exercises"`},
 			{"no sets", start + `"title":"Old","exercises":[{"exercise_template_id":"D04AC939"}]}`, `exercise 1 has no "sets"`},
 			{"notes disagree", start + `"title":"Old","exercises":[{"exercise_template_id":"D04AC939","sets":[],` +
 				`"notes":"New","pinned_notes":[{"content":"Old"}]}]}`, `"notes" and "pinned_notes" disagree`},
