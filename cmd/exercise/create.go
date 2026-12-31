@@ -86,8 +86,10 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 
 	var req api.CreateCustomExerciseRequest
 
-	if exerciseCreateFile != "" {
-		// Read from file
+	// An empty --file, such as from an unset variable, is a file that cannot be read,
+	// not a request to use the flags alone.
+	fromFile := cmd.Flags().Changed("file")
+	if fromFile {
 		data, err := os.ReadFile(exerciseCreateFile)
 		if err != nil {
 			return cmdutil.InvalidInputf("failed to read file: %w", err)
@@ -134,7 +136,7 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	if err := checkFields(req.Exercise, exerciseCreateFile != ""); err != nil {
+	if err := checkFields(req.Exercise, fromFile); err != nil {
 		return err
 	}
 
