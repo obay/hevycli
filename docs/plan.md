@@ -20,7 +20,8 @@ What the API offers, and every gap named below, comes from [api-parity.md](api-p
 - **Order:** 11 increments, 0 to 10. The security release goes first, then the outside contributions, then the removal, and only then new work.
 - **Blocked on the maintainer:** increments 6 to 9 need a separate Hevy Pro test account, which only the maintainer can create. See [What the maintainer has to do](#what-the-maintainer-has-to-do).
 - **Not blocked:** increments 0 to 5, which hold every read command.
-- **To decide:** 6 choices, each with a recommendation, under [Choices for the maintainer](#choices-for-the-maintainer).
+- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 and everything after it is not approved.**
+- **To decide:** 4 of the 6 choices, each with a recommendation, under [Choices for the maintainer](#choices-for-the-maintainer). Choices 1 and 5 are carried out.
 
 ## Command tree
 
@@ -149,7 +150,7 @@ These hold for **every** command, old and new. They were checked against the age
 
 | ID  | Requirement                                                                                                                                                                                                     | AXI principle              | hevycli today                                                                                                       |
 | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| E1  | Never prompts, never opens a screen, never waits for input unless told to read stdin                                                                                                                            | Never prompt               | Fails in a terminal: 11 commands prompt, plus `config init` and 4 screens                                           |
+| E1  | Never prompts, never opens a screen, never waits for input unless told to read stdin                                                                                                                            | Never prompt               | Met since increment 2                                                                                               |
 | E2  | JSON output for every command, `config set` and `version` included. Only `completion` prints a script. A field without a value is left out, not printed as `null`; README.md and `--help` say so                | One structured format      | `config set` and `version` print text only                                                                          |
 | E3  | Structured output without having to ask for it                                                                                                                                                                  | Structured by default      | A table by default; see the choices                                                                                 |
 | E4  | Lists are short by default, with `--full` for whole records                                                                                                                                                     | Short by default           | JSON lists print every set of every workout; see the choices                                                        |
@@ -260,15 +261,18 @@ Why this order:
 
 ## Releases
 
-| Release | After increments | Holds                                                                                                                                           |
-| ------- | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| v0.4.2  | 0                | The security fix and everything merged since v0.4.1                                                                                             |
-| v0.5.0  | 1, 2 and 3       | Contributions, screens removed, the agent contract. **All breaking changes of this plan that affect existing commands' output are in this one** |
-| v0.6.0  | 4 and 5          | Complete reads                                                                                                                                  |
-| v0.7.0  | 7 and 9          | Complete writes: all 28 operations                                                                                                              |
-| v0.8.0  | 10               | The agent skill                                                                                                                                 |
+| Release      | After increments | Holds                                                                                                                                                      |
+| ------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v0.4.2       | 0                | The security fix and everything merged since v0.4.1                                                                                                        |
+| v0.5.0       | 1 and 2          | Contributions, local times, the check for notes that disagree, screens removed. Also the repository baseline, with signed releases. **A breaking release** |
+| Not numbered | 3                | The agent contract. **A second breaking release**, because it changes the output and errors of existing commands                                           |
+| v0.6.0       | 4 and 5          | Complete reads                                                                                                                                             |
+| v0.7.0       | 7 and 9          | Complete writes: all 28 operations                                                                                                                         |
+| v0.8.0       | 10               | The agent skill                                                                                                                                            |
 
-Increment 7 makes some input files an error that were accepted before (K5, K6, K9, K19). The v0.7.0 notes list them. K20 does the same in v0.5.0.
+The maintainer decided on 2026-12-30 to publish v0.5.0 without increment 3, knowing that this means two breaking releases instead of one. That decision does not approve increment 3. The numbers after v0.5.0 are proposals from before it: increment 3 comes before 4 and 5, so they can move.
+
+Increment 7 makes some input files an error that were accepted before (K5, K6, K9, K19). The notes of its release list them. K20 does the same in v0.5.0.
 
 ## Increments
 
@@ -282,7 +286,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - Test method: `make build`, `test`, `lint`, `scan`, `package`, `smoke`, `version` and `docs` pass in a fresh clone, and CI runs them. The secret scan was shown to fail on a made-up key, and the document check on a missing file, a broken link and a template marker.
   - GitHub reports secret scanning, push protection and private vulnerability reports as enabled, and no error in `CODEOWNERS`.
   - Every unmet control has an exception with an owner, a task and an end date.
-- **Status:** in review.
+- **Status:** done, HEV-651. The controls that are not met are exceptions.
 
 ### Increment 0: Release v0.4.2
 
@@ -293,7 +297,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
 - **Exit evidence:**
   - Test method: `make e2e-live` passes on the tagged commit, except for the known local-day failure (HEV-21).
   - The GitHub release has every archive and the checksums. Homebrew and Scoop serve 0.4.2. `hevycli version` prints 0.4.2 after a Homebrew upgrade.
-- **Status:** ready. #310 is approved at `ad56874`; `main` has moved since, so it is rebased and checked again first.
+- **Status:** done, HEV-629. v0.4.2 was published on 2026-12-27.
 
 ### Increment 1: Outside contributions
 
@@ -306,10 +310,10 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - `get`, edit only `notes`, `update` stops with an error and sends nothing, for a workout and a routine. The same file without the edit is sent. The live suite checks, by reading only, that the notes the API returns agree by this rule.
   - `make e2e-live` passes completely, including `workout list` for one local day, which fails today.
   - #143, #144, #145 and #142 are closed, with alewkinr as author of the merged commits.
-- **Status:** in progress.
+- **Status:** done. Its release is v0.5.0.
   - Done: #143, #144 and #145 are merged with alewkinr as author, #142 is answered and closed, the local times are built (HEV-11), the missing tests are added (HEV-23, HEV-318), and K20 is built for `workout update` and `routine update` (HEV-663) and for `workout create` and `routine create` (HEV-676).
   - Checked on the real account, by reading only, on 2026-12-30: every exercise with pinned notes agrees by the rule of K20. None has more than one note, so how the API joins several is still not shown. The live suite now has this check, and the complete suite passed with it on 2026-12-30.
-  - Open: tell alewkinr on GitHub what this plan means for #146.
+  - alewkinr was told on GitHub on 2026-12-29 what this plan means for #146.
 
 ### Increment 2: Remove the screens
 
@@ -322,7 +326,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - `internal/tui` is gone, and `go.mod` names neither `bubbletea` nor `bubbles`.
   - The lint job has no `continue-on-error` and is green. A pull request with a deliberate finding was shown to fail.
   - `make e2e-live` passes.
-- **Status:** done, HEV-650.
+- **Status:** done, HEV-650. Its release is v0.5.0.
 
 ### Increment 3: Agent contract
 
@@ -336,7 +340,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - An agent that is given only the binary and `--json-help` finds the last workout and one exercise's ID without a failed command.
   - `make e2e-live` passes, with the suite adapted to the new output.
   - The AXI checklist is filled in on the pull request, with only the deviations named in this plan.
-- **Status:** not started.
+- **Status:** not started, and not approved. It is not in v0.5.0 and comes in a later breaking release.
 
 ### Increment 4: Complete the existing reads
 
@@ -591,7 +595,7 @@ The same runs settle three details this plan depends on: whether a decimal `dist
 
 ## Choices for the maintainer
 
-Approving the plan accepts the recommendations. Each can also be changed on its own.
+Approving the plan accepts the recommendations. Each can also be changed on its own. **Choices 1 and 5 are carried out as recommended:** v0.4.2 is published, and `config init` is removed. The others are open.
 
 1. **When to release v0.4.2.** Recommended: **now, before the rest of the plan is discussed.** It is a security fix, it is approved, and nothing else here changes it. Waiting leaves users with a version that can send their key to another host.
 2. **The default output.** Recommended: **JSON, with `-o table` and `-o plain` for people.** An agent that forgets `-o json` today gets a table without most of the data. AXI prefers TOON, which is shorter, but updates need JSON, and one format for reading and writing is simpler. The cost: people who type commands by hand set `default-output table` once.
