@@ -32,7 +32,7 @@ The 7 days are for the first answer. No date is promised for a fix.
 
 ## Dependencies
 
-CI checks on every pull request whether hevycli calls code with a known vulnerability. There is no fixed schedule for updates. GitHub's own dependency alerts are off; turning them on is part of exception E4 in the [repository policy](docs/policy/repository-policy.md#exceptions).
+CI checks on every pull request whether the change makes hevycli call code with a known vulnerability, and on `main` whether hevycli calls any. GitHub's dependency alerts tell the maintainer about vulnerable dependencies, also those that hevycli does not call. There is no fixed schedule for updates.
 
 ## Escalation
 
