@@ -161,7 +161,7 @@ The body is `{"workout": {...}}`, the same for create and update [spec].
 | `start_time`  | string                   | Yes      | File; a missing one is sent as `""` [fake]                                            |
 | `end_time`    | string                   | Yes      | File; a missing one is sent as `""` [fake]                                            |
 | `is_private`  | boolean, default `false` | No       | Create: file or `--private`. Update: required by hevycli, `cmd/workout/update.go:153` |
-| `exercises[]` | list                     | Yes      | File; a missing list is sent as `null` [fake]                                         |
+| `exercises[]` | list                     | Yes      | File; a missing list is refused before sending [fake]                                 |
 
 - **Exercise:** `exercise_template_id`, `superset_id`, `notes` (deprecated, ignored when `pinned_notes` is sent), `pinned_notes[]` with `content` of 1 to 10,000 characters, and `sets[]` [spec]. hevycli sends all of them: `internal/api/types.go:367`.
 - **Set:** as above without `index`. `distance_meters`, `reps` and `duration_seconds` are integers here. `rpe` must be 6, 7, 7.5, 8, 8.5, 9, 9.5 or 10; there is no 6.5 [spec]. hevycli sends all of them (`internal/api/types.go:384`) and does not check `rpe` [fake].
@@ -244,12 +244,12 @@ The body is `{"workout": {...}}`, the same for create and update [spec].
 
 The body is `{"routine": {...}}` [spec]. The schema marks no field as required.
 
-| Field         | Type [spec]    | hevycli create                         | hevycli update                                |
-| ------------- | -------------- | -------------------------------------- | --------------------------------------------- |
-| `title`       | string         | File or `--title`                      | File or `--title`                             |
-| `folder_id`   | number or null | File or `--folder`; always sent        | File; **`null` is dropped**; no `--folder`    |
-| `notes`       | string         | File                                   | File; `null` is dropped [fake]                |
-| `exercises[]` | list           | File; a missing list is sent as `null` | File; a missing list is sent as `null` [fake] |
+| Field         | Type [spec]    | hevycli create                         | hevycli update                             |
+| ------------- | -------------- | -------------------------------------- | ------------------------------------------ |
+| `title`       | string         | File or `--title`                      | File or `--title`                          |
+| `folder_id`   | number or null | File or `--folder`; always sent        | File; **`null` is dropped**; no `--folder` |
+| `notes`       | string         | File                                   | File; `null` is dropped [fake]             |
+| `exercises[]` | list           | File; a missing list is refused [fake] | File; a missing list is refused [fake]     |
 
 - **Exercise:** `exercise_template_id`, `superset_id`, `rest_seconds`, `notes` (deprecated), `pinned_notes[]`, `sets[]` [spec]. hevycli sends all of them: `internal/api/types.go:428`.
 - **Set:** `type`, `weight_kg`, `reps`, `distance_meters`, `duration_seconds`, `custom_metric`, `rep_range` [spec]. hevycli sends all of them: `internal/api/types.go:440`.
@@ -496,7 +496,7 @@ Write behaviour could not be tested, because the only account available is real 
 1. **Does `routine update` without `notes` delete the routine's notes?** Pull request #146 says so. The API never returns them, so only a write followed by a look in the app can show it.
 2. **Do rep ranges written through the API still show as blank in the Hevy app?** The report is from February 2026, and the specification has changed since. It needs a test routine and a look in the app.
 3. **Does the API return `reps` and `rep_range` together?** The specification's example has both. No routine that could be read here has a rep range.
-4. **What does the API do with `"exercises": null`?** hevycli sends it when the file has no `exercises`. A refusal is harmless; an empty workout or routine is not.
+4. **What does the API do with `"exercises": null`?** hevycli no longer sends it: it refuses a file without `exercises` (HEV-695). Version 0.5.0 and older did. A refusal by the API was harmless; an empty workout or routine was not.
 5. **Does `workout update` keep the workout's images?** The request has no `media` field and the specification does not say.
 6. **What does an update without `is_private` do today?** The specification says it becomes public; one user reported `500`. hevycli never sends such a request.
 7. **Is the routine limit `403` or `409`?** The specification says `403`; [coach] saw `409` in September 2026.

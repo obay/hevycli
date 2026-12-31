@@ -27,7 +27,7 @@ What the API offers, and every gap named below, comes from [api-parity.md](api-p
 - **Order:** 11 increments, 0 to 10. The security release goes first, then the outside contributions, then the removal, and only then new work.
 - **Blocked on the maintainer:** increments 6 to 9 need a separate Hevy Pro test account, which only the maintainer can create. See [What the maintainer has to do](#what-the-maintainer-has-to-do).
 - **Not blocked:** increments 0 to 5, which hold every read command.
-- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 is approved since 2026-12-31 and not started. Increment 4 and everything after it is not approved.**
+- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 is approved since 2026-12-31 and not started, except that K21 is built for JSON files (HEV-695). Increment 4 and everything after it is not approved.**
 - **Output:** human friendly by default, AXI (TOON) for agents, and JSON, all three equal. `-o plain` stays as it is for the scripts that use it.
 - **To decide:** 2 of the 6 choices, 4 and 6, each with a recommendation, under [Choices for the maintainer](#choices-for-the-maintainer). Choices 1 and 5 are carried out, and 2 and 3 are decided.
 
@@ -119,7 +119,7 @@ Three rules cover every write that takes a file:
 
 - **K19, unknown fields:** a field name hevycli does not know stops the command. Today it is dropped and the command reports success. The read-only fields that `get` prints, such as `index` and `id`, are accepted and not sent, so output from `get` can be edited and sent back.
 - **K20, notes that disagree:** once `get` prints `pinned_notes`, a file built from it holds both `notes` and `pinned_notes`, and the API ignores `notes`. An edit made only to `notes` would be lost. hevycli stops when the two disagree and says to edit `pinned_notes`, or to remove it from the exercise. They agree when `notes` holds the text of every pinned note, in order, with only white space between them. **This lands together with #145**, so no release prints `pinned_notes` without it. It needs no test account, because it only refuses a file and changes nothing that is sent.
-- **K21, incomplete records:** a workout or routine without `exercises`, an exercise without `exercise_template_id` or `sets`, and a set without `type` stop the command, in TOON and in JSON. `null` counts as missing. An empty list that is written out, such as `"exercises": []`, is allowed. Today a missing list is sent as `null`. The fix for HEV-691 stops a file that holds no record at all; this rule covers a record that is there but not whole.
+- **K21, incomplete records:** a workout or routine without `exercises`, an exercise without `exercise_template_id` or `sets`, and a set without `type` stop the command, in TOON and in JSON. `null` counts as missing. An empty list that is written out, such as `"exercises": []`, is allowed. An ID or type that is empty or blank counts as missing too, because in what hevycli sends it looks the same as a missing one. The fix for HEV-691 stops a file that holds no record at all; this rule covers a record that is there but not whole. **Built for JSON files, before increment 3 (HEV-695):** the error names the field and where it is. TOON files get it with TOON input, in increment 3.
 
 The API takes only whole metres in a request, although it can return a decimal. For K5 and K9 hevycli rounds to the nearest metre and says so in a `warnings` list in its output. If the test account shows that the API accepts decimals, it sends them unchanged instead.
 
@@ -389,7 +389,7 @@ What people and scripts notice in the release of increment 3, which its notes li
 - **With `-o json`:** lists are short unless `--full` is given. Errors move from stderr to stdout. `help`, `page`, `page_count` and `has_more` are new fields; `--quiet` leaves out `help`. Everything else keeps its name and place.
 - **With `-o plain`:** results keep their lines. Exit codes and the text of some errors change.
 - **In every format:** a wrong flag, argument, value or file exits with 2 instead of 1, and some errors have new codes.
-- **In input files:** a workout or routine without `exercises`, an exercise without `exercise_template_id` or `sets`, and a set without `type` are refused (K21). Before, they were sent with `null` or an empty value. A workout or routine without its outer name is accepted.
+- **In input files:** TOON is read as well as JSON, and a workout or routine without its outer name is accepted. Incomplete records (K21) are not in this list if a release before it already refuses them: HEV-695 built that for JSON files, and the notes of the first release that contains it say so.
 
 Increment 7 makes some input files an error that were accepted before (K5, K6, K9, K19). The notes of its release list them. K20 does the same in v0.5.0.
 
@@ -449,12 +449,12 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
 
 ### Increment 3: Agent contract
 
-- **Scope:** E2 to E13 for all existing commands: the three formats, a complete human view, short lists, page counts, errors, exit codes, rate limit text, next steps, help, `--json-help`, TOON input and stdin. Refusing incomplete records (K21), because TOON input needs it. Also the local changes to `exercise list` and `exercise search`: `--custom` and matching words in any order.
+- **Scope:** E2 to E13 for all existing commands: the three formats, a complete human view, short lists, page counts, errors, exit codes, rate limit text, next steps, help, `--json-help`, TOON input and stdin. Refusing incomplete records (K21) in TOON files as well; for JSON it is built (HEV-695). Also the local changes to `exercise list` and `exercise search`: `--custom` and matching words in any order.
 - **Out of scope:** API fields that hevycli does not print in JSON today, new commands, and refusing unknown file fields (increment 7, because it changes writes). Any change to `-o plain`.
 - **Depends on:** increment 2, and the fix for HEV-691, a bug fix outside the increments. Choices 2 and 3, both decided.
 - **Requirements touched:** E2 to E12, E13 (flags, arguments and values), D1, and K1, K7, K11 and K14 (page counts), K2, K4 and K8 (every field in the human view), K3, K15, K16, K17, K18, K21.
 - **One increment, one release, several pull requests.** Split into two increments, it would either release a format that is not equal yet or break scripts twice. The order inside it keeps `main` fit for release, in case a fix cannot wait:
-  1. K21, on its own. It makes some files an error, as the fix for HEV-691 does. A release that contains it says so.
+  1. K21, on its own. Built for JSON files ahead of the rest (HEV-695). It makes some files an error, as the fix for HEV-691 does. A release that contains it says so.
   2. What only adds: the shared output code, the complete human view, help and next steps, and `axi` and TOON input, **both switched off**.
   3. Last and together: short lists, errors on stdout, the new error and exit codes, and `axi` and TOON input switched on.
 - **Switched off means refused.** Until the last pull request, `axi` is an unknown value for `--output`, `HEVYCLI_OUTPUT_FORMAT` and `config set`, a TOON file is an error, and help and documents mention neither. Only the tests build hevycli with both on. So no release can contain an `axi` that is not equal yet and changes later.
@@ -476,7 +476,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - An agent that is given only the binary and `--json-help` finds the last workout and one exercise's ID without a failed command, once with `axi` and once with `json`.
   - `make e2e-live` passes, with the suite adapted to the new output. It compares all three formats with the API.
   - The AXI checklist is filled in on the pull request, with only the deviations named in this plan.
-- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Not started. It is not in v0.5.0 and comes in a later breaking release.
+- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Not started, except for K21 in JSON files (HEV-695). It is not in v0.5.0 and comes in a later breaking release.
 
 ### Increment 4: Complete the existing reads
 
@@ -584,7 +584,7 @@ Every requirement appears here. Where one is split, the increment that finishes 
 | K18 `stats`                                         | **3**                                               |
 | K19 unknown fields refused                          | **7**                                               |
 | K20 notes that disagree                             | **1**                                               |
-| K21 incomplete records refused                      | **3**                                               |
+| K21 incomplete records refused                      | **3**; built for JSON before it (HEV-695)           |
 | N1 `workout image add`                              | **9**                                               |
 | N2 `exercise history`                               | **5**                                               |
 | N3 `exercise note list`                             | **5**                                               |
