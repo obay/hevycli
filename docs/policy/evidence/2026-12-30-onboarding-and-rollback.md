@@ -1,8 +1,10 @@
 # Evidence of 2026-12-30: onboarding, rollback and reminder
 
-**An AI session of the maintainer did all of this, not a person who is new to the repository.** The machines were new virtual machines with none of the maintainer's setup, keys or tokens, and were deleted afterwards. The session had read the repository before it started. Whether that counts as "someone without existing maintainer state" is for the reviewer to decide.
+**An AI session of the maintainer did all of this, not a person who is new to the repository.** The machines were new virtual machines with none of the maintainer's setup, keys or tokens, and were deleted afterwards.
 
-All times are UTC. The code was commit `de029f2` of `main`.
+**Decision of the independent review, 2026-12-30: the onboarding control is not met.** It asks for a clean environment and for someone without existing maintainer state. The machines were clean. The session was not new: it had read the repository first, ran the commands from scripts, and skipped step 1 and the fork. This stays open as [exception E6](../repository-policy.md#exceptions).
+
+The code was commit `de029f2` of `main`, unless a section names another one.
 
 ## Onboarding
 
@@ -36,7 +38,20 @@ Another new machine from the same image. A script took the commands out of the p
 | `make package` | Passed                                                                         |
 | `make smoke`   | Passed: `smoke: hevycli_0.4.2-SNAPSHOT-de029f2_linux_amd64.tar.gz is in order` |
 
-Not run: step 1 and the fork in step 3, because the machine had no GitHub account, and the macOS commands in step 2.
+### Third pass, 2026-12-30, after Syft was added
+
+`make package` on `main` now needs Syft, so the Ubuntu commands install it too. On a third new machine from the same image, a script took every command out of the corrected page and ran them in order, installation included. The code was commit `5abf80c` of `main`.
+
+| Step           | Result                                                                                                                     |
+| -------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 2. Tools       | Passed. `sudo snap install syft --classic` gave Syft 1.58.0, the version that CI uses. Alan Pope publishes it, not Anchore |
+| 3, 5, 6 and 8  | Every command ended as the page says                                                                                       |
+| `make package` | Passed, with an inventory for each of the 7 archives                                                                       |
+| `make smoke`   | Passed: `smoke: hevycli_0.4.2-SNAPSHOT-5abf80c_linux_amd64.tar.gz is in order`                                             |
+
+### Not run
+
+Step 1 and the fork in step 3, because the machine had no GitHub account, and the macOS commands in step 2.
 
 ## Rollback
 
@@ -84,5 +99,7 @@ The workflow ran on GitHub from a trial branch, which differed only in a trigger
 | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------- |
 | [Run 52860993908](https://github.com/obay/hevycli/actions/runs/52860993908), first attempt | It opened [issue 326](https://github.com/obay/hevycli/issues/326) and assigned it to the owner. Closed as a trial |
 | The same run, second attempt, with the issue still open                                    | Success, and no second issue                                                                                      |
+
+The review then found that the workflow stayed green when it could not read the record, because a pipe hid the failure. That is fixed after this trial: `TestAttestationWorkflowFailsWhenTheRecordCannotBeRead` runs the step as GitHub does, and failed before the fix.
 
 Not exercised: the weekly schedule itself. GitHub runs a schedule only from `main`, so the first Monday after the merge has to show it.
