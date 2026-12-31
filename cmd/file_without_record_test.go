@@ -41,7 +41,7 @@ func TestWriteStopsWhenFileHasNoRecord(t *testing.T) {
 			name, content string
 			want          string // what the error says is wrong
 		}{
-			{"record without its key", rec.fields, `has no ` + key + ` key`},
+			{"misspelled key", `{"` + rec.kind + `s":` + rec.fields + `}`, `has no ` + key + ` key`},
 			{"empty object", `{}`, `has no ` + key + ` key`},
 			{"null", `null`, `has no ` + key + ` key`},
 			{"key is null", `{` + key + `:null}`, key + ` in the file holds no ` + rec.kind},
@@ -83,6 +83,7 @@ func TestWriteStopsWhenFileHasNoRecord(t *testing.T) {
 						assert.Contains(t, body.Error.Message, file.want)
 						assert.Contains(t, body.Error.Message, "nothing was sent")
 						assert.Contains(t, body.Error.Message, `{`+key+`: {`, "how to correct it")
+						assert.Contains(t, body.Error.Message, rec.kind+" get", "the other way to write it")
 						assert.NotContains(t, body.Error.Message, "Go value", "no Go types")
 					})
 				}
