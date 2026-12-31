@@ -2,7 +2,6 @@ package exercise
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -112,61 +111,46 @@ func runList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	allExercises, err := fetchExercises(client, opts)
 	if err != nil {
 		return fmt.Errorf("failed to fetch exercises: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
+	if printer.Structured() {
 		result := map[string]interface{}{
 			"exercise_templates": allExercises,
 			"count":              len(allExercises),
 		}
-		out, err := formatter.Format(result)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		table := output.NewSimpleTable([]string{"ID", "Title", "Primary Muscle", "Equipment", "Custom"})
+		return printer.Print(result)
+	}
 
-		for _, ex := range allExercises {
-			custom := "No"
-			if ex.IsCustom {
-				custom = "Yes"
-			}
+	table := output.NewSimpleTable([]string{"ID", "Title", "Primary Muscle", "Equipment", "Custom"})
 
-			table.AddRow(
-				ex.ID,
-				output.Truncate(output.Sanitize(ex.Title), 30),
-				ex.PrimaryMuscleGroup,
-				ex.Equipment,
-				custom,
-			)
+	for _, ex := range allExercises {
+		custom := "No"
+		if ex.IsCustom {
+			custom = "Yes"
 		}
 
-		out, err := formatter.Format(table)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
+		table.AddRow(
+			ex.ID,
+			output.Truncate(output.Sanitize(ex.Title), 30),
+			ex.PrimaryMuscleGroup,
+			ex.Equipment,
+			custom,
+		)
+	}
 
-		if quiet, _ := cmd.Flags().GetBool("quiet"); outputFmt == "table" && !quiet {
-			fmt.Printf("\nShowing %d exercise(s)\n", len(allExercises))
-		}
+	out, err := printer.Formatter.Format(table)
+	if err != nil {
+		return err
+	}
+	fmt.Println(out)
+
+	if quiet, _ := cmd.Flags().GetBool("quiet"); printer.Format == output.FormatTable && !quiet {
+		fmt.Printf("\nShowing %d exercise(s)\n", len(allExercises))
 	}
 
 	return nil

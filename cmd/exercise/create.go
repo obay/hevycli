@@ -2,7 +2,6 @@ package exercise
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -72,17 +71,7 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	var req api.CreateCustomExerciseRequest
 
@@ -146,21 +135,16 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create exercise: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
-		out, err := formatter.Format(exercise)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		fmt.Println("Custom exercise created successfully!")
-		fmt.Printf("ID: %s\n", output.Sanitize(exercise.ID))
-		fmt.Printf("Title: %s\n", output.Sanitize(exercise.Title))
-		fmt.Printf("Type: %s\n", output.Sanitize(exercise.Type))
-		fmt.Printf("Primary Muscle: %s\n", output.Sanitize(exercise.PrimaryMuscleGroup))
-		fmt.Printf("Equipment: %s\n", output.Sanitize(exercise.Equipment))
+	if printer.Structured() {
+		return printer.Print(exercise)
 	}
+
+	fmt.Println("Custom exercise created successfully!")
+	fmt.Printf("ID: %s\n", output.Sanitize(exercise.ID))
+	fmt.Printf("Title: %s\n", output.Sanitize(exercise.Title))
+	fmt.Printf("Type: %s\n", output.Sanitize(exercise.Type))
+	fmt.Printf("Primary Muscle: %s\n", output.Sanitize(exercise.PrimaryMuscleGroup))
+	fmt.Printf("Equipment: %s\n", output.Sanitize(exercise.Equipment))
 
 	return nil
 }

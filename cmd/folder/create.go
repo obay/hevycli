@@ -2,7 +2,6 @@ package folder
 
 import (
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -38,17 +37,7 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	// Create the folder
 	req := &api.CreateRoutineFolderRequest{
@@ -62,18 +51,13 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create folder: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
-		out, err := formatter.Format(folder)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		fmt.Println("Folder created successfully!")
-		fmt.Printf("ID: %d\n", folder.ID)
-		fmt.Printf("Title: %s\n", output.Sanitize(folder.Title))
+	if printer.Structured() {
+		return printer.Print(folder)
 	}
+
+	fmt.Println("Folder created successfully!")
+	fmt.Printf("ID: %d\n", folder.ID)
+	fmt.Printf("Title: %s\n", output.Sanitize(folder.Title))
 
 	return nil
 }

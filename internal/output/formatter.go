@@ -23,6 +23,21 @@ const (
 	FormatPlain FormatType = "plain"
 )
 
+// Known reports whether f is a format that hevycli can print.
+func (f FormatType) Known() bool {
+	switch f {
+	case FormatJSON, FormatTable, FormatPlain:
+		return true
+	}
+	return false
+}
+
+// Structured reports whether f prints a result or an error as one value, for programs,
+// and not as text for people.
+func (f FormatType) Structured() bool {
+	return f == FormatJSON
+}
+
 // Options holds formatting options
 type Options struct {
 	Format  FormatType

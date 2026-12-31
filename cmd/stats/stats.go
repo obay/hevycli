@@ -33,11 +33,11 @@ func init() {
 const workoutsPageSize = 10
 
 // fetchAllWorkouts returns every workout, each one once. That can take a while,
-// so it first says so on stderr, except with --quiet, or with JSON output, where
-// stderr must hold nothing but the JSON error if the request fails.
-func fetchAllWorkouts(cmd *cobra.Command, client *api.Client, outputFmt string) ([]api.Workout, error) {
+// so it first says so on stderr, except with --quiet, or with output for programs,
+// where stderr must hold nothing but an error in JSON if the request fails.
+func fetchAllWorkouts(cmd *cobra.Command, client *api.Client, printer cmdutil.Printer) ([]api.Workout, error) {
 	quiet, _ := cmd.Flags().GetBool("quiet")
-	if !quiet && outputFmt != "json" {
+	if !quiet && !printer.Structured() {
 		fmt.Fprintln(os.Stderr, "Fetching workout data...")
 	}
 

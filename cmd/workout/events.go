@@ -2,7 +2,6 @@ package workout
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"time"
 
@@ -108,17 +107,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	res, err := fetchEvents(client, sinceTime, fetchAll, eventsPage, eventsLimit)
 	if err != nil {
@@ -127,21 +116,16 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	filteredEvents := filterEventsByType(res.WorkoutEvents, eventsType)
 
 	// Output based on format
-	switch outputFmt {
-	case "json":
-		result := map[string]interface{}{
+	switch {
+	case printer.Structured():
+		return printer.Print(map[string]interface{}{
 			"events": filteredEvents,
 			"pagination": map[string]interface{}{
 				"page":       res.Page,
 				"page_count": res.PageCount,
 			},
-		}
-		out, err := formatter.Format(result)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	case "plain":
+		})
+	case printer.Format == output.FormatPlain:
 		for _, event := range filteredEvents {
 			fmt.Printf("%s|%s|%s\n",
 				output.Sanitize(string(event.Type)),

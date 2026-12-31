@@ -2,7 +2,6 @@ package workout
 
 import (
 	"fmt"
-	"os"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -75,17 +74,7 @@ func runCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	// Read workout data from file
 	data, err := cmdutil.ReadInputFile(cmd)
@@ -125,21 +114,16 @@ func runCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create workout: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
-		out, err := formatter.Format(workout)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		fmt.Println("Workout created successfully!")
-		fmt.Printf("ID: %s\n", output.Sanitize(workout.ID))
-		fmt.Printf("Title: %s\n", output.Sanitize(workout.Title))
-		fmt.Printf("Start: %s\n", output.LocalDate(workout.StartTime, time.RFC3339))
-		fmt.Printf("End: %s\n", output.LocalDate(workout.EndTime, time.RFC3339))
-		fmt.Printf("Exercises: %d\n", len(workout.Exercises))
+	if printer.Structured() {
+		return printer.Print(workout)
 	}
+
+	fmt.Println("Workout created successfully!")
+	fmt.Printf("ID: %s\n", output.Sanitize(workout.ID))
+	fmt.Printf("Title: %s\n", output.Sanitize(workout.Title))
+	fmt.Printf("Start: %s\n", output.LocalDate(workout.StartTime, time.RFC3339))
+	fmt.Printf("End: %s\n", output.LocalDate(workout.EndTime, time.RFC3339))
+	fmt.Printf("Exercises: %d\n", len(workout.Exercises))
 
 	return nil
 }

@@ -2,7 +2,6 @@ package folder
 
 import (
 	"fmt"
-	"os"
 	"strconv"
 
 	"github.com/spf13/cobra"
@@ -130,49 +129,34 @@ func runList(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	allFolders, err := fetchFolders(client, opts)
 	if err != nil {
 		return fmt.Errorf("failed to fetch folders: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
+	if printer.Structured() {
 		result := map[string]interface{}{
 			"routine_folders": allFolders,
 			"count":           len(allFolders),
 		}
-		out, err := formatter.Format(result)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		if len(allFolders) == 0 {
-			fmt.Println("No routine folders found.")
-			return nil
-		}
+		return printer.Print(result)
+	}
 
-		out, err := formatter.Format(folderTable(allFolders, cfg))
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
+	if len(allFolders) == 0 {
+		fmt.Println("No routine folders found.")
+		return nil
+	}
 
-		if quiet, _ := cmd.Flags().GetBool("quiet"); outputFmt == "table" && !quiet {
-			fmt.Printf("\nShowing %d folder(s)\n", len(allFolders))
-		}
+	out, err := printer.Formatter.Format(folderTable(allFolders, cfg))
+	if err != nil {
+		return err
+	}
+	fmt.Println(out)
+
+	if quiet, _ := cmd.Flags().GetBool("quiet"); printer.Format == output.FormatTable && !quiet {
+		fmt.Printf("\nShowing %d folder(s)\n", len(allFolders))
 	}
 
 	return nil

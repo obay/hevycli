@@ -17,6 +17,8 @@ import (
 
 	"github.com/spf13/viper"
 	"gopkg.in/yaml.v3"
+
+	"github.com/obay/hevycli/internal/output"
 )
 
 // Config holds all configuration values
@@ -444,8 +446,7 @@ func (c *Config) ValidateBaseURL() error {
 // ValidateOutputFormat checks that the output format is one hevycli can print.
 // The error names the environment variable or file that Load read it from.
 func (c *Config) ValidateOutputFormat() error {
-	switch c.Display.OutputFormat {
-	case "json", "table", "plain":
+	if output.FormatType(c.Display.OutputFormat).Known() {
 		return nil
 	}
 	source := ""

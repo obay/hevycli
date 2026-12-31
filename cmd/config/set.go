@@ -9,6 +9,7 @@ import (
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
+	"github.com/obay/hevycli/internal/output"
 )
 
 var validateKey bool
@@ -86,7 +87,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 
 	case "default-output", "output-format", "output":
 		value = strings.ToLower(value)
-		if value != "json" && value != "table" && value != "plain" {
+		if !output.FormatType(value).Known() {
 			return cmdutil.InvalidInputf("invalid output format: %s (must be json, table, or plain)", value)
 		}
 		cfg.Display.OutputFormat = value

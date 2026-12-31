@@ -63,22 +63,12 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
-	}
-
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
+	printer := cmdutil.NewPrinter(cmd, cfg)
 
 	// The progress line is for a person watching the terminal, never for
 	// stdout or a file, which hold only the results.
 	quiet, _ := cmd.Flags().GetBool("quiet")
-	showProgress := outputFmt == "table" && !quiet && stderrIsTerminal()
+	showProgress := printer.Format == output.FormatTable && !quiet && stderrIsTerminal()
 
 	// results is never nil, so it encodes as [] in JSON.
 	results := []api.ExerciseTemplate{}
@@ -121,44 +111,39 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to fetch exercises: %w", err)
 	}
 
-	// Format output
-	if outputFmt == "json" {
+	if printer.Structured() {
 		result := map[string]interface{}{
 			"exercise_templates": results,
 			"count":              len(results),
 			"query":              query,
 		}
-		out, err := formatter.Format(result)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		if len(results) == 0 {
-			fmt.Println("No exercises found matching your search criteria.")
-			return nil
-		}
+		return printer.Print(result)
+	}
 
-		table := output.NewSimpleTable([]string{"ID", "Title", "Primary Muscle", "Equipment"})
+	if len(results) == 0 {
+		fmt.Println("No exercises found matching your search criteria.")
+		return nil
+	}
 
-		for _, ex := range results {
-			table.AddRow(
-				ex.ID,
-				output.Truncate(output.Sanitize(ex.Title), 35),
-				ex.PrimaryMuscleGroup,
-				ex.Equipment,
-			)
-		}
+	table := output.NewSimpleTable([]string{"ID", "Title", "Primary Muscle", "Equipment"})
 
-		out, err := formatter.Format(table)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
+	for _, ex := range results {
+		table.AddRow(
+			ex.ID,
+			output.Truncate(output.Sanitize(ex.Title), 35),
+			ex.PrimaryMuscleGroup,
+			ex.Equipment,
+		)
+	}
 
-		if outputFmt == "table" && !quiet {
-			fmt.Printf("\nFound %d exercise(s)\n", len(results))
-		}
+	out, err := printer.Formatter.Format(table)
+	if err != nil {
+		return err
+	}
+	fmt.Println(out)
+
+	if printer.Format == output.FormatTable && !quiet {
+		fmt.Printf("\nFound %d exercise(s)\n", len(results))
 	}
 
 	return nil

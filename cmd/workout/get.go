@@ -2,7 +2,6 @@ package workout
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -41,28 +40,14 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to fetch workout: %w", err)
 	}
 
-	// Determine output format
-	outputFmt := cfg.Display.OutputFormat
-	if cmd.Flags().Changed("output") {
-		outputFmt, _ = cmd.Flags().GetString("output")
+	printer := cmdutil.NewPrinter(cmd, cfg)
+
+	if printer.Structured() {
+		return printer.Print(workout)
 	}
 
-	formatter := output.NewFormatter(output.Options{
-		Format:  output.FormatType(outputFmt),
-		NoColor: !cfg.Display.Color,
-		Writer:  os.Stdout,
-	})
-
-	if outputFmt == "json" {
-		out, err := formatter.Format(workout)
-		if err != nil {
-			return err
-		}
-		fmt.Println(out)
-	} else {
-		// Formatted output
-		printWorkoutDetails(workout, cfg, formatter)
-	}
+	// Formatted output
+	printWorkoutDetails(workout, cfg, printer.Formatter)
 
 	return nil
 }
