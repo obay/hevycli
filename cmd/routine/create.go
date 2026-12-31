@@ -50,6 +50,10 @@ An exercise's "pinned_notes" is a list of its notes, in order:
   "pinned_notes": [{"content": "Elbows tucked"}, {"content": "Pause on the chest"}]
 Hevy then ignores the older "notes" field, which holds a single note.
 
+"routine get" prints both fields. To change the notes, edit "pinned_notes" and remove
+"notes". When a file has both and their text differs, the command stops and sends
+nothing.
+
 Examples:
   hevycli routine create --file routine.json --folder 42  # Create in folder 42
   hevycli routine create --file routine.json         # Create from JSON file
@@ -106,6 +110,12 @@ func runRoutineCreate(cmd *cobra.Command, args []string) error {
 	// Override folder if provided
 	if cmd.Flags().Changed("folder") {
 		req.Routine.FolderID = &routineCreateFolder
+	}
+
+	for i, e := range req.Routine.Exercises {
+		if err := cmdutil.CheckNotes(i, e.Notes, e.PinnedNotes); err != nil {
+			return err
+		}
 	}
 
 	// Create the routine

@@ -49,6 +49,10 @@ An exercise's "pinned_notes" is a list of its notes, in order:
   "pinned_notes": [{"content": "Elbows tucked"}, {"content": "Pause on the chest"}]
 Hevy then ignores the older "notes" field, which holds a single note.
 
+"workout get" prints both fields. To change the notes, edit "pinned_notes" and remove
+"notes". When a file has both and their text differs, the command stops and sends
+nothing.
+
 Examples:
   hevycli workout create --file workout.json           # Create from JSON file
   hevycli workout create --file workout.json -o json   # Output as JSON`,
@@ -104,6 +108,12 @@ func runCreate(cmd *cobra.Command, args []string) error {
 	// Override privacy if flag is set
 	if cmd.Flags().Changed("private") {
 		req.Workout.IsPrivate = createPrivate
+	}
+
+	for i, e := range req.Workout.Exercises {
+		if err := cmdutil.CheckNotes(i, e.Notes, e.PinnedNotes); err != nil {
+			return err
+		}
 	}
 
 	// Create the workout
