@@ -45,10 +45,11 @@ flowchart TD
     CMD --> CFG["internal/config: file and variables"]
     U --> API
     U --> CFG
+    U -. "switched off" .-> T["internal/toon: JSON to TOON and back"]
     API --> H["Hevy API"]
 ```
 
-An arrow means "uses". Two boundaries matter:
+An arrow means "uses". No command of a build reaches the dotted one until [increment 3](plan.md#increment-3-agent-contract) is complete. Two boundaries matter:
 
 - **Only `internal/api` talks to Hevy.** It sends the key, tries a read a second time over a new connection, refuses unsafe redirects and turns API answers into error codes.
 - **Only `cmd` decides what a command does.** `cmd/stats` calculates its numbers locally from the whole workout history, because the API has no statistics.
