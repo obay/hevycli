@@ -47,7 +47,7 @@ brew update && brew upgrade --cask hevycli
 hevycli version
 ```
 
-- **Expected result:** the run is `completed success` (2 to 3 minutes up to v0.4.2; the scan and the signature came later and add to it). The release has 16 files: 5 `.tar.gz`, 2 `.zip`, an `.sbom.json` for each of these 7, `checksums.txt` and `checksums.txt.sigstore.json`. `hevycli version` prints the new version.
+- **Expected result:** the run is `completed success` (usually after 2 to 3 minutes; v0.5.0, the first with the scan and the signature, took 2 minutes 49 seconds). The release has 16 files: 5 `.tar.gz`, 2 `.zip`, an `.sbom.json` for each of these 7, `checksums.txt` and `checksums.txt.sigstore.json`. `hevycli version` prints the new version.
 - **Then verify it as a user would:** run both commands in [Verify a download](../README.md#verify-a-download). Expected: `Verified OK`, and exit code 0 from `gh attestation verify`.
 - **If that fails:** go to [the release workflow failed](#the-release-workflow-failed).
 - **Escalate to:** the maintainer.
@@ -139,7 +139,7 @@ The binary has no Apple signature. The cask removes the quarantine flag, but an 
 
 ## Rollback
 
-A published version is not withdrawn. The preferred way is always to fix the problem and release the next version: expect the time of a pull request plus the release workflow, which took 2 to 3 minutes up to v0.4.2 and takes longer since the scan and the signature.
+A published version is not withdrawn. The preferred way is always to fix the problem and release the next version: expect the time of a pull request plus the release workflow, which usually takes 2 to 3 minutes.
 
 When a fix takes longer, take the version back from Homebrew and Scoop.
 
