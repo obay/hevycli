@@ -280,6 +280,7 @@ func TestTOONIsChecked(t *testing.T) {
 		{"routine", "folder_id beyond 2^53, negative", "title: Old\nfolder_id: -9007199254740993\nexercises: []", `use JSON`},
 		{"routine", "notes on two lines", "title: Old\nnotes: First\nSecond set: slow\nexercises: []", `"Second set" is not the name of a field`},
 		{"routine", "notes with an escape but no quotes", "title: Old\nnotes: First\\nSecond\nexercises: []", `line 2: `},
+		{"routine", "notes with a quote after a comma", "title: Old\nnotes: Slow, \"down\\nup\"\nexercises: []", `line 2: `},
 		{"routine", "no exercises", "title: Old", `the routine has no "exercises"`},
 		{"routine", "exercises null", "title: Old\nexercises: null", `the routine has no "exercises"`},
 		{"routine", "no sets", "title: Old\n" + strings.TrimSuffix(exercise, "\n"), `exercise 1 has no "sets"`},
