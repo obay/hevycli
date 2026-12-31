@@ -1,7 +1,6 @@
 package exercise
 
 import (
-	"encoding/json"
 	"fmt"
 	"os"
 
@@ -93,8 +92,8 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 			return cmdutil.InvalidInputf("failed to read file: %w", err)
 		}
 
-		if err := json.Unmarshal(data, &req); err != nil {
-			return cmdutil.InvalidInputf("failed to parse JSON: %w", err)
+		if err := cmdutil.ParseRecord("exercise", data, &req, &req.Exercise); err != nil {
+			return err
 		}
 	} else {
 		// Build from flags
