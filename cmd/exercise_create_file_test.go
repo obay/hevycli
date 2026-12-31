@@ -253,5 +253,5 @@ func TestExerciseCreateStopsOnEmptyFile(t *testing.T) {
 
 	res := newCLI(t, server.URL).run("exercise", "create", "--title", "Fly", "--muscle", "chest", "--file", "", "-o", "json")
 
-	assert.Contains(t, refusedMessage(t, res, sent), "failed to read file")
+	assert.Contains(t, refusedMessage(t, res, sent), "--file is empty")
 }
