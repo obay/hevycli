@@ -138,40 +138,6 @@ func check(value any, place string) error {
 	return nil
 }
 
-// unquotedBackslash returns the number of the first line of data with a backslash outside
-// quotes, or 0. TOON takes it as it is, so notes: First\nSecond would be saved with a
-// backslash and an n in it. The library writes every text with a backslash in quotes.
-func unquotedBackslash(data []byte) int {
-	for i, line := range strings.Split(string(data), "\n") {
-		if strings.HasPrefix(strings.TrimLeft(line, " "), "#") {
-			continue // a comment
-		}
-		value := false // whether the line's first colon, which ends the name, was seen
-		start := true  // whether a quote here opens a quoted text; elsewhere it is part of a text
-		for j := 0; j < len(line); j++ {
-			switch c := line[j]; {
-			case c == '"' && start:
-				for j++; j < len(line) && line[j] != '"'; j++ {
-					if line[j] == '\\' {
-						j++
-					}
-				}
-				start = false
-			case c == '\\':
-				return i + 1
-			case c == ' ':
-			case c == ':':
-				start, value = !value, true
-			case c == '-':
-				start = strings.TrimSpace(line[:j]) == ""
-			default:
-				start = strings.IndexByte(",|\t{[", c) >= 0
-			}
-		}
-	}
-	return 0
-}
-
 // inObject and inList say where a value is, such as "reps" in item 2 of "sets".
 func inObject(name, place string) string {
 	if place == "" {
