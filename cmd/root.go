@@ -65,11 +65,14 @@ Get your API key at: https://hevy.com/settings?developer
 
 // Execute adds all child commands to the root command and sets flags appropriately.
 func Execute() {
-	if cmd, err := rootCmd.ExecuteC(); err != nil {
-		if !started {
-			// cobra or an Args check refused the command line.
-			err = cmdutil.InvalidInput(err)
-		}
+	cmd, err := rootCmd.ExecuteC()
+	if failed := output.WriteError(); failed != nil && (err == nil || !started) {
+		err = failed // not started: help or --version, for which cobra returns the bare error
+	} else if err != nil && !started {
+		// cobra or an Args check refused the command line.
+		err = cmdutil.InvalidInput(err)
+	}
+	if err != nil {
 		// Format error based on output format
 		if formatter != nil {
 			output.PrintError(formatter, err)
@@ -141,6 +144,8 @@ func init() {
 	rootCmd.AddCommand(stats.Cmd)
 	rootCmd.AddCommand(completion.Cmd)
 	rootCmd.AddCommand(versionCmd)
+
+	rootCmd.SetOut(output.Stdout) // for help and --version
 
 	rejectUnknownSubcommands(rootCmd)
 	rejectUnknownHelpTopics(rootCmd)
@@ -297,7 +302,6 @@ func initializeApp(cmd *cobra.Command, args []string) error {
 		NoColor: !cfg.Display.Color,
 		Quiet:   quiet,
 		Verbose: verbose,
-		Writer:  os.Stdout,
 	})
 
 	return nil
@@ -334,7 +338,7 @@ var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Print the version number",
 	Run: func(cmd *cobra.Command, args []string) {
-		fmt.Print(versionText())
+		output.Printf("%s", versionText())
 	},
 }
 

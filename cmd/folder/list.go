@@ -145,7 +145,7 @@ func runList(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(allFolders) == 0 {
-		fmt.Println("No routine folders found.")
+		output.Println("No routine folders found.")
 		return nil
 	}
 
@@ -153,10 +153,10 @@ func runList(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return err
 	}
-	fmt.Println(out)
+	output.Println(out)
 
 	if quiet, _ := cmd.Flags().GetBool("quiet"); printer.Format == output.FormatTable && !quiet {
-		fmt.Printf("\nShowing %d folder(s)\n", len(allFolders))
+		output.Printf("\nShowing %d folder(s)\n", len(allFolders))
 	}
 
 	return nil

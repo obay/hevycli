@@ -127,7 +127,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 		})
 	case printer.Format == output.FormatPlain:
 		for _, event := range filteredEvents {
-			fmt.Printf("%s|%s|%s\n",
+			output.Printf("%s|%s|%s\n",
 				output.Sanitize(string(event.Type)),
 				output.Sanitize(event.WorkoutID()),
 				formatEventTime(event, time.RFC3339))
@@ -135,9 +135,9 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	default: // table
 		if len(filteredEvents) == 0 {
 			if eventsSince != "" {
-				fmt.Println("No workout events found since", eventsSince)
+				output.Println("No workout events found since", eventsSince)
 			} else {
-				fmt.Println("No workout events found")
+				output.Println("No workout events found")
 			}
 			return nil
 		}
@@ -177,7 +177,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 			Headers("Type", "Workout ID", "Title", "Time").
 			Rows(rows...)
 
-		fmt.Println(t)
+		output.Println(t)
 
 		// The list commands do not say either that more pages exist, and
 		// scripts get page and page_count from JSON output.
@@ -185,9 +185,9 @@ func runEvents(cmd *cobra.Command, args []string) error {
 			return nil
 		}
 		if fetchAll {
-			fmt.Printf("\nAll %d page(s), %d event(s)\n", res.Page, len(filteredEvents))
+			output.Printf("\nAll %d page(s), %d event(s)\n", res.Page, len(filteredEvents))
 		} else {
-			fmt.Printf("\nPage %d of %d\n", res.Page, res.PageCount)
+			output.Printf("\nPage %d of %d\n", res.Page, res.PageCount)
 		}
 	}
 

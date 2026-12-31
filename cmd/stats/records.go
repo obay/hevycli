@@ -85,7 +85,7 @@ func runRecords(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(records.PersonalRecords) == 0 {
-		fmt.Println("No personal records found.")
+		output.Println("No personal records found.")
 	} else {
 		printRecordsTable(records)
 	}
@@ -253,10 +253,10 @@ func toLower(s string) string {
 }
 
 func printRecordsTable(data RecordsData) {
-	fmt.Println("\n🏆 Personal Records")
+	output.Println("\n🏆 Personal Records")
 
-	fmt.Println("   Exercise                          Type          Value        Date")
-	fmt.Println("   ─────────────────────────────────────────────────────────────────────")
+	output.Println("   Exercise                          Type          Value        Date")
+	output.Println("   ─────────────────────────────────────────────────────────────────────")
 
 	for _, pr := range data.PersonalRecords {
 		exercise := output.PadRight(output.Truncate(output.Sanitize(pr.Exercise), 32), 32)
@@ -276,8 +276,8 @@ func printRecordsTable(data RecordsData) {
 			date = *pr.Date
 		}
 
-		fmt.Printf("   %s  %-12s  %-12s  %s\n",
+		output.Printf("   %s  %-12s  %-12s  %s\n",
 			exercise, recordType, valueStr, date)
 	}
-	fmt.Println()
+	output.Println()
 }

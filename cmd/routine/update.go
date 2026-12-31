@@ -104,10 +104,10 @@ func runRoutineUpdate(cmd *cobra.Command, args []string) error {
 		return printer.PrintSaved("routine", routine.ID, routine)
 	}
 
-	fmt.Println("Routine updated successfully!")
-	fmt.Printf("ID: %s\n", output.Sanitize(routine.ID))
-	fmt.Printf("Title: %s\n", output.Sanitize(routine.Title))
-	fmt.Printf("Exercises: %d\n", len(routine.Exercises))
+	output.Println("Routine updated successfully!")
+	output.Printf("ID: %s\n", output.Sanitize(routine.ID))
+	output.Printf("Title: %s\n", output.Sanitize(routine.Title))
+	output.Printf("Exercises: %d\n", len(routine.Exercises))
 
-	return nil
+	return printer.Saved("routine", routine.ID)
 }

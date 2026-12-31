@@ -86,17 +86,17 @@ func runSet(cmd *cobra.Command, args []string) error {
 				return err
 			}
 			if !structured {
-				fmt.Print("Validating API key... ")
+				output.Printf("Validating API key... ")
 			}
 			client := api.NewClient(value, api.WithBaseURL(cfg.GetBaseURL()))
 			if err := client.ValidateAuth(); err != nil {
 				if !structured {
-					fmt.Println("FAILED")
+					output.Println("FAILED")
 				}
 				return keyCheckError(err)
 			}
 			if !structured {
-				fmt.Println("OK")
+				output.Println("OK")
 			}
 			result.Validated = true
 		}
@@ -148,9 +148,13 @@ func runSet(cmd *cobra.Command, args []string) error {
 	}
 
 	if structured {
-		return printer.Print(result)
+		_ = printer.Print(result) // only writing it can fail
+	} else {
+		output.Printf("Set %s successfully\n", key)
 	}
-	fmt.Printf("Set %s successfully\n", key)
+	if err := output.WriteError(); err != nil {
+		return fmt.Errorf("the setting was saved. %w", err)
+	}
 	return nil
 }
 

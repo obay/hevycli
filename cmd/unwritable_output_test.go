@@ -49,6 +49,9 @@ func TestOutputThatCannotBeWritten(t *testing.T) {
 				continue
 			}
 			for _, format := range []string{"table", "plain", "json", "axi"} {
+				if command == "workout events" && run.name == "empty" && format == "plain" {
+					continue // prints nothing, so nothing is lost
+				}
 				check(command+"/"+run.name+"/"+format, saved[command], run.withTOON(t), append(run.arguments(t, command), "-o", format)...)
 			}
 		}
