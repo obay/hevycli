@@ -428,7 +428,7 @@ A pushed version tag such as `v1.0.0` makes GoReleaser build and sign the archiv
 **Open items,** which the repository cannot answer for itself. The maintainer owns them:
 
 - Which versions get security fixes, and how soon a report is answered: decide by 2027-01-29.
-- A second owner or an owning group: decide by 2027-03-31.
+- A second owner or an owning group: there is none, which the maintainer accepted until 2027-03-31. See exception E2 in the [repository policy](docs/policy/repository-policy.md#exceptions).
 
 ## Requirements
 
