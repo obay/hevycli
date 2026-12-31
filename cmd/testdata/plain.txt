@@ -1,0 +1,125 @@
+=== exercise create
+Custom exercise created successfully!
+ID: c1
+Title: Old
+Type: duration
+Primary Muscle: chest
+Equipment: barbell
+=== exercise get
+Exercise: Bench: "Press", 5" bar
+ID: 05293BCA
+Primary Muscle: chest
+Secondary Muscles: triceps, 12
+Equipment: barbell
+Type: weight_reps
+Custom: Yes
+=== folder create
+Folder created successfully!
+ID: 42
+Title: Push Pull
+=== folder get
+Folder: Push Pull
+ID: 42
+Index: 3
+Created: 2026-11-21
+Updated: 2026-12-21
+=== routine create
+Routine created successfully!
+ID: r1
+Title: Push Day A
+Exercises: 4
+=== routine get
+Routine: Push Day A
+ID: r1
+Folder: 42
+Created: 2026-11-21
+Updated: 2026-12-21
+
+Exercises (4):
+------------------------------------------------------------
+
+1. Bench Press (Barbell)
+   Notes: Elbows tucked
+Pause: 2 s
+   Sets: 3
+   1|warmup|40.0 kg|10
+   2|normal|62.2 kg|8
+   3|dropset|0.1 kg|8-12.5
+
+2. Rowing Machine
+   Notes: Easy
+   Sets: 2
+   1|normal|-|-
+   2|failure|-|-
+
+3. Stairs
+   Sets: 1
+   1|normal|-|10
+
+4. Nothing done
+   Sets: 0
+=== routine update
+Routine updated successfully!
+ID: r1
+Title: Push Day A
+Exercises: 4
+=== stats progress bench
+
+📈 Progress: Bench Press (Barbell)
+   Metric: weight (kg)
+
+   Date         Value
+   ──────────────────────
+   2026-12-20    62.2
+
+=== stats records
+
+🏆 Personal Records
+   Exercise                          Type          Value        Date
+   ─────────────────────────────────────────────────────────────────────
+   Bench Press (Barbell)             est. 1RM      77.3 kg       2026-12-20
+   Bench Press (Barbell)             weight        62.3 kg × 8   2026-12-20
+
+=== workout create
+Workout created successfully!
+ID: w1
+Title: Push Day
+Start: 2026-12-20T14:30:00+05:30
+End: 2026-12-20T15:45:30+05:30
+Exercises: 4
+=== workout get
+Workout: Push Day
+ID: w1
+Date: 2026-12-20 14:30
+Duration: 1h 15m
+Description: Felt strong.
+
+slept: well
+
+Exercises (4):
+------------------------------------------------------------
+
+1. Bench Press (Barbell)
+   Notes: Elbows tucked
+Pause: 2 s
+   1|warmup|40.0 kg|10|-
+   2|normal|62.2 kg|8|8.5
+   3|dropset|0.1 kg|-|-
+
+2. Rowing Machine
+   Notes: Easy
+   1|normal|-|-|-
+   2|failure|-|-|-
+
+3. Stairs
+   1|normal|-|10|-
+
+4. Nothing done
+   
+=== workout update
+Workout updated successfully!
+ID: w1
+Title: Push Day
+Start: 2026-12-20T14:30:00+05:30
+End: 2026-12-20T15:45:30+05:30
+Exercises: 4
