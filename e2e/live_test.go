@@ -145,6 +145,24 @@ func (s *suite) workoutGet(t *testing.T) {
 			fmt.Sprintf("Exercises (%d):", len(list(w, "exercises"))),
 		)
 	}
+	for _, w := range sample(s.workouts) {
+		want := []string{"End: " + s.local(w, "end_time", "2006-01-02 15:04") + "\n"}
+		for _, exercise := range list(w, "exercises") {
+			e, _ := exercise.(object)
+			want = append(want, "Template: "+str(e, "exercise_template_id")+"\n")
+			for _, set := range list(e, "sets") {
+				set, _ := set.(object)
+				if kg, ok := set["weight_kg"].(float64); ok {
+					text := strconv.FormatFloat(kg, 'f', -1, 64)
+					if !strings.Contains(text, ".") {
+						text += ".0"
+					}
+					want = append(want, " "+text+" kg ")
+				}
+			}
+		}
+		mustContain(t, "table", s.ok(t, "workout", "get", str(w, "id")), want...)
+	}
 }
 
 func (s *suite) workoutEvents(t *testing.T) {
