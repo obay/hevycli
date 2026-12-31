@@ -37,6 +37,7 @@ func TestLive(t *testing.T) {
 	t.Run("workout events", s.workoutEvents)
 	t.Run("routine list", s.routineList)
 	t.Run("routine get", s.routineGet)
+	t.Run("notes agree", s.notesAgree)
 	t.Run("folder list", s.folderList)
 	t.Run("folder get", s.folderGet)
 	t.Run("exercise list", s.exerciseList)
