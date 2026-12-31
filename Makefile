@@ -17,11 +17,13 @@ build:
 	CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/obay/hevycli/cmd.Version=$(VERSION)" -o hevycli .
 
 # The second run forces colour on, as a colour terminal does: these tests
-# compare plain text and must pass there too.
+# compare plain text and must pass there too. The third gives every test that
+# asks for JSON the output in axi, turned into JSON: see run in cmd/cli_test.go.
 .PHONY: test
 test:
 	go test -race ./...
 	CLICOLOR_FORCE=1 TERM=xterm-256color go test ./cmd/...
+	HEVYCLI_TEST_AXI=1 go test ./cmd
 
 .PHONY: lint
 lint:
