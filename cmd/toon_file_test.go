@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// runTOON runs a command that writes, in a hevycli that reads TOON, with content as its
+// runTOON runs a command that writes, in a hevycli that uses TOON, with content as its
 // file or its standard input. It returns the result and the bodies that were sent.
 func runTOON(t *testing.T, content string, stdin bool, args ...string) (cliResult, []string) {
 	t.Helper()
@@ -30,7 +30,7 @@ func runTOON(t *testing.T, content string, stdin bool, args ...string) (cliResul
 		respond(http.StatusOK, reply)(w, r)
 	})
 	c := newCLI(t, server.URL)
-	c.env = []string{cliReadTOONEnv + "=1"}
+	c.env = []string{cliTOONEnv + "=1"}
 	file := "-"
 	if stdin {
 		c.stdin = content
@@ -346,7 +346,7 @@ func TestTOONIsSwitchedOff(t *testing.T) {
 		t.Run(strings.Join(file.args, " "), func(t *testing.T) {
 			server := newFakeAPI(t, respond(http.StatusOK, `{}`))
 			c := newCLI(t, server.URL)
-			c.env = []string{"HEVYCLI_READ_TOON=1", "HEVYCLI_READTOON=true", "HEVYCLI_TOON=1", "READTOON=1"}
+			c.env = []string{"HEVYCLI_READ_TOON=1", "HEVYCLI_READTOON=true", "HEVYCLI_TOON=1", "HEVYCLI_TOON_ON=1"}
 			path := filepath.Join(t.TempDir(), "record.toon")
 			content := file.content + "end_of: " + file.args[0] + "\n"
 			require.NoError(t, os.WriteFile(path, []byte(content), 0o600))
@@ -369,7 +369,7 @@ func TestTOONIsSwitchedOff(t *testing.T) {
 
 // Only tests turn the switch on.
 func TestNoProgramCodeTurnsTOONOn(t *testing.T) {
-	on := regexp.MustCompile(`ReadTOON( bool)? *:?=[^=]|&(cmdutil\.)?ReadTOON`)
+	on := regexp.MustCompile(`\bOn( bool)?( *,[^=\n]*)? *:?=[^=]|&(toon\.)?On\b`)
 	declared := 0
 	err := filepath.WalkDir("..", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
@@ -385,7 +385,7 @@ func TestNoProgramCodeTurnsTOONOn(t *testing.T) {
 		if err != nil {
 			return err
 		}
-		declared += strings.Count(string(source), "var ReadTOON bool\n")
+		declared += strings.Count(string(source), "var On bool\n")
 		assert.False(t, on.Match(source), "%s turns it on", path)
 		return nil
 	})
