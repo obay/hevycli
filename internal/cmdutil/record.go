@@ -8,8 +8,13 @@ import (
 )
 
 // recordKinds are the records that hevycli writes with ParseRecord. Each is also the
-// outer key of its file.
-var recordKinds = []string{"routine", "workout"}
+// outer key of its file. withArticle is the kind in a sentence, and example shows the
+// fields in the advice of an error.
+var recordKinds = []struct{ kind, withArticle, example string }{
+	{"routine", "a routine", `"title": "...", "exercises": [...]`},
+	{"workout", "a workout", `"title": "...", "exercises": [...]`},
+	{"exercise", "an exercise", `"title": "...", "exercise_type": "...", "muscle_group": "...", "equipment_category": "..."`},
+}
 
 // ParseRecord reads data, the content of a file, into req, a pointer to the request.
 // record points to the struct in req that is behind the file's outer key, and kind, one
@@ -24,16 +29,22 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 	if err == nil && !reflect.ValueOf(record).Elem().IsZero() {
 		return nil
 	}
-	if problem := noRecord(kind, data, err != nil); problem != "" {
-		return InvalidInputf(`%s; nothing was sent. The %s must be inside the outer key "%s": {"%s": {"title": "...", "exercises": [...]}}`,
-			problem, kind, kind, kind)
+	var withArticle, example string
+	for _, k := range recordKinds {
+		if k.kind == kind {
+			withArticle, example = k.withArticle, k.example
+		}
+	}
+	if problem := noRecord(kind, withArticle, data, err != nil); problem != "" {
+		return InvalidInputf(`%s; nothing was sent. The %s must be inside the outer key "%s": {"%s": {%s}}`,
+			problem, kind, kind, kind, example)
 	}
 	return InvalidInputf("failed to parse JSON: %w", err)
 }
 
 // noRecord says why data holds no record of this kind. It returns "" when the file did
 // not parse for another reason, such as broken JSON or a wrong type further inside.
-func noRecord(kind string, data []byte, failed bool) string {
+func noRecord(kind, withArticle string, data []byte, failed bool) string {
 	data = bytes.TrimSpace(data)
 	if len(data) == 0 {
 		return "the file is empty"
@@ -42,7 +53,7 @@ func noRecord(kind string, data []byte, failed bool) string {
 		return ""
 	}
 	if typ := notObject(data); typ != "" {
-		return "the file holds " + typ + ", not a " + kind
+		return "the file holds " + typ + ", not " + withArticle
 	}
 
 	var file map[string]json.RawMessage
@@ -54,7 +65,7 @@ func noRecord(kind string, data []byte, failed bool) string {
 		name = strings.ToLower(name)
 		keys[name] = true
 		if typ := notObject(value); name == kind && typ != "" {
-			return `"` + kind + `" in the file holds ` + typ + ", not a " + kind
+			return `"` + kind + `" in the file holds ` + typ + ", not " + withArticle
 		}
 	}
 	if failed {
@@ -64,8 +75,8 @@ func noRecord(kind string, data []byte, failed bool) string {
 		return `"` + kind + `" in the file holds no ` + kind + " data"
 	}
 	for _, other := range recordKinds {
-		if keys[other] {
-			return "the file holds a " + other + ", not a " + kind
+		if keys[other.kind] {
+			return "the file holds " + other.withArticle + ", not " + withArticle
 		}
 	}
 	return `the file has no "` + kind + `" key`
