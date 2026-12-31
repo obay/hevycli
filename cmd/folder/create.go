@@ -59,6 +59,9 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 	output.Println("Folder created successfully!")
 	output.Printf("ID: %d\n", folder.ID)
 	output.Printf("Title: %s\n", output.Sanitize(folder.Title))
+	printer.PrintText("Index", strconv.Itoa(folder.Index))
+	printer.PrintTime("Created", folder.CreatedAt)
+	printer.PrintTime("Updated", folder.UpdatedAt)
 
 	return printer.Saved("folder", strconv.Itoa(folder.ID))
 }

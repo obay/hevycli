@@ -7,7 +7,6 @@ import (
 
 	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/cmdutil"
-	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
 
@@ -45,15 +44,15 @@ func runGet(cmd *cobra.Command, args []string) error {
 		return printer.Print(folder)
 	}
 
-	printFolderDetails(folder, cfg)
+	printFolderDetails(folder, printer)
 
 	return nil
 }
 
-func printFolderDetails(f *api.RoutineFolder, cfg *config.Config) {
+func printFolderDetails(f *api.RoutineFolder, printer cmdutil.Printer) {
 	output.Printf("Folder: %s\n", output.Sanitize(f.Title))
 	output.Printf("ID: %d\n", f.ID)
 	output.Printf("Index: %d\n", f.Index)
-	output.Printf("Created: %s\n", output.LocalDate(f.CreatedAt, cfg.Display.DateFormat))
-	output.Printf("Updated: %s\n", output.LocalDate(f.UpdatedAt, cfg.Display.DateFormat))
+	output.Printf("Created: %s\n", printer.Day(f.CreatedAt))
+	output.Printf("Updated: %s\n", printer.Day(f.UpdatedAt))
 }

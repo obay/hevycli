@@ -22,6 +22,9 @@ import (
 type Printer struct {
 	Format output.FormatType
 	Color  bool
+	Config *config.Config
+	// Verbose is --verbose. In the view for people it shows times in full.
+	Verbose bool
 	// Formatter lays out tables, for the view for people and for plain.
 	Formatter output.Formatter
 }
@@ -34,9 +37,12 @@ func NewPrinter(cmd *cobra.Command, cfg *config.Config) Printer {
 		format = output.FormatType(value)
 	}
 	color := useColor(cmd, cfg)
+	verbose, _ := cmd.Flags().GetBool("verbose")
 	return Printer{
-		Format: format,
-		Color:  color,
+		Format:  format,
+		Color:   color,
+		Config:  cfg,
+		Verbose: verbose,
 		Formatter: output.NewFormatter(output.Options{
 			Format:  format,
 			NoColor: !color,

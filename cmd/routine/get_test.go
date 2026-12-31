@@ -5,11 +5,12 @@ import (
 	"testing"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
 
-func TestRoutineSetRow(t *testing.T) {
+func TestPrintRoutineDetails_SetRow(t *testing.T) {
 	f := func(v float64) *float64 { return &v }
 	n := func(v int) *int { return &v }
 	tests := []struct {
@@ -28,8 +29,15 @@ func TestRoutineSetRow(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if got := strings.Join(routineSetRow(tt.set, tt.units), "|"); got != tt.want {
-				t.Errorf("routineSetRow(%+v, %q) = %q, want %q", tt.set, tt.units, got, tt.want)
+			cfg := config.DefaultConfig()
+			cfg.Display.Units = tt.units
+			printer := cmdutil.Printer{Format: output.FormatPlain, Formatter: output.NewFormatter(output.Options{Format: output.FormatPlain}), Config: cfg}
+			r := &api.Routine{Exercises: []api.Exercise{{Sets: []api.Set{tt.set}}}}
+
+			got := captureStdout(t, func() { printRoutineDetails(r, printer) })
+
+			if !strings.HasSuffix(got, "   "+tt.want+"\n") {
+				t.Errorf("printRoutineDetails(%+v, %q) = %q, want a row %q", tt.set, tt.units, got, tt.want)
 			}
 		})
 	}
@@ -69,7 +77,7 @@ func TestPrintRoutineDetails_SetColumns(t *testing.T) {
 		t.Run(string(tt.format), func(t *testing.T) {
 			formatter := output.NewFormatter(output.Options{Format: tt.format, NoColor: true})
 			out := captureStdout(t, func() {
-				printRoutineDetails(r, config.DefaultConfig(), formatter)
+				printRoutineDetails(r, cmdutil.Printer{Format: tt.format, Formatter: formatter, Config: config.DefaultConfig()})
 			})
 			if !strings.Contains(out, tt.want) {
 				t.Errorf("printRoutineDetails() output = %s\nwant it to contain %s", out, tt.want)

@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/obay/hevycli/internal/api"
+	"github.com/obay/hevycli/internal/cmdutil"
 	"github.com/obay/hevycli/internal/config"
 	"github.com/obay/hevycli/internal/output"
 )
@@ -78,7 +79,7 @@ func TestRoutineGet_ShowsCreatedAndUpdatedInLocalTimezone(t *testing.T) {
 	r := utcRoutine(t)
 	formatter := output.NewFormatter(output.Options{Format: output.FormatTable, NoColor: true})
 	out := captureStdout(t, func() {
-		printRoutineDetails(&r, config.DefaultConfig(), formatter)
+		printRoutineDetails(&r, cmdutil.Printer{Format: output.FormatTable, Formatter: formatter, Config: config.DefaultConfig()})
 	})
 
 	assert.Contains(t, out, "Created: 2026-08-01\n")

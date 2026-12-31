@@ -119,7 +119,7 @@ func runProgress(cmd *cobra.Command, args []string) error {
 		return printer.Print(progressData)
 	}
 
-	printProgressTable(progressData)
+	printProgressTable(progressData, printer)
 
 	return nil
 }
@@ -303,7 +303,7 @@ func computeEstimated1RM(sets []api.Set) float64 {
 	return max1RM
 }
 
-func printProgressTable(data ProgressData) {
+func printProgressTable(data ProgressData, printer cmdutil.Printer) {
 	output.Printf("\n📈 Progress: %s\n", output.Sanitize(data.Exercise))
 	output.Printf("   Metric: %s (%s)\n\n", data.Metric, data.Unit)
 
@@ -311,22 +311,23 @@ func printProgressTable(data ProgressData) {
 	output.Println("   Date         Value")
 	output.Println("   ──────────────────────")
 	for _, dp := range data.DataPoints {
-		output.Printf("   %s    %.1f\n", dp.Date, dp.Value)
+		output.Printf("   %s    %s\n", dp.Date, printer.Decimal(dp.Value))
 	}
 
 	// Show analysis
-	if data.Analysis.Trend != "" && data.Analysis.Trend != "insufficient_data" {
+	onePoint := data.Analysis.Trend == "insufficient_data"
+	if printer.Human() || !onePoint {
 		output.Println("\n   📊 Analysis")
-		output.Printf("   Starting:    %.1f %s\n", data.Analysis.StartingValue, data.Unit)
-		output.Printf("   Current:     %.1f %s\n", data.Analysis.CurrentValue, data.Unit)
+		output.Printf("   Starting:    %s %s\n", printer.Decimal(data.Analysis.StartingValue), data.Unit)
+		output.Printf("   Current:     %s %s\n", printer.Decimal(data.Analysis.CurrentValue), data.Unit)
 
 		changeSign := ""
 		if data.Analysis.AbsoluteChange > 0 {
 			changeSign = "+"
 		}
-		output.Printf("   Change:      %s%.1f (%s%.1f%%)\n",
-			changeSign, data.Analysis.AbsoluteChange,
-			changeSign, data.Analysis.PercentChange)
+		output.Printf("   Change:      %s%s (%s%s%%)\n",
+			changeSign, printer.Decimal(data.Analysis.AbsoluteChange),
+			changeSign, printer.Decimal(data.Analysis.PercentChange))
 
 		trendEmoji := "➡️"
 		switch data.Analysis.Trend {
@@ -335,7 +336,7 @@ func printProgressTable(data ProgressData) {
 		case "decreasing":
 			trendEmoji = "📉"
 		}
-		output.Printf("   Trend:       %s %s\n", trendEmoji, data.Analysis.Trend)
+		output.Printf("   Trend:       %s %s\n", trendEmoji, strings.ReplaceAll(data.Analysis.Trend, "_", " "))
 	}
 	output.Println()
 }
