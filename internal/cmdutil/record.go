@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"reflect"
 	"strings"
+
+	"github.com/obay/hevycli/internal/toon"
 )
 
 // recordKinds are the records that hevycli writes with ParseRecord. Each is also the
@@ -26,10 +28,27 @@ var recordKinds = []struct{ kind, withArticle, example string }{
 // otherwise make the request complete, and the file's content would be lost.
 //
 // It also refuses a routine or workout that is not whole; see checkWhole.
+//
+// The file is JSON or, with ReadTOON, TOON. TOON is turned into JSON first, so that what
+// is sent and refused does not depend on the format.
 func ParseRecord(kind string, data []byte, req, record any) error {
+	failed := func(_ any, err error) error { return InvalidInputf("failed to parse JSON: %w", err) }
+	if ReadTOON && isTOON(data) {
+		var err error
+		if data, err = recordFromTOON(kind, data); err != nil {
+			return err
+		}
+		failed = func(target any, err error) error {
+			if problem := toon.WrongType(data, target); problem != "" {
+				return InvalidInputf("%s; nothing was sent", problem)
+			}
+			return InvalidInputf("failed to read the file as TOON: %w; nothing was sent", err)
+		}
+	}
+
 	if fields := standsAlone(kind, data); fields != nil {
 		if err := json.Unmarshal(data, record); err != nil {
-			return InvalidInputf("failed to parse JSON: %w", err)
+			return failed(record, err)
 		}
 		if err := checkKind(kind, fields, record); err != nil {
 			return err
@@ -46,13 +65,13 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 		}
 		return checkWhole(kind, record)
 	}
-	var withArticle, example string
+	var example string
 	for _, k := range recordKinds {
 		if k.kind == kind {
-			withArticle, example = k.withArticle, k.example
+			example = k.example
 		}
 	}
-	if problem := noRecord(kind, withArticle, data, err != nil); problem != "" {
+	if problem := noRecord(kind, withArticle(kind), data, err != nil); problem != "" {
 		if kind == "exercise" {
 			return InvalidInputf(`%s; nothing was sent. The exercise must be inside the outer key "exercise": {"exercise": {%s}}`,
 				problem, example)
@@ -60,7 +79,17 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 		return InvalidInputf(`%s; nothing was sent. The %s can be as "hevycli %s get" prints it with -o json, or inside the outer key "%s": {"%s": {%s}}`,
 			problem, kind, kind, kind, kind, example)
 	}
-	return InvalidInputf("failed to parse JSON: %w", err)
+	return failed(req, err)
+}
+
+// withArticle returns the kind of a record as it stands in a sentence.
+func withArticle(kind string) string {
+	for _, k := range recordKinds {
+		if k.kind == kind {
+			return k.withArticle
+		}
+	}
+	return "a " + kind
 }
 
 // standsAlone returns the names of the fields in data, in lower case, when data is a
