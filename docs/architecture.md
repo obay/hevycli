@@ -40,16 +40,19 @@ _What are the parts, and what does each one own?_
 flowchart TD
     M["main.go"] --> CMD["cmd: command tree, global flags, exit codes"]
     CMD --> U["internal/cmdutil: setup, paging, input checks"]
-    CMD --> O["internal/output: JSON, table, plain, units"]
+    CMD --> O["internal/output: JSON, table, plain, axi, units"]
     CMD --> API["internal/api: requests, retry, types, errors"]
     CMD --> CFG["internal/config: file and variables"]
     U --> API
     U --> CFG
+    U --> O
+    CFG --> O
     U -. "switched off" .-> T["internal/toon: JSON to TOON and back"]
+    O -. "switched off" .-> T
     API --> H["Hevy API"]
 ```
 
-An arrow means "uses". No command of a build reaches the dotted one until [increment 3](plan.md#increment-3-agent-contract) is complete. Two boundaries matter:
+An arrow means "uses". No command of a build converts anything over the dotted ones until [increment 3](plan.md#increment-3-agent-contract) is complete. Two boundaries matter:
 
 - **Only `internal/api` talks to Hevy.** It sends the key, tries a read a second time over a new connection, refuses unsafe redirects and turns API answers into error codes.
 - **Only `cmd` decides what a command does.** `cmd/stats` calculates its numbers locally from the whole workout history, because the API has no statistics.

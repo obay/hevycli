@@ -27,7 +27,7 @@ What the API offers, and every gap named below, comes from [api-parity.md](api-p
 - **Order:** 11 increments, 0 to 10. The security release goes first, then the outside contributions, then the removal, and only then new work.
 - **Blocked on the maintainer:** increments 6 to 9 need a separate Hevy Pro test account, which only the maintainer can create. See [What the maintainer has to do](#what-the-maintainer-has-to-do).
 - **Not blocked:** increments 0 to 5, which hold every read command.
-- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 is approved since 2026-12-31 and under way: for JSON files, K21 (HEV-695), `--file -` and records without their outer name (HEV-690) are built, and TOON files are read by tests only, switched off. Increment 4 and everything after it is not approved.**
+- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 is approved since 2026-12-31 and under way: for JSON files, K21 (HEV-695), `--file -` and records without their outer name (HEV-690) are built, and TOON files and `axi` output work in tests only, switched off. Increment 4 and everything after it is not approved.**
 - **Output:** human friendly by default, AXI (TOON) for agents, and JSON, all three equal. `-o plain` stays as it is for the scripts that use it.
 - **To decide:** 2 of the 6 choices, 4 and 6, each with a recommendation, under [Choices for the maintainer](#choices-for-the-maintainer). Choices 1 and 5 are carried out, and 2 and 3 are decided.
 
@@ -183,7 +183,7 @@ These hold for **every** command, old and new, and in **all three formats** unle
 | JSON       | `json`               | Scripts, tools and agents | JSON                                                               |
 
 - **`axi` and `json` are one value in two notations.** Same field names, same order, same types. The TOON is made from the JSON, so a field cannot be in one and not in the other. The one addition is the last line of `workout get` and `routine get` in `axi`, the [end mark](#input-files).
-- **Whole numbers beyond 9,007,199,254,740,991 (2^53 − 1) do not fit `axi`,** because the TOON library would change them without a word. The command stops with an error that names the field and says to use `-o json`; after a write, it also says that the write was saved. IDs from Hevy are far smaller today.
+- **Whole numbers beyond 9,007,199,254,740,991 (2^53 − 1) do not fit `axi`,** because the TOON library would change them without a word. The command stops with an error that names the field and says to use `-o json`; after a write, it also says that the write was saved and how to read the record. IDs from Hevy are far smaller today.
 - **The human view may lay things out, not leave them out.** `get`, and a list with `--full`, print every field of the record with a label. It has nothing that `axi` and `json` lack, except figures computed from the fields beside them: the duration of a workout, the position of an exercise or set counted from 1, and the number of exercises and sets.
 - **A field that only some records have** gets its line or column only when a record in the output has it.
 - **Stored values are never rounded or cut.** Today a weight of 62.25 kg prints as 62.2 kg, and titles in lists end after 30 characters. Three things may look different from the stored value: weights in pounds and computed figures, such as averages, are rounded to one decimal, and times are local, in the format the person has set.
@@ -192,6 +192,7 @@ These hold for **every** command, old and new, and in **all three formats** unle
 - **A flag that chooses data does the same in every format.** Only `--no-color`, `--verbose` and the count line under `--quiet` concern the human view alone.
 - **Progress lines go to stderr** in every format, as today.
 - **If the format itself is wrong,** in the flag, the variable or the config file, the error comes in the human view.
+- **`version` and `config set` print text today, whatever the format.** In `axi` and `json`, `version` has `version`, `commit` and `built`; `config set` has `set`, the name of the setting, and `validated: true` when a new API key was tried at the API. It never prints the value, which can be that key. For JSON this is new, so it comes with the last pull request.
 - **`completion` prints a shell script** in every format, because only a shell reads it. Its errors follow the format.
 
 **`-o plain` stays as it is.** It is not one of the three. Scripts use it because the fields of a line do not move, so every command that prints it today keeps exactly those lines, with errors as text on stderr. It gains neither fields, counts nor next steps, and the help says to use `axi` or `json` for complete data. A command that is new prints the rows of its short list, or the lines of its human view, without borders and colour.
@@ -391,7 +392,7 @@ The maintainer decided on 2026-12-30 to publish v0.5.0 without increment 3, know
 What people and scripts notice in the release of increment 3, which its notes list:
 
 - **With the default output:** lists gain columns, a count line and next steps, titles are no longer cut, `get` shows more fields, and errors show their code. `--quiet` leaves out the count line, as today, and the next steps. Errors stay on stderr.
-- **With `-o json`:** lists are short unless `--full` is given. Errors move from stderr to stdout. `help`, `page`, `page_count` and `has_more` are new fields; `--quiet` leaves out `help`. Everything else keeps its name and place.
+- **With `-o json`:** lists are short unless `--full` is given. Errors move from stderr to stdout. `help`, `page`, `page_count` and `has_more` are new fields; `--quiet` leaves out `help`. `version` and `config set` print JSON instead of text. Everything else keeps its name and place.
 - **With `-o plain`:** results keep their lines. Exit codes and the text of some errors change.
 - **In every format:** a wrong flag, argument, value or file exits with 2 instead of 1, and some errors have new codes.
 - **In input files:** TOON is read as well as JSON, and a workout or routine without its outer name is accepted. What a release before it already has for JSON files is not in this list: incomplete records are refused (K21, HEV-695), and `--file -` and a record without its outer name are read (HEV-690). The notes of the first release that contains them say so.
@@ -481,7 +482,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - An agent that is given only the binary and `--json-help` finds the last workout and one exercise's ID without a failed command, once with `axi` and once with `json`.
   - `make e2e-live` passes, with the suite adapted to the new output. It compares all three formats with the API.
   - The AXI checklist is filled in on the pull request, with only the deviations named in this plan.
-- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Under way. Built, for JSON files: K21 (HEV-695), and `--file -` and records without their outer name from E12 (HEV-690). Built and switched off: TOON files with their end mark; HEV-706 is needed before they are switched on. It is not in v0.5.0 and comes in a later breaking release.
+- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Under way. Built, for JSON files: K21 (HEV-695), and `--file -` and records without their outer name from E12 (HEV-690). Built and switched off: `axi` output of every command, equal to its JSON, and TOON files with their end mark; HEV-706 is needed before they are switched on. It is not in v0.5.0 and comes in a later breaking release.
 
 ### Increment 4: Complete the existing reads
 

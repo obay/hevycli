@@ -10,7 +10,7 @@ These fail when you run them. Nothing makes you run them before a push, but CI r
 
 | Rule                                                                                                      | Command                         |
 | --------------------------------------------------------------------------------------------------------- | ------------------------------- |
-| The program builds and every test passes, also with colour forced on                                      | `make build`, `make test`       |
+| The program builds and every test passes, also with colour forced on and with `axi` in place of JSON      | `make build`, `make test`       |
 | The linter finds nothing                                                                                  | `make lint`                     |
 | No commit of the branch holds something that looks like a key. Known test values are in `.gitleaksignore` | `make scan-secrets`             |
 | The code calls no function with a known vulnerability                                                     | `make scan-vulnerabilities`     |
@@ -27,13 +27,13 @@ These fail when you run them. Nothing makes you run them before a push, but CI r
 
 CI runs on every pull request to `main` and on every push to it (`.github/workflows/ci.yaml`):
 
-| Job               | What it runs                                                                                                                                                                          | Required to merge? |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
-| `test`            | The secret scan first, before the build and the tests. Then `go build ./...`, `go test -race ./...`, and the tests that compare text again with colour forced on (`CLICOLOR_FORCE=1`) | Yes                |
-| `lint`            | `golangci-lint`, also on the live suite                                                                                                                                               | Yes                |
-| `markdown`        | `make docs`, on every Markdown file except those ignored in `.markdownlint-cli2.yaml`. Then `make codeowners`                                                                         | Yes                |
-| `vulnerabilities` | On a pull request `make scan-new-vulnerabilities`, compared with `main`. On `main` itself `make scan-vulnerabilities`                                                                 | Yes                |
-| `package`         | `make package` and `make smoke`                                                                                                                                                       | Yes                |
+| Job               | What it runs                                                                                                                                                                                                                               | Required to merge? |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ |
+| `test`            | The secret scan first, before the build and the tests. Then `go build ./...`, `go test -race ./...`, and the tests of the commands again with colour forced on (`CLICOLOR_FORCE=1`) and with `axi` in place of JSON (`HEVYCLI_TEST_AXI=1`) | Yes                |
+| `lint`            | `golangci-lint`, also on the live suite                                                                                                                                                                                                    | Yes                |
+| `markdown`        | `make docs`, on every Markdown file except those ignored in `.markdownlint-cli2.yaml`. Then `make codeowners`                                                                                                                              | Yes                |
+| `vulnerabilities` | On a pull request `make scan-new-vulnerabilities`, compared with `main`. On `main` itself `make scan-vulnerabilities`                                                                                                                      | Yes                |
+| `package`         | `make package` and `make smoke`                                                                                                                                                                                                            | Yes                |
 
 - **The required checks are matched by job name.** Renaming or removing a job in `ci.yaml` blocks every pull request until the ruleset is changed to match.
 - **`vulnerabilities` fails a pull request only for what the pull request adds:** a call to a vulnerable function that `main` does not have. What `main` has too is a warning. The baseline wants every applicable check to block, and a check can only block if its author can make it pass. A vulnerability that is published overnight would otherwise stop every open pull request, also the one that fixes something else.
