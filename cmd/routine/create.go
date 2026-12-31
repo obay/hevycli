@@ -12,7 +12,6 @@ import (
 )
 
 var (
-	routineCreateFile   string
 	routineCreateTitle  string
 	routineCreateFolder int
 )
@@ -56,12 +55,13 @@ nothing.
 Examples:
   hevycli routine create --file routine.json --folder 42  # Create in folder 42
   hevycli routine create --file routine.json         # Create from JSON file
+  hevycli routine create --file - < routine.json         # Read standard input
   hevycli routine create --file routine.json -o json   # Output as JSON`,
 	RunE: runRoutineCreate,
 }
 
 func init() {
-	createCmd.Flags().StringVarP(&routineCreateFile, "file", "f", "", "JSON file with routine data (required)")
+	createCmd.Flags().StringP("file", "f", "", "JSON file with routine data, or - for standard input (required)")
 	createCmd.Flags().StringVar(&routineCreateTitle, "title", "", "Routine title (overrides file)")
 	createCmd.Flags().IntVar(&routineCreateFolder, "folder", 0, "Folder ID to place routine in")
 	cobra.CheckErr(createCmd.MarkFlagRequired("file"))
@@ -86,9 +86,9 @@ func runRoutineCreate(cmd *cobra.Command, args []string) error {
 	})
 
 	// Read routine data from file
-	data, err := os.ReadFile(routineCreateFile)
+	data, err := cmdutil.ReadInputFile(cmd)
 	if err != nil {
-		return cmdutil.InvalidInputf("failed to read file: %w", err)
+		return err
 	}
 
 	var req api.CreateRoutineRequest

@@ -13,7 +13,6 @@ import (
 )
 
 var (
-	updateFile  string
 	updateTitle string
 )
 
@@ -48,13 +47,14 @@ nothing.
 
 Examples:
   hevycli workout update <id> --file workout.json           # Update from JSON file
+  hevycli workout update <id> --file - < workout.json         # Read standard input
   hevycli workout update <id> --file workout.json -o json   # Output as JSON`,
 	Args: cmdutil.RequireArgs(1, "<workout-id>"),
 	RunE: runUpdate,
 }
 
 func init() {
-	updateCmd.Flags().StringVarP(&updateFile, "file", "f", "", "JSON file with workout data (required)")
+	updateCmd.Flags().StringP("file", "f", "", "JSON file with workout data, or - for standard input (required)")
 	updateCmd.Flags().StringVar(&updateTitle, "title", "", "Update workout title (overrides file)")
 	cobra.CheckErr(updateCmd.MarkFlagRequired("file"))
 }
@@ -83,9 +83,9 @@ func runUpdate(cmd *cobra.Command, args []string) error {
 	})
 
 	// Read workout data from file
-	data, err := os.ReadFile(updateFile)
+	data, err := cmdutil.ReadInputFile(cmd)
 	if err != nil {
-		return cmdutil.InvalidInputf("failed to read file: %w", err)
+		return err
 	}
 
 	var req api.UpdateWorkoutRequest
