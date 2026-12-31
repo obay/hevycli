@@ -48,6 +48,17 @@ func TestWriteStopsWhenFileHasNoRecord(t *testing.T) {
 			{"key is empty", `{` + key + `:{}}`, key + ` in the file holds no ` + rec.kind},
 			{"key of the other record", `{"` + rec.other + `":` + rec.fields + `}`,
 				`holds a ` + rec.other + `, not a ` + rec.kind},
+			{"empty file", ``, `the file is empty`},
+			{"only white space", " \n\t\r\n", `the file is empty`},
+			{"list with the record", `[` + rec.fields + `]`, `the file holds a list, not a ` + rec.kind},
+			{"empty list", `[]`, `the file holds a list, not a ` + rec.kind},
+			{"string", `"x"`, `the file holds a string, not a ` + rec.kind},
+			{"number", `-1`, `the file holds a number, not a ` + rec.kind},
+			{"true", `true`, `the file holds true or false, not a ` + rec.kind},
+			{"key with a list", `{` + key + `:[` + rec.fields + `]}`, key + ` in the file holds a list, not a ` + rec.kind},
+			{"key with an empty list", `{` + key + `:[]}`, key + ` in the file holds a list, not a ` + rec.kind},
+			{"key with a string", `{` + key + `:"x"}`, key + ` in the file holds a string, not a ` + rec.kind},
+			{"key in capitals with a list", `{` + strings.ToUpper(key) + `:[]}`, key + ` in the file holds a list, not a ` + rec.kind},
 		}
 		for _, write := range writes {
 			for _, flags := range overrides(rec.kind, write.args[0]) {
@@ -71,8 +82,39 @@ func TestWriteStopsWhenFileHasNoRecord(t *testing.T) {
 						assert.Contains(t, body.Error.Message, file.want)
 						assert.Contains(t, body.Error.Message, "nothing was sent")
 						assert.Contains(t, body.Error.Message, `{`+key+`: {`, "how to correct it")
+						assert.NotContains(t, body.Error.Message, "Go value", "no Go types")
 					})
 				}
+			}
+		}
+	}
+}
+
+// A mistake elsewhere in the file keeps the parser's message, which says what it is: the
+// outer key would be the wrong advice.
+func TestWriteKeepsParserMessage(t *testing.T) {
+	for _, rec := range fileRecords {
+		key := `"` + rec.kind + `"`
+		files := []struct{ name, content, want string }{
+			{"truncated", `{` + key + `:{"title":"Old"`, "unexpected end of JSON input"},
+			{"truncated list", `[`, "unexpected end of JSON input"},
+			{"not JSON", `title: Old`, "invalid character"},
+			{"wrong type of a field", `{` + key + `:{"title":5}}`, "title"},
+		}
+		for _, write := range writes {
+			for _, file := range files {
+				t.Run(rec.kind+" "+write.args[0]+"/"+file.name, func(t *testing.T) {
+					server := newFakeAPI(t, respond(http.StatusOK, `{}`))
+					args := append([]string{rec.kind}, write.args...)
+
+					res := newCLI(t, server.URL).run(append(args, "--file", inputFile(t, file.content), "--title", "New")...)
+
+					assert.Empty(t, server.requestKeys(), "nothing may be sent")
+					assert.Equal(t, 1, res.exitCode)
+					assert.Contains(t, res.stderr, "failed to parse JSON: ")
+					assert.Contains(t, res.stderr, file.want)
+					assert.NotContains(t, res.stderr, "outer key")
+				})
 			}
 		}
 	}
