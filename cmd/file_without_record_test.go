@@ -48,6 +48,7 @@ func TestWriteStopsWhenFileHasNoRecord(t *testing.T) {
 			{"key is empty", `{` + key + `:{}}`, key + ` in the file holds no ` + rec.kind},
 			{"key of the other record", `{"` + rec.other + `":` + rec.fields + `}`,
 				`holds a ` + rec.other + `, not a ` + rec.kind},
+			{"key of an exercise", `{"exercise":{"title":"Old"}}`, `the file holds an exercise, not a ` + rec.kind},
 			{"empty file", ``, `the file is empty`},
 			{"only white space", " \n\t\r\n", `the file is empty`},
 			{"list with the record", `[` + rec.fields + `]`, `the file holds a list, not a ` + rec.kind},
