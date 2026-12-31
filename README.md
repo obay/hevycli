@@ -425,9 +425,8 @@ A pushed version tag such as `v1.0.0` makes GoReleaser build and sign the archiv
 - The API cannot delete workouts, routines, folders or exercises, so a wrong write has to be removed in the app.
 - The macOS and Windows programs have no Apple or Microsoft signature, so these systems may warn about a program downloaded by hand. The [signature of the release](#verify-a-download) does not change that.
 
-**Open items,** which the repository cannot answer for itself. The maintainer owns them:
+**Open item,** which the repository cannot answer for itself. The maintainer owns it:
 
-- Which versions get security fixes, and how soon a report is answered: decide by 2027-01-29.
 - A second owner or an owning group: there is none, which the maintainer accepted until 2027-03-31. See exception E2 in the [repository policy](docs/policy/repository-policy.md#exceptions).
 
 ## Requirements
