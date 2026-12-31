@@ -3,6 +3,7 @@ package exercise
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -133,6 +134,12 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
+	if exerciseCreateFile != "" {
+		if err := checkFields(req.Exercise); err != nil {
+			return err
+		}
+	}
+
 	// Create the exercise
 	exercise, err := client.CreateCustomExercise(&req)
 	if err != nil {
@@ -155,5 +162,26 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		fmt.Printf("Equipment: %s\n", output.Sanitize(exercise.Equipment))
 	}
 
+	return nil
+}
+
+// checkFields refuses an exercise without a type, muscle or equipment. Hevy has a fixed
+// list of values for each, and an exercise that was created wrong cannot be deleted
+// through the API.
+func checkFields(exercise api.CreateCustomExerciseData) error {
+	var missing []string
+	for _, field := range []struct{ value, key, flag string }{
+		{string(exercise.ExerciseType), "exercise_type", "--type"},
+		{string(exercise.MuscleGroup), "muscle_group", "--muscle"},
+		{string(exercise.EquipmentCategory), "equipment_category", "--equipment"},
+	} {
+		if strings.TrimSpace(field.value) == "" {
+			missing = append(missing, fmt.Sprintf(`"%s" (or %s)`, field.key, field.flag))
+		}
+	}
+	if len(missing) > 0 {
+		return cmdutil.InvalidInputf("the exercise has no %s; nothing was sent. Add what is missing to the file or give it with the flag",
+			strings.Join(missing, ", no "))
+	}
 	return nil
 }
