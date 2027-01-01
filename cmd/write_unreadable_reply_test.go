@@ -3,6 +3,7 @@ package cmd
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -56,6 +57,7 @@ func TestWriteWithAnUnreadableReplySaysItWasProbablySaved(t *testing.T) {
 				assert.Equal(t, want, got.Error.Details)
 
 				assert.Contains(t, c.run(append(command.args, "-o", "plain")...).stderr, want)
+				assertNextStep(t, c, command.args, strings.Fields(command.check))
 			})
 		}
 	}
