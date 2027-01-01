@@ -335,11 +335,14 @@ const (
 		`"created_at":"2026-12-20T20:16:00Z","updated_at":"2026-12-21T08:00:00Z","exercises":` + humanExercises + `}`
 	humanRoutine = `{"routine":{"id":"r1","title":"Push Day A","folder_id":42,"created_at":"2026-11-20T20:16:00Z","updated_at":"2026-12-21T08:00:00Z","exercises":` + humanExercises + `}}`
 	humanFolder  = `{"id":42,"title":"Push Pull","index":3,"created_at":"2026-11-20T20:16:00Z","updated_at":"2026-12-21T08:00:00Z"}`
-	humanLeast   = `{"id":"x1","title":"Bare","exercises":[]}`
+	// One of several notes is the same as the whole text.
+	humanSameNote = `{"id":"w1","title":"Push Day","exercises":[{"index":0,"title":"Row","notes":"Easy","exercise_template_id":"0222DB42",` +
+		`"pinned_notes":[{"id":"n1","content":"Easy","created_at":"2026-12-01T09:00:00Z"},{"id":"n2","content":"Slow","created_at":"2026-12-01T09:00:00Z"}],"sets":[]}]}`
+	humanLeast = `{"id":"x1","title":"Bare","exercises":[]}`
 )
 
 var humanRecords = map[string][]axiRun{
-	"workout get":     {{"full", "w1", 200, humanWorkout}, {"least", "w1", 200, humanLeast}},
+	"workout get":     {{"full", "w1", 200, humanWorkout}, {"least", "w1", 200, humanLeast}, {"same note", "w1", 200, humanSameNote}},
 	"workout create":  {{"full", "--file FILE", 200, humanWorkout}, {"least", "--file FILE", 200, humanLeast}},
 	"workout update":  {{"full", "w1 --file FILE", 200, humanWorkout}, {"least", "w1 --file FILE", 200, humanLeast}},
 	"routine get":     {{"full", "r1", 200, humanRoutine}, {"least", "r1", 200, `{"routine":` + humanLeast + `}`}},
