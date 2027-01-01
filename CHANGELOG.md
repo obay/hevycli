@@ -18,6 +18,15 @@ Changes that people and scripts using hevycli need to know about, by version and
 - **`--verbose` shows full times in the table view of `get`, `create` and `update`:** to the second, with the offset, such as `2026-12-24T18:00:00-08:00`.
 - **`--no-color` and `HEVYCLI_NO_COLOR` now turn off the colour of tables.** Before, tables ignored them; only `NO_COLOR` and the setting `color` worked. The setting now also turns off the colour of `workout events`, which ignored it. `--no-color=false` turns colour on when the setting has it off.
 - **A command whose output cannot be written ends with exit code 1 and an error,** for example when the disk is full. Before, it ended with 0 and an incomplete file. After `create` and `update` the error says that the record was saved: do not send it again.
+- **Lists, creates and errors end with the commands that can follow.** In JSON they are a new last field, `help`, such as `"help": ["hevycli workout get <workout-id> -o json"]`. In the table view, `create` and errors end with them, under `Next:`. Lists do not change there, and `-o plain` does not change at all. They repeat the `-o`, `--config` and filter flags that were given, and never hold an API key. `--quiet` leaves them out, except of errors. **What to check:** a script that compares a whole JSON result or the whole text of an error, or that refuses fields it does not know. A file made from the JSON of `create` can still be sent back.
+- **`exercise search` finds the words of the query in any order.** `incline press` now also finds `Incline Bench Press (Dumbbell)`. Exercises with the whole query as it is written come first, in the same order as before, so the first results stay the same. **What to check:** a script that takes "no result" or the number of results as an answer.
+- **When it is not known whether `exercise create` was saved,** the error now names `hevycli exercise list --custom` to check with. Before, it was `exercise list --all`.
+
+### New
+
+- **`--custom` in `exercise list` and `exercise search`** shows only custom exercises. `exercise list --custom` reads every page, so it cannot be combined with `--page` or `--limit`.
+- **`hevycli --json-help` prints the help of every command as JSON,** in one call: flags, arguments, input fields, limits and examples.
+- **The help says more.** The commands that write list every field of their file with the values that Hevy takes, and the limits of the API. Every command has examples, and the help of `hevycli` says how an agent sets its format once.
 
 ## v0.5.0 - 2026-12-31
 
