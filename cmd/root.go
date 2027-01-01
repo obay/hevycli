@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
 	"os"
@@ -168,9 +169,24 @@ func init() {
 	rejectExtraArgs(rootCmd)
 	defineHelpFlags(rootCmd)
 	defineVersionFlag(rootCmd)
+	reportHelpErrorOnce(rootCmd)
 	defineJSONHelpFlag(rootCmd)
 	hideOutputValueInUsage(rootCmd)
 	recordStart(rootCmd)
+}
+
+// reportHelpErrorOnce makes help write its whole text at once, and leaves it to Execute to
+// report that it could not be written. cobra writes it in pieces and prints the error too.
+func reportHelpErrorOnce(root *cobra.Command) {
+	help := root.HelpFunc()
+	root.SetHelpFunc(func(cmd *cobra.Command, args []string) {
+		out := root.OutOrStdout()
+		var text bytes.Buffer
+		root.SetOut(&text)
+		help(cmd, args)
+		root.SetOut(out)
+		_, _ = out.Write(text.Bytes())
+	})
 }
 
 // defineHelpFlags defines --help on c and every command below it. cobra
