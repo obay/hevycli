@@ -16,9 +16,9 @@ var createCmd = &cobra.Command{
 	Short: "Create a new routine folder",
 	Long: `Create a new folder for organizing routines.
 
-Examples:
-  hevycli folder create "Push Pull"        # Create a folder
-  hevycli folder create "My Routines" -o json   # Output as JSON`,
+The Hevy API takes 20 folders in 5 minutes, and cannot delete one.`,
+	Example: `  hevycli folder create "Push Pull"            # Create a folder
+  hevycli folder create "My Routines" -o json  # Print it as JSON`,
 	Args: cmdutil.RequireArgs(1, "<title>"),
 	RunE: runFolderCreate,
 }

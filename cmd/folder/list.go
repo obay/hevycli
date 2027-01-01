@@ -38,13 +38,10 @@ Fetching every page is not a consistent snapshot: a folder added while it pages 
 shift an item onto the next page (it is returned once), and an item can be
 missed. Run the command again to check; this cannot be ruled out. If the number
 of pages changes while it pages, the fetch starts again once; if it changes
-again, the command fails and prints no list.
-
-Examples:
-  hevycli folder list                   # First page of folders
-  hevycli folder list --all             # Every folder
-  hevycli folder list --page 2 --limit 5
-  hevycli folder list -o json           # Output as JSON`,
+again, the command fails and prints no list.`,
+	Example: `  hevycli folder list                     # First page of folders
+  hevycli folder list --all -o json       # Every folder, as JSON
+  hevycli folder list --page 2 --limit 5  # One page`,
 	RunE: runList,
 }
 

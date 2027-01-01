@@ -40,14 +40,10 @@ Fetching every page is not a consistent snapshot: a routine added while it pages
 shift an item onto the next page (it is returned once), and an item can be
 missed. Run the command again to check; this cannot be ruled out. If the number
 of pages changes while it pages, the fetch starts again once; if it changes
-again, the command fails and prints no list.
-
-Examples:
-  hevycli routine list                  # First page of routines
-  hevycli routine list --all            # Every routine
-  hevycli routine list --folder 123     # Every routine in folder 123
-  hevycli routine list --page 2 --limit 5
-  hevycli routine list -o json          # Output as JSON`,
+again, the command fails and prints no list.`,
+	Example: `  hevycli routine list --all -o json       # Every routine, as JSON
+  hevycli routine list --folder 123        # Every routine in folder 123
+  hevycli routine list --page 2 --limit 5  # One page`,
 	RunE: runList,
 }
 

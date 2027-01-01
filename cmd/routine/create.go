@@ -40,8 +40,29 @@ The JSON file should contain the routine data in the following format:
   }
 }
 
-folder_id is a folder ID from 'hevycli folder list', or null for the default
-"My Routines" folder. --folder overrides it.
+Fields:
+  title                     text, required
+  folder_id                 whole number: an ID from "hevycli folder list", or null
+  notes                     text
+  exercises                 list, required ([] for none); each exercise has:
+    exercise_template_id    ID from "hevycli exercise search <query>"; required
+    superset_id             whole number, the same for all exercises of a superset
+    rest_seconds            whole number: rest between sets
+    notes                   text; Hevy ignores it when pinned_notes is there
+    pinned_notes            list of notes, which replaces all notes of the exercise:
+      content               text of 1 to 10,000 characters
+    sets                    list, required; each set has:
+      type                  normal, warmup, failure or dropset; required
+      weight_kg             kilograms, whatever the units setting
+      reps                  whole number
+      distance_meters       whole number
+      duration_seconds      whole number
+      custom_metric         number of floors or steps
+      rep_range             instead of reps, a range:
+        start               number
+        end                 number
+
+A folder_id of null is the default "My Routines" folder. --folder overrides it.
 
 The file can also hold the routine alone, without the outer "routine" key, as
 "hevycli routine get <routine-id> -o json" prints it. A workout is refused.
@@ -54,11 +75,11 @@ Hevy then ignores the older "notes" field, which holds a single note.
 "notes". When a file has both and their text differs, the command stops and sends
 nothing.
 
-Examples:
+The Hevy API takes 40 routines in 5 minutes, and cannot delete one. A free account can
+have 4 routines.`,
+	Example: `  hevycli routine create --file routine.json              # Create from a JSON file
   hevycli routine create --file routine.json --folder 42  # Create in folder 42
-  hevycli routine create --file routine.json              # Create from JSON file
-  hevycli routine create --file - < routine.json          # Read standard input
-  hevycli routine create --file routine.json -o json      # Output as JSON`,
+  hevycli routine create --file - < routine.json          # Read standard input`,
 	RunE: runRoutineCreate,
 }
 

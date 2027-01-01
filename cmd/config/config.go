@@ -18,11 +18,9 @@ var Cmd = &cobra.Command{
 
 Configuration is stored in ~/.hevycli/config.yaml, or in the file that
 --config names, and can be overridden by environment variables
-(HEVYCLI_*) or command-line flags.
-
-Examples:
-  hevycli config set api-key <key>   # Set your API key
-  hevycli config show                # Display current configuration`,
+(HEVYCLI_*) or command-line flags.`,
+	Example: `  hevycli config set api-key <key>  # Set your API key
+  hevycli config show               # Display current configuration`,
 }
 
 func init() {

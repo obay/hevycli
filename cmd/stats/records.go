@@ -22,17 +22,17 @@ var recordsCmd = &cobra.Command{
 	Short: "View personal records",
 	Long: `Display your personal records across all exercises or for a specific exercise.
 
+--exercise matches every exercise with the name in its title, in any capitals.
+
 Record types:
   - Max weight lifted
   - Estimated 1RM (one-rep max)
 
 A record from a workout without a start time has no date: "-" in the table, and
-no date field in JSON.
-
-Examples:
-  hevycli stats records                        # Top 10 PRs
-  hevycli stats records --limit 20             # Top 20 PRs
-  hevycli stats records --exercise "Bench"     # Bench press PRs only`,
+no date field in JSON.`,
+	Example: `  hevycli stats records                     # Top 10 PRs
+  hevycli stats records --limit 20          # Top 20 PRs
+  hevycli stats records --exercise "Bench"  # Bench press PRs only`,
 	RunE: runRecords,
 }
 

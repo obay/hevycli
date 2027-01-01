@@ -50,15 +50,10 @@ Fetching every page is not a consistent snapshot: a workout added while it
 pages can shift an item onto the next page (it is returned once), and an item
 can be missed. Run the command again to check; this cannot be ruled out. If the
 number of pages changes while it pages, the fetch starts again once; if it
-changes again, the command fails and prints no list.
-
-Examples:
-  hevycli workout list                    # First page of workouts
-  hevycli workout list --all              # Every workout
-  hevycli workout list --since 2024-01-01 # Workouts since a date
+changes again, the command fails and prints no list.`,
+	Example: `  hevycli workout list --limit 1                              # The last workout
   hevycli workout list --since 2024-07-01 --until 2024-07-31
-  hevycli workout list --page 2 --limit 5
-  hevycli workout list -o json            # Output as JSON`,
+  hevycli workout list --all -o json                          # Every workout, as JSON`,
 	RunE: runList,
 }
 

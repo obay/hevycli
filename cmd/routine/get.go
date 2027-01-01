@@ -17,9 +17,9 @@ var getCmd = &cobra.Command{
 	Short: "Get routine details",
 	Long: `Get detailed information about a specific workout routine.
 
-Examples:
-  hevycli routine get abc123-def456    # Get routine by ID
-  hevycli routine get abc123 -o json   # Output as JSON`,
+With -o json it is the file that "routine update" takes.`,
+	Example: `  hevycli routine get <routine-id>                         # Get routine by ID
+  hevycli routine get <routine-id> -o json > routine.json  # A file to edit and send back`,
 	Args: cmdutil.RequireArgs(1, "<routine-id>"),
 	RunE: runGet,
 }

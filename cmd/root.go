@@ -51,13 +51,22 @@ It provides both human-friendly and machine-readable interfaces for managing
 workouts, routines, and exercise data. Designed for power users, developers,
 and AI agents that need structured access to fitness data.
 
-Get started:
-  hevycli config set api-key <key>   Save your API key
-  hevycli config show                Display current configuration
-  hevycli workout list               List your workouts
+People get tables and text. For an agent or a script, set the format once:
+  export HEVYCLI_OUTPUT_FORMAT=json
+or give -o json to each command. "hevycli --json-help" prints the help of every command
+in one call, as JSON.
+
+In JSON, lists, creates and errors end with the commands that can follow, in the field
+"help". People see them after creates and errors. --quiet leaves them out, except of
+errors.
+
+The Hevy API takes 1,000 requests in 5 minutes per IP address.
 
 Get your API key at: https://hevy.com/settings?developer
 (Requires Hevy Pro subscription)`,
+	Example: `  hevycli config set api-key <key>         # Save your API key
+  hevycli workout list --limit 1           # Your last workout
+  hevycli exercise search "incline press"  # Find an exercise and its ID`,
 	PersistentPreRunE: initializeApp,
 	SilenceUsage:      true,
 	SilenceErrors:     true,
@@ -136,9 +145,9 @@ func init() {
 	rootCmd.PersistentFlags().BoolVar(&noColor, "no-color", false,
 		"disable colored output")
 	rootCmd.PersistentFlags().BoolVarP(&quiet, "quiet", "q", false,
-		"suppress non-essential output")
+		"leave out the count line, progress and next commands")
 	rootCmd.PersistentFlags().BoolVarP(&verbose, "verbose", "v", false,
-		"enable verbose/debug output")
+		"show times in full, and the build details in version")
 
 	// Add subcommands
 	rootCmd.AddCommand(config.Cmd)
@@ -157,6 +166,7 @@ func init() {
 	rejectExtraArgs(rootCmd)
 	defineHelpFlags(rootCmd)
 	defineVersionFlag(rootCmd)
+	defineJSONHelpFlag(rootCmd)
 	hideOutputValueInUsage(rootCmd)
 	recordStart(rootCmd)
 }
@@ -342,6 +352,9 @@ func GetFormatter() output.Formatter {
 var versionCmd = &cobra.Command{
 	Use:   "version",
 	Short: "Print the version number",
+	Long:  "Print the version number of hevycli.",
+	Example: `  hevycli version            # Version number
+  hevycli version --verbose  # With the commit and the build time`,
 	Run: func(cmd *cobra.Command, args []string) {
 		output.Printf("%s", versionText())
 	},

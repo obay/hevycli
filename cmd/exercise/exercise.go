@@ -10,13 +10,11 @@ import (
 var Cmd = &cobra.Command{
 	Use:   "exercise",
 	Short: "Browse and manage exercise templates",
-	Long: `Browse, search, and create exercise templates.
-
-Examples:
-  hevycli exercise list             # First page of exercises
-  hevycli exercise get <id>         # Get exercise details
-  hevycli exercise search "bench"   # Search for exercises
-  hevycli exercise create --title "My Exercise" --muscle chest --type weight_reps`,
+	Long:  `Browse, search, and create exercise templates.`,
+	Example: `  hevycli exercise search "incline press"                       # Find an exercise and its ID
+  hevycli exercise get <exercise-id>                            # Get exercise details
+  hevycli exercise list --custom                                # Every custom exercise
+  hevycli exercise create --title "My Exercise" --muscle chest`,
 }
 
 func init() {

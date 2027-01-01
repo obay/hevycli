@@ -41,13 +41,10 @@ Search before you create an exercise: the Hevy API cannot delete one.
 
 The search reads the template pages until it has --limit matches of the whole query. If
 the number of pages changes while it reads them, it starts again once; if it changes
-again, the command fails and prints no list.
-
-Examples:
-  hevycli exercise search "bench"                    # Search by name
-  hevycli exercise search "press" --muscle chest     # Filter by muscle
-  hevycli exercise search "" --equipment barbell     # Filter by equipment only
-  hevycli exercise search "curl" -o json             # Output as JSON`,
+again, the command fails and prints no list.`,
+	Example: `  hevycli exercise search "incline press"         # Every title with both words
+  hevycli exercise search "press" --muscle chest  # Only chest exercises
+  hevycli exercise search "" --equipment barbell  # Every barbell exercise, up to --limit`,
 	Args: cmdutil.RequireArgs(1, "<query>"),
 	RunE: runSearch,
 }

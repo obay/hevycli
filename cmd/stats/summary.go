@@ -34,10 +34,8 @@ started earlier.
 
 A workout without a start or an end time counts as a workout, but not in the
 average duration or the total time. Without a start time its day is unknown: it
-counts only with --period all, and never in a streak.
-
-Examples:
-  hevycli stats summary                # Since this date last month
+counts only with --period all, and never in a streak.`,
+	Example: `  hevycli stats summary                # Since this date last month
   hevycli stats summary --period week  # Today and the 7 days before it
   hevycli stats summary --period all   # All time statistics`,
 	RunE: runSummary,

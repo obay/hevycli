@@ -17,9 +17,9 @@ var getCmd = &cobra.Command{
 	Short: "Get workout details",
 	Long: `Get detailed information about a specific workout.
 
-Examples:
-  hevycli workout get abc123-def456    # Get workout by ID
-  hevycli workout get abc123 -o json   # Output as JSON`,
+With -o json it is the file that "workout update" takes, once "is_private" is added.`,
+	Example: `  hevycli workout get <workout-id>                         # Get workout by ID
+  hevycli workout get <workout-id> -o json > workout.json  # A file to edit and send back`,
 	Args: cmdutil.RequireArgs(1, "<workout-id>"),
 	RunE: runGet,
 }
