@@ -17,6 +17,7 @@ var (
 	searchMuscle    string
 	searchEquipment string
 	searchLimit     int
+	searchCustom    bool
 )
 
 // eraseProgress blanks the progress line and returns to its start.
@@ -32,8 +33,14 @@ var searchCmd = &cobra.Command{
 	Short: "Search exercise templates",
 	Long: `Search for exercises by name, muscle group, or equipment.
 
-The search reads the template pages until it has --limit matches. If the number
-of pages changes while it reads them, it starts again once; if it changes
+An exercise matches when its title has every word of the query, in any order and in
+any capitals: "incline press" finds "Incline Bench Press (Dumbbell)". A part of a word
+is enough. Exercises with the whole query as it is written come first.
+
+Search before you create an exercise: the Hevy API cannot delete one.
+
+The search reads the template pages until it has --limit matches of the whole query. If
+the number of pages changes while it reads them, it starts again once; if it changes
 again, the command fails and prints no list.
 
 Examples:
@@ -49,6 +56,7 @@ func init() {
 	searchCmd.Flags().StringVar(&searchMuscle, "muscle", "", "Filter by muscle group")
 	searchCmd.Flags().StringVar(&searchEquipment, "equipment", "", "Filter by equipment type")
 	searchCmd.Flags().IntVar(&searchLimit, "limit", 20, "Maximum number of results")
+	searchCmd.Flags().BoolVar(&searchCustom, "custom", false, "Only custom exercises")
 }
 
 func runSearch(cmd *cobra.Command, args []string) error {
@@ -70,8 +78,9 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	quiet, _ := cmd.Flags().GetBool("quiet")
 	showProgress := printer.Format == output.FormatTable && !quiet && stderrIsTerminal()
 
-	// results is never nil, so it encodes as [] in JSON.
-	results := []api.ExerciseTemplate{}
+	// A title with the whole query comes before one that only has its words: a script
+	// that takes the first match got the former when only that matched.
+	var whole, words []api.ExerciseTemplate
 	var seen map[string]bool
 
 	_, err = cmdutil.FetchAllPages(func(page int) ([]api.ExerciseTemplate, int, int, error) {
@@ -81,7 +90,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 			if showProgress && seen != nil {
 				_, _ = fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
 			}
-			results = results[:0]
+			whole, words = nil, nil
 			seen = map[string]bool{}
 		} else if showProgress {
 			_, _ = fmt.Fprintf(cmd.ErrOrStderr(), "\rSearching... page %d", page)
@@ -92,17 +101,22 @@ func runSearch(cmd *cobra.Command, args []string) error {
 			return nil, 0, 0, err
 		}
 		for _, ex := range resp.ExerciseTemplates {
-			if len(results) >= searchLimit {
-				break
-			}
 			// A template added between requests can shift one onto the next page.
-			if !seen[ex.ID] && matchesSearch(ex, query, searchMuscle, searchEquipment) {
-				seen[ex.ID] = true
-				results = append(results, ex)
+			if seen[ex.ID] || !matchesFilters(ex, searchMuscle, searchEquipment, searchCustom) {
+				continue
 			}
+			switch {
+			case strings.Contains(strings.ToLower(ex.Title), query):
+				whole = append(whole, ex)
+			case hasWords(ex.Title, query):
+				words = append(words, ex)
+			default:
+				continue
+			}
+			seen[ex.ID] = true
 		}
 		return resp.ExerciseTemplates, resp.Page, resp.PageCount, nil
-	}, func([]api.ExerciseTemplate) bool { return len(results) >= searchLimit })
+	}, func([]api.ExerciseTemplate) bool { return len(whole) >= searchLimit })
 
 	if showProgress {
 		_, _ = fmt.Fprint(cmd.ErrOrStderr(), eraseProgress)
@@ -110,6 +124,10 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	if err != nil {
 		return fmt.Errorf("failed to fetch exercises: %w", err)
 	}
+
+	// results is never nil, so it encodes as [] in JSON.
+	results := append(append([]api.ExerciseTemplate{}, whole...), words...)
+	results = results[:min(len(results), searchLimit)]
 
 	if printer.Structured() {
 		result := map[string]interface{}{
@@ -159,9 +177,22 @@ func validateSearchLimit(limit int) error {
 	return nil
 }
 
-func matchesSearch(ex api.ExerciseTemplate, query, muscle, equipment string) bool {
-	// Check name match
-	if query != "" && !strings.Contains(strings.ToLower(ex.Title), query) {
+// hasWords reports whether title has every word of query, which is in lower case, in any
+// order. A query without a word matches nothing.
+func hasWords(title, query string) bool {
+	title = strings.ToLower(title)
+	words := strings.Fields(query)
+	for _, word := range words {
+		if !strings.Contains(title, word) {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
+// matchesFilters reports whether ex passes the filter flags of exercise search.
+func matchesFilters(ex api.ExerciseTemplate, muscle, equipment string, custom bool) bool {
+	if custom && !ex.IsCustom {
 		return false
 	}
 
