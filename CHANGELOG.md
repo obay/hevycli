@@ -16,6 +16,10 @@ Changes that people and scripts using hevycli need to know about, by version and
 - **`hevycli --json-help` prints the help of every command as JSON,** in one call: flags, arguments, input fields, limits and examples.
 - **The help says more.** The commands that write list every field of their file with the values that Hevy takes, and the limits of the API. Every command has examples, and the help of `hevycli` says how an agent sets its format once.
 
+### Fixes
+
+- **Two errors about output that cannot be written read better.** Help reports it once; before, it was there twice. After a record or setting was saved, the error now says "Only the output could not be written". Exit codes are the same.
+
 ## v0.5.1 - 2027-01-01
 
 **Update, and check what you sent with an older version.** v0.5.0 and earlier could send a workout, routine or exercise with parts missing and report success. An update could so remove every exercise of a routine or workout. This version sends nothing when the file is not complete, and the error says what to correct.
