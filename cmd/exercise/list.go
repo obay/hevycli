@@ -2,6 +2,7 @@ package exercise
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/spf13/cobra"
 
@@ -14,9 +15,10 @@ import (
 const defaultListLimit = 10
 
 var (
-	listPage  int
-	listLimit int
-	listAll   bool
+	listPage   int
+	listLimit  int
+	listAll    bool
+	listCustom bool
 )
 
 var listCmd = &cobra.Command{
@@ -28,9 +30,10 @@ Without a mode flag, the first page (10 templates) is shown. To fetch more,
 choose one of:
 
   --all             every template, all pages
+  --custom          every custom exercise (pages through all templates)
   --page, --limit   one page (up to 100 templates per page)
 
---all cannot be combined with --page or --limit.
+--all and --custom cannot be combined with --page or --limit.
 
 Fetching every page is not a consistent snapshot: a template added while it pages can
 shift an item onto the next page (it is returned once), and an item can be
@@ -41,6 +44,7 @@ again, the command fails and prints no list.
 Examples:
   hevycli exercise list              # First page
   hevycli exercise list --all        # Every template
+  hevycli exercise list --custom     # Every custom exercise
   hevycli exercise list --page 2 --limit 50
   hevycli exercise list -o json      # Output as JSON`,
 	RunE: runList,
@@ -50,40 +54,47 @@ func init() {
 	registerListFlags(listCmd)
 }
 
-// registerListFlags adds the list flags to cmd. --all cannot be combined
+// registerListFlags adds the list flags to cmd. --all and --custom cannot be combined
 // with --page or --limit.
 func registerListFlags(cmd *cobra.Command) {
 	flags := cmd.Flags()
 	flags.IntVar(&listPage, "page", 1, "Fetch one page: page number")
 	flags.IntVar(&listLimit, "limit", defaultListLimit, "Fetch one page: templates per page (1-100)")
 	flags.BoolVar(&listAll, "all", false, "Fetch every exercise template")
+	flags.BoolVar(&listCustom, "custom", false, "Fetch every custom exercise, and no others")
 
 	cmd.MarkFlagsMutuallyExclusive("all", "page")
 	cmd.MarkFlagsMutuallyExclusive("all", "limit")
+	cmd.MarkFlagsMutuallyExclusive("custom", "page")
+	cmd.MarkFlagsMutuallyExclusive("custom", "limit")
 }
 
 // listOptions are the parsed fetch options of exercise list.
 type listOptions struct {
-	all   bool
-	page  int
-	limit int
+	all    bool
+	custom bool
+	page   int
+	limit  int
 }
 
 // validate checks the page flags. They only matter in page mode.
 func (o listOptions) validate() error {
-	if o.all {
+	if o.all || o.custom {
 		return nil
 	}
 	return cmdutil.ValidatePageFlags(o.page, o.limit, cmdutil.MaxExercisePageSize)
 }
 
-// fetchExercises fetches every template with all, otherwise one page. The
-// result is never nil, so it encodes as [] in JSON.
+// fetchExercises fetches every template with all, every custom one with custom, otherwise
+// one page. The result is never nil, so it encodes as [] in JSON.
 func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplate, error) {
 	var exercises []api.ExerciseTemplate
 	var err error
-	if opts.all {
+	if opts.all || opts.custom {
 		exercises, err = cmdutil.FetchAllExercises(client)
+		if opts.custom {
+			exercises = slices.DeleteFunc(exercises, func(ex api.ExerciseTemplate) bool { return !ex.IsCustom })
+		}
 	} else {
 		var resp *api.ExerciseTemplatesResponse
 		resp, err = client.GetExerciseTemplates(opts.page, opts.limit)
@@ -101,7 +112,7 @@ func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplat
 }
 
 func runList(cmd *cobra.Command, args []string) error {
-	opts := listOptions{all: listAll, page: listPage, limit: listLimit}
+	opts := listOptions{all: listAll, custom: listCustom, page: listPage, limit: listLimit}
 	if err := opts.validate(); err != nil {
 		return err
 	}
