@@ -150,7 +150,7 @@ func runSet(cmd *cobra.Command, args []string) error {
 		output.Printf("Set %s successfully\n", key)
 	}
 	if err := output.WriteError(); err != nil {
-		return fmt.Errorf("the setting was saved. %w", err)
+		return fmt.Errorf("the setting was saved. Only %w", err)
 	}
 	return nil
 }

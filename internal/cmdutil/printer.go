@@ -131,7 +131,7 @@ func (p Printer) PrintSaved(kind, id string, record any, steps ...string) error 
 // Saved returns an error if the output could not be written after Hevy saved a record.
 func (p Printer) Saved(kind, id string) error {
 	if err := output.WriteError(); err != nil {
-		return WithNext(fmt.Errorf("the %s was saved in Hevy, do not send it again. %w. To read it, run: hevycli %s get %s", kind, err, kind, id),
+		return WithNext(fmt.Errorf("the %s was saved in Hevy, do not send it again. Only %w. To read it, run: hevycli %s get %s", kind, err, kind, id),
 			Step(p.cmd, kind+" get", []string{Quote(id)}))
 	}
 	return nil
