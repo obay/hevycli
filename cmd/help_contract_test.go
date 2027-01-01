@@ -154,17 +154,28 @@ func TestRootHelpIsWhereAnAgentStarts(t *testing.T) {
 	assert.Equal(t, help, newCLI(t, defaultURL).start().stdout, "without a command")
 }
 
-// jsonHelp is what --json-help prints.
+// jsonHelp is what hevycli --json-help prints, and jsonGroupHelp the same for a group.
 type jsonHelp struct {
-	Name, Version, Description string
-	Flags                      []jsonHelpFlag
-	Examples                   []string
-	Commands                   []struct {
-		Command, Usage, Summary, Description string
-		Arguments                            []string
-		Flags                                []jsonHelpFlag
-		Examples                             []string
-	}
+	Name, Version, More string
+	Index               []string
+	Description         string
+	Flags               []jsonHelpFlag
+	Examples            []string
+	Commands            []jsonCommandHelp
+}
+
+type jsonGroupHelp struct {
+	Command, Summary, More string
+	Index                  []string
+	Description            string
+	Commands               []jsonCommandHelp
+}
+
+type jsonCommandHelp struct {
+	Command, Usage, Summary, Description string
+	Arguments                            []string
+	Flags                                []jsonHelpFlag
+	Examples                             []string
 }
 
 type jsonHelpFlag struct {
@@ -193,7 +204,7 @@ func TestJSONHelp(t *testing.T) {
 			byName[flag.Name] = flag
 		}
 		set.VisitAll(func(want *pflag.Flag) {
-			if want.Name == "help" && of != "hevycli" {
+			if (want.Name == "help" || want.Name == "json-help") && of != "hevycli" {
 				return
 			}
 			flag, found := byName[want.Name]
@@ -232,6 +243,104 @@ func TestJSONHelp(t *testing.T) {
 	assert.Equal(t, want, listed, "every command once, and none that was removed")
 }
 
+// What an agent runs when it knows one command or group. The flag can stand anywhere, and
+// what else the command needs or is given does not matter, as with --help.
+func TestJSONHelpOfOneCommand(t *testing.T) {
+	var all struct{ Commands []json.RawMessage }
+	require.NoError(t, json.Unmarshal([]byte(newCLI(t, defaultURL).start("--json-help").stdout), &all))
+
+	for _, raw := range all.Commands {
+		var command struct{ Command string }
+		require.NoError(t, json.Unmarshal(raw, &command))
+		t.Run(command.Command, func(t *testing.T) {
+			words := strings.Fields(command.Command)[1:]
+			for _, args := range [][]string{
+				append(append([]string{}, words...), "--json-help"),
+				append([]string{"--json-help"}, words...),
+				append(append([]string{}, words...), "--json-help", "-o", "plain", "--help"),
+				append(append([]string{"help"}, words...), "--json-help"),
+			} {
+				res := newCLI(t, defaultURL).start(args...)
+
+				require.Zero(t, res.exitCode, "%s: %s", args, res.stderr)
+				assert.Empty(t, res.stderr)
+				assert.JSONEq(t, string(raw), res.stdout, "the same as in the help of every command")
+			}
+			assert.Contains(t, helpText(t, command.Command), "--json-help")
+		})
+	}
+}
+
+func TestJSONHelpOfAGroup(t *testing.T) {
+	var all jsonHelp
+	require.NoError(t, json.Unmarshal([]byte(newCLI(t, defaultURL).start("--json-help").stdout), &all))
+
+	for _, group := range rootCmd.Commands() {
+		if !group.HasSubCommands() {
+			continue
+		}
+		for _, args := range [][]string{{group.Name(), "--json-help"}, {"--json-help", group.Name()}, {"help", group.Name(), "--json-help"}} {
+			res := newCLI(t, defaultURL).start(args...)
+
+			require.Zero(t, res.exitCode, "%s: %s", args, res.stderr)
+			var got jsonGroupHelp
+			decoder := json.NewDecoder(strings.NewReader(res.stdout))
+			decoder.DisallowUnknownFields()
+			require.NoError(t, decoder.Decode(&got))
+			assert.Equal(t, group.CommandPath(), got.Command)
+			assert.Equal(t, group.Short, got.Summary)
+			assert.Equal(t, group.Long, got.Description)
+			assert.Contains(t, got.More, group.CommandPath()+" <command> --json-help")
+			var want []jsonCommandHelp
+			var index []string
+			for _, command := range all.Commands {
+				if strings.HasPrefix(command.Command, group.CommandPath()+" ") {
+					want = append(want, command)
+					index = append(index, strings.TrimPrefix(command.Command, group.CommandPath()+" ")+": "+command.Summary)
+				}
+			}
+			assert.Equal(t, want, got.Commands)
+			assert.Equal(t, index, got.Index)
+		}
+	}
+}
+
+// The shell of an agent can cut a long output after about 2,000 characters. By then it has
+// seen every command, and how to get the help of one.
+func TestJSONHelpStartsWithTheCommands(t *testing.T) {
+	out := newCLI(t, defaultURL).start("--json-help").stdout
+	var got jsonHelp
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+
+	start := out[:min(len(out), 2000)]
+	assert.Contains(t, start, "hevycli <command> --json-help")
+	for _, command := range got.Commands {
+		assert.Contains(t, start, `"`+strings.TrimPrefix(command.Command, "hevycli ")+": "+command.Summary+`"`)
+	}
+	assert.Len(t, got.Index, len(got.Commands))
+}
+
+// A wrong name is an error, not the help of something else.
+func TestJSONHelpOfAnUnknownCommand(t *testing.T) {
+	for _, tt := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"workuot", "--json-help"}, `unknown command "workuot" for "hevycli"`},
+		{[]string{"--json-help", "workuot"}, `unknown command "workuot" for "hevycli"`},
+		{[]string{"workout", "lsit", "--json-help"}, `unknown command "lsit" for "hevycli workout"`},
+		{[]string{"help", "workout", "lsit", "--json-help"}, `unknown command "lsit" for "hevycli workout"`},
+		{[]string{"help", "workuot", "--json-help"}, `unknown command "workuot" for "hevycli"`},
+		{[]string{"workout", "start", "--json-help"}, `hevycli workout start was removed`},
+	} {
+		t.Run(strings.Join(tt.args, " "), func(t *testing.T) {
+			res := newCLI(t, defaultURL).start(append(tt.args, "-o", "json")...)
+
+			assert.Contains(t, refusedMessage(t, res, nil), tt.want)
+		})
+	}
+}
+
 // Help is the same whatever the format, and needs neither a key nor a config file that
 // can be read.
 func TestJSONHelpNeedsNothing(t *testing.T) {
@@ -239,7 +348,7 @@ func TestJSONHelpNeedsNothing(t *testing.T) {
 	require.Zero(t, want.exitCode, want.stderr)
 	for _, args := range [][]string{
 		{"--json-help", "-o", "table"}, {"-o", "plain", "--json-help"}, {"--json-help", "--quiet"},
-		{"--json-help", "--config", "/no/such/file.yaml"}, {"--json-help", "--help"},
+		{"--json-help", "--config", "/no/such/file.yaml"}, {"--json-help", "--help"}, {"help", "--json-help"},
 	} {
 		c := newCLI(t, defaultURL)
 		c.env = []string{"HEVYCLI_API_KEY=", "HEVYCLI_OUTPUT_FORMAT=xml"}
@@ -251,6 +360,11 @@ func TestJSONHelpNeedsNothing(t *testing.T) {
 	}
 	res := newCLI(t, defaultURL).start("--json-help=false")
 	assert.Equal(t, helpText(t, "hevycli"), res.stdout)
+
+	create := newCLI(t, defaultURL).start("workout", "create", "--json-help")
+	c := newCLI(t, defaultURL)
+	c.env = []string{"HEVYCLI_API_KEY=", "HEVYCLI_OUTPUT_FORMAT=xml"}
+	assert.Equal(t, create, c.start("workout", "create", "--json-help", "--config", "/no/such/file.yaml"))
 }
 
 // What the descriptions of the global flags promise.
