@@ -317,3 +317,29 @@ func TestNextStepForAKeyFromTheEnvironment(t *testing.T) {
 	assert.Equal(t, []string{"hevycli config show"}, nextLines(c.start("workout", "count").stderr))
 	assert.Equal(t, []string{"hevycli config set api-key <key>"}, nextLines(c.start("config", "set", "api-key", "new").stderr))
 }
+
+// A list that changed while its pages were read, on both tries, can be read the next time.
+func TestNextStepAfterPagesThatChanged(t *testing.T) {
+	c := newCLI(t, newFakeAPI(t, func(w http.ResponseWriter, r *http.Request) {
+		page := r.URL.Query().Get("page")
+		count := "2"
+		if page != "1" {
+			count = "3"
+		}
+		list, item := "workouts", axiWorkout
+		if strings.HasSuffix(r.URL.Path, "/exercise_templates") {
+			list, item = "exercise_templates", axiExercise
+		}
+		respond(http.StatusOK, pageOf(page, count, list, item))(w, r)
+	}).URL)
+	for _, command := range []string{"workout list --all", "exercise list --custom", "exercise search bench", "stats records --limit 5"} {
+		t.Run(command, func(t *testing.T) {
+			t.Parallel()
+			args := strings.Fields(command)
+			asJSON := c.start(append(args, "-o", "json")...)
+			require.Contains(t, asJSON.stderr, "the number of pages changed during the fetch")
+			assert.Equal(t, []string{"hevycli " + command + " -o json"}, helpOf(t, asJSON.stderr))
+			assert.Equal(t, []string{"hevycli " + command}, nextLines(c.start(args...).stderr))
+		})
+	}
+}
