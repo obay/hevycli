@@ -48,6 +48,7 @@ func TestOutputThatCannotBeWritten(t *testing.T) {
 			assert.Equal(t, 1, res.exitCode)
 			assert.Contains(t, res.stderr, "the output could not be written: ")
 			assert.Contains(t, res.stderr, want)
+			assert.NotRegexp(t, `\. [a-z]`, res.stderr, "a sentence starts with a capital")
 			assert.Equal(t, 1, strings.Count(res.stderr, "could not be written"), res.stderr)
 
 			if len(args) < 2 || reads[args[0]+" "+args[1]] == "" {
