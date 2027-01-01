@@ -270,7 +270,9 @@ func shellWords(t *testing.T, line string) []string {
 		t.Skip("needs a POSIX shell")
 	}
 	line = regexp.MustCompile(`<([a-z.-]+)>`).ReplaceAllString(line, "$1")
-	line, _, _ = strings.Cut(line, " < ") // standard input
+	for _, redirect := range []string{" < ", " > "} {
+		line, _, _ = strings.Cut(line, redirect)
+	}
 	out, err := exec.Command("sh", "-c", `show() { for word; do printf '%s\0' "$word"; done; }; show `+line).Output()
 	require.NoError(t, err, line)
 	return strings.Split(strings.TrimSuffix(string(out), "\x00"), "\x00")
