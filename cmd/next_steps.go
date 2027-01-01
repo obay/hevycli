@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -46,6 +47,8 @@ func nextSteps(cmd *cobra.Command, err error, started bool) []string {
 	var notTOON *output.NotTOONError
 
 	switch {
+	case code == "INVALID_API_KEY" && path != "config set" && os.Getenv("HEVYCLI_API_KEY") != "":
+		return []string{cmdutil.Step(cmd, "config show", nil)} // the variable wins over the file
 	case code == "INVALID_API_KEY",
 		path == "config set" && apiErr != nil: // what was given is the key, which is never printed
 		return []string{cmdutil.Step(cmd, "config set", []string{"api-key", "<key>"})}
