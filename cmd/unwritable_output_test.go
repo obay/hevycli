@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"errors"
 	"go/ast"
 	"go/parser"
 	"go/token"
@@ -21,6 +22,9 @@ func TestOutputThatCannotBeWritten(t *testing.T) {
 	readOnly, err := os.Open(os.DevNull) // writing to it fails, as to a full disk
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = readOnly.Close() })
+	_, refused := readOnly.Write([]byte("x"))
+	require.Error(t, refused)
+	reason := errors.Unwrap(refused).Error()
 	saved := map[string]string{
 		"workout create":  "the workout was saved in Hevy, do not send it again",
 		"workout update":  "the workout was saved in Hevy, do not send it again",
@@ -50,6 +54,7 @@ func TestOutputThatCannotBeWritten(t *testing.T) {
 			assert.Contains(t, res.stderr, want)
 			assert.NotRegexp(t, `\. [a-z]`, res.stderr, "a sentence starts with a capital")
 			assert.Equal(t, 1, strings.Count(res.stderr, "could not be written"), res.stderr)
+			assert.Equal(t, 1, strings.Count(res.stderr, reason), res.stderr)
 
 			if len(args) < 2 || reads[args[0]+" "+args[1]] == "" {
 				return
@@ -81,6 +86,7 @@ func TestOutputThatCannotBeWritten(t *testing.T) {
 	for _, args := range []string{"", "--help", "workout", "workout list --help", "help stats", "--version", "completion bash", "completion zsh", "completion fish", "completion powershell"} {
 		check("hevycli "+args, "", axiRun{status: 200}.withTOON(t), strings.Fields(args)...)
 	}
+	check("hevycli --json-help", "", axiRun{status: 200}.withTOON(t), "--json-help")
 }
 
 // The error of a write to standard output is lost with fmt.Print and os.Stdout, so all
