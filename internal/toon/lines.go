@@ -14,12 +14,11 @@ type line struct {
 	number  int
 	comment bool // the line starts with #
 
-	// text is the whole line. Its values stand from start to end, with delimiter between
+	// text is the whole line. Its values stand from start to end, with one delimiter between
 	// them. A value is as it is written, with the spaces and quotes around it.
 	text       string
 	start, end int
 	values     []string
-	delimiter  byte
 }
 
 // linesOf yields the lines of data that are not blank.
@@ -36,7 +35,7 @@ func linesOf(data []byte) iter.Seq[line] {
 			if content == "" {
 				continue
 			}
-			next := line{number: i + 1, text: text, end: len(trimmed), delimiter: ','}
+			next := line{number: i + 1, text: text, end: len(trimmed)}
 			indent := len(trimmed) - len(content)
 
 			switch {
@@ -46,9 +45,9 @@ func linesOf(data []byte) iter.Seq[line] {
 				if open.keyed {
 					content = content[indexUnquoted(content, ':')+1:]
 				}
-				next.values, next.delimiter = split(content, open.delimiter), open.delimiter
+				next.values = split(content, open.delimiter)
 			default:
-				next.values, next.delimiter, open = valuesOf(content, indent)
+				next.values, open = valuesOf(content, indent)
 			}
 			// The values are all that follows the names, up to the end of the line.
 			next.start = next.end - len(strings.Join(next.values, ","))
@@ -119,7 +118,7 @@ func inSingleQuotes(value string) (string, bool) {
 }
 
 // quoteSingle puts double quotes around the texts in single quotes in data, which the
-// library has written. It is the same value in TOON, and lostText accepts it.
+// library has written, with commas. It is the same value in TOON, and lostText accepts it.
 func quoteSingle(data []byte) []byte {
 	if !bytes.Contains(data, []byte("'")) {
 		return data
@@ -133,7 +132,7 @@ func quoteSingle(data []byte) []byte {
 				line.values[i] = value[:len(value)-len(text)] + `"` + text + `"`
 			}
 		}
-		lines[line.number-1] = line.text[:line.start] + strings.Join(line.values, string(line.delimiter)) + line.text[line.end:]
+		lines[line.number-1] = line.text[:line.start] + strings.Join(line.values, ",") + line.text[line.end:]
 	}
 	return []byte(strings.Join(lines, "\n"))
 }
@@ -147,20 +146,19 @@ type table struct {
 	keyed     bool
 }
 
-// valuesOf returns the values on a line that is not a row, what stands between them, and
-// the table that the line opens.
-func valuesOf(content string, indent int) ([]string, byte, table) {
+// valuesOf returns the values on a line that is not a row, and the table that it opens.
+func valuesOf(content string, indent int) ([]string, table) {
 	if item, ok := strings.CutPrefix(content, "- "); ok {
 		content = strings.TrimLeft(item, " ")
 		indent += 2 // where the fields of the item stand
 	}
 	colon := indexUnquoted(content, ':')
 	if colon < 0 {
-		return []string{content}, ',', table{} // an item without a name
+		return []string{content}, table{} // an item without a name
 	}
 	bracket := indexUnquoted(content, '[')
 	if bracket < 0 || bracket > colon {
-		return []string{content[colon+1:]}, ',', table{} // a field
+		return []string{content[colon+1:]}, table{} // a field
 	}
 
 	// The header of a list: name[2|]{a|b}: or name[2]: a,b
@@ -170,9 +168,9 @@ func valuesOf(content string, indent int) ([]string, byte, table) {
 		delimiter = last
 	}
 	if strings.HasPrefix(rest, "{") {
-		return nil, delimiter, table{indent: indent + 2, delimiter: delimiter, keyed: strings.Contains(size, ":")}
+		return nil, table{indent: indent + 2, delimiter: delimiter, keyed: strings.Contains(size, ":")}
 	}
-	return split(strings.TrimPrefix(rest, ":"), delimiter), delimiter, table{}
+	return split(strings.TrimPrefix(rest, ":"), delimiter), table{}
 }
 
 // split cuts text at each delimiter outside quotes.
