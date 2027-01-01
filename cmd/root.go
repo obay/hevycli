@@ -60,6 +60,8 @@ In JSON, lists, creates and errors end with the commands that can follow, in the
 "help". People see them after creates and errors. --quiet leaves them out, except of
 errors.
 
+A field that has no value is left out.
+
 The Hevy API takes 1,000 requests in 5 minutes per IP address.
 
 Get your API key at: https://hevy.com/settings?developer

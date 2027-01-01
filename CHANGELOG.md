@@ -2,6 +2,20 @@
 
 Changes that people and scripts using hevycli need to know about, by version and release date (UTC). The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
+## Unreleased
+
+### Changes scripts may notice
+
+- **Lists, creates and errors end with the commands that can follow.** In JSON they are a new last field, `help`, such as `"help": ["hevycli workout get <workout-id> -o json"]`. In the table view, `create` and errors end with them, under `Next:`. Lists do not change there, and `-o plain` does not change at all. They repeat the `-o`, `--config` and filter flags that were given, and never hold an API key. `--quiet` leaves them out, except of errors. **What to check:** a script that compares a whole JSON result or the whole text of an error, or that refuses fields it does not know. A file made from the JSON of `create` can still be sent back.
+- **`exercise search` finds the words of the query in any order.** `incline press` now also finds `Incline Bench Press (Dumbbell)`. Exercises with the whole query as it is written come first, in the same order as before, so the first results stay the same. **What to check:** a script that takes "no result" or the number of results as an answer.
+- **When it is not known whether `exercise create` was saved,** the error now names `hevycli exercise list --custom` to check with. Before, it was `exercise list --all`.
+
+### New
+
+- **`--custom` in `exercise list` and `exercise search`** shows only custom exercises. `exercise list --custom` reads every page, so it cannot be combined with `--page` or `--limit`.
+- **`hevycli --json-help` prints the help of every command as JSON,** in one call: flags, arguments, input fields, limits and examples.
+- **The help says more.** The commands that write list every field of their file with the values that Hevy takes, and the limits of the API. Every command has examples, and the help of `hevycli` says how an agent sets its format once.
+
 ## v0.5.1 - 2027-01-01
 
 **Update, and check what you sent with an older version.** v0.5.0 and earlier could send a workout, routine or exercise with parts missing and report success. An update could so remove every exercise of a routine or workout. This version sends nothing when the file is not complete, and the error says what to correct.
