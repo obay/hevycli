@@ -18,12 +18,12 @@ func TestForbidden(t *testing.T) {
 		{
 			"code and message",
 			`{"error":"routine-limit-exceeded","message":"Free accounts are limited to 4 routines."}`,
-			&APIError{ErrorCode: "FORBIDDEN", ErrorMessage: "Free accounts are limited to 4 routines.", ErrorDetails: "routine-limit-exceeded"},
+			&APIError{ErrorCode: "FORBIDDEN", ErrorMessage: "Free accounts are limited to 4 routines.", ErrorDetails: "routine-limit-exceeded", HTTPStatus: 403},
 		},
 		{
 			"message only",
 			`{"message":"Not yours"}`,
-			&APIError{ErrorCode: "FORBIDDEN", ErrorMessage: "Not yours"},
+			&APIError{ErrorCode: "FORBIDDEN", ErrorMessage: "Not yours", HTTPStatus: 403},
 		},
 		// Without a message, the Hevy Pro hint is the best explanation there is.
 		{"no body", "", ErrForbidden},

@@ -741,6 +741,7 @@ Errors go to stderr. This is what `hevycli workout list --output json` prints wh
     "code": "INVALID_API_KEY",
     "message": "failed to fetch workouts: The provided API key is invalid or expired",
     "details": "Please verify your API key at https://hevy.com/settings?developer",
+    "status": 401,
     "timestamp": "2024-12-17T10:00:00Z"
   },
   "help": ["hevycli config set api-key <key> -o json"]
