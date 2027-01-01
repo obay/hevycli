@@ -27,7 +27,7 @@ What the API offers, and every gap named below, comes from [api-parity.md](api-p
 - **Order:** 11 increments, 0 to 10. The security release goes first, then the outside contributions, then the removal, and only then new work.
 - **Blocked on the maintainer:** increments 6 to 9 need a separate Hevy Pro test account, which only the maintainer can create. See [What the maintainer has to do](#what-the-maintainer-has-to-do).
 - **Not blocked:** increments 0 to 5, which hold every read command.
-- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2. **Increment 3 is approved since 2026-12-31 and under way: for JSON files, K21 (HEV-695), `--file -` and records without their outer name (HEV-690) are built, the human view shows every field of a record, and TOON files and `axi` output work in tests only, switched off. Increment 4 and everything after it is not approved.**
+- **Where it stands:** increments 0, 1 and 2 and the repository baseline are done. v0.5.0 holds increments 1 and 2, and v0.5.1 holds what is built and in use of increment 3. **Increment 3 is approved since 2026-12-31 and under way: for JSON files, K21 (HEV-695), `--file -` and records without their outer name (HEV-690) are built, the human view shows every field of a record, and TOON files and `axi` output work in tests only, switched off. Increment 4 and everything after it is not approved.**
 - **Output:** human friendly by default, AXI (TOON) for agents, and JSON, all three equal. `-o plain` stays as it is for the scripts that use it.
 - **To decide:** 2 of the 6 choices, 4 and 6, each with a recommendation, under [Choices for the maintainer](#choices-for-the-maintainer). Choices 1 and 5 are carried out, and 2 and 3 are decided.
 
@@ -378,24 +378,25 @@ Why this order:
 
 ## Releases
 
-| Release      | After increments | Holds                                                                                                                                                      |
-| ------------ | ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| v0.4.2       | 0                | The security fix and everything merged since v0.4.1                                                                                                        |
-| v0.5.0       | 1 and 2          | Contributions, local times, the check for notes that disagree, screens removed. Also the repository baseline, with signed releases. **A breaking release** |
-| Not numbered | 3                | The agent contract. **A second breaking release**, because it changes the lists and errors of existing commands                                            |
-| v0.6.0       | 4 and 5          | Complete reads                                                                                                                                             |
-| v0.7.0       | 7 and 9          | Complete writes: all 28 operations                                                                                                                         |
-| v0.8.0       | 10               | The agent skill                                                                                                                                            |
+| Release      | After increments | Holds                                                                                                                                                                     |
+| ------------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| v0.4.2       | 0                | The security fix and everything merged since v0.4.1                                                                                                                       |
+| v0.5.0       | 1 and 2          | Contributions, local times, the check for notes that disagree, screens removed. Also the repository baseline, with signed releases. **A breaking release**                |
+| v0.5.1       | Part of 3        | Incomplete files are refused, `--file -`, records without their outer name, the complete human view, and the fixes for `--no-color` and for output that cannot be written |
+| Not numbered | 3                | The agent contract. **A second breaking release**, because it changes the lists and errors of existing commands                                                           |
+| v0.6.0       | 4 and 5          | Complete reads                                                                                                                                                            |
+| v0.7.0       | 7 and 9          | Complete writes: all 28 operations                                                                                                                                        |
+| v0.8.0       | 10               | The agent skill                                                                                                                                                           |
 
-The maintainer decided on 2026-12-30 to publish v0.5.0 without increment 3, knowing that this means two breaking releases instead of one. That decision did not approve increment 3; the one of 2026-12-31 does. Publishing its release still needs the maintainer's word. The numbers after v0.5.0 are proposals from before it: increment 3 comes before 4 and 5, so they can move.
+The maintainer decided on 2026-12-30 to publish v0.5.0 without increment 3, knowing that this means two breaking releases instead of one. That decision did not approve increment 3; the one of 2026-12-31 does. On 2027-01-01 the maintainer decided to publish v0.5.1 with the parts of increment 3 that are built and in use. Publishing the release that completes it still needs the maintainer's word. The numbers after v0.5.0 are proposals from before it: increment 3 comes before 4 and 5, so they can move.
 
 What people and scripts notice in the release of increment 3, which its notes list:
 
-- **With the default output:** lists gain columns, a count line and next steps, titles are no longer cut, `get` shows more fields, and errors show their code. `--quiet` leaves out the count line, as today, and the next steps. Errors stay on stderr.
+- **With the default output:** lists gain columns, a count line and next steps, titles are no longer cut, and errors show their code. v0.5.1 already shows every field in `get`, `create` and `update`. `--quiet` leaves out the count line, as today, and the next steps. Errors stay on stderr.
 - **With `-o json`:** lists are short unless `--full` is given. Errors move from stderr to stdout. `help`, `page`, `page_count` and `has_more` are new fields; `--quiet` leaves out `help`. `version` and `config set` print JSON instead of text. Everything else keeps its name and place.
 - **With `-o plain`:** results keep their lines. Exit codes and the text of some errors change.
 - **In every format:** a wrong flag, argument, value or file exits with 2 instead of 1, and some errors have new codes.
-- **In input files:** TOON is read as well as JSON, and a workout or routine without its outer name is accepted. What a release before it already has for JSON files is not in this list: incomplete records are refused (K21, HEV-695), and `--file -` and a record without its outer name are read (HEV-690). The notes of the first release that contains them say so.
+- **In input files:** TOON is read as well as JSON, and a workout or routine without its outer name is accepted. What v0.5.1 already has for JSON files is not new in this release: incomplete records are refused (K21, HEV-695), and `--file -` and a record without its outer name are read (HEV-690). The notes of v0.5.1 say so.
 
 Increment 7 makes some input files an error that were accepted before (K5, K6, K9, K19). The notes of its release list them. K20 does the same in v0.5.0.
 
@@ -489,7 +490,7 @@ Increment 7 makes some input files an error that were accepted before (K5, K6, K
   - An agent that is given only the binary and `--json-help` finds the last workout and one exercise's ID without a failed command, once with `axi` and once with `json`.
   - `make e2e-live` passes, with the suite adapted to the new output. It compares all three formats with the API.
   - The AXI checklist is filled in on the pull request, with only the deviations named in this plan.
-- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Under way. Built, for JSON files: K21 (HEV-695), and `--file -` and records without their outer name from E12 (HEV-690). Built and switched off: `axi` output of every command, equal to its JSON, and TOON files with their end mark; HEV-706 is needed before they are switched on. Built and in use: the human view of every record and figure, except what the scope above keeps for the last pull request, with the test that compares it with JSON in both directions; `--no-color` for tables (HEV-710); and an error when the output cannot be written (HEV-708). It is not in v0.5.0 and comes in a later breaking release.
+- **Status:** approved by the maintainer on 2026-12-31, with the three formats and short lists. Under way. Built, for JSON files: K21 (HEV-695), and `--file -` and records without their outer name from E12 (HEV-690). Built and switched off: `axi` output of every command, equal to its JSON, and TOON files with their end mark; HEV-706 is needed before they are switched on. Built and in use: the human view of every record and figure, except what the scope above keeps for the last pull request, with the test that compares it with JSON in both directions; `--no-color` for tables (HEV-710); and an error when the output cannot be written (HEV-708). What is built and in use is in v0.5.1. The rest comes in a later breaking release.
 
 ### Increment 4: Complete the existing reads
 
