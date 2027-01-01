@@ -24,6 +24,9 @@ var progressCmd = &cobra.Command{
 	Short: "Track progress on a specific exercise",
 	Long: `Analyze your progress on a specific exercise over time.
 
+The name matches every exercise with it in its title, in any capitals: "squat" also takes
+"Front Squat (Barbell)".
+
 Metrics:
   weight   - Max weight used (default)
   volume   - Total volume (weight × reps)
@@ -39,10 +42,8 @@ Periods, in whole local days:
 If that month does not have the date, the period starts on the month's last day:
 on March 31, month starts on February 28 or 29.
 
-A workout without a start time is left out, because its day is unknown.
-
-Examples:
-  hevycli stats progress "Bench Press"
+A workout without a start time is left out, because its day is unknown.`,
+	Example: `  hevycli stats progress "Bench Press"                             # Heaviest weight of each day
   hevycli stats progress "Squat" --metric 1rm
   hevycli stats progress "Deadlift" --metric volume --period year`,
 	Args: cmdutil.RequireArgs(1, "<exercise-name>"),

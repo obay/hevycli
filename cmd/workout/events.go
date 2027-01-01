@@ -48,13 +48,10 @@ a time are listed last.
 
 Plain output (-o plain) prints one event per line as type|workout_id|time. The
 time is local, with its offset, such as 2026-12-24T18:00:00-08:00. It is empty
-for a deleted event without deleted_at.
-
-Examples:
-  hevycli workout events --since 2024-01-01
-  hevycli workout events --since 2024-01-01 --type updated -o json
-  hevycli workout events --all
-  hevycli workout events --page 2 --limit 5`,
+for a deleted event without deleted_at.`,
+	Example: `  hevycli workout events --since 2024-01-01 --type updated
+  hevycli workout events --all -o json                      # Your whole history, as JSON
+  hevycli workout events --page 2 --limit 5                 # One page`,
 	RunE: runEvents,
 }
 

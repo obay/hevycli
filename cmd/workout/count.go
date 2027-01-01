@@ -12,11 +12,9 @@ import (
 var countCmd = &cobra.Command{
 	Use:   "count",
 	Short: "Get total workout count",
-	Long: `Get the total number of workouts in your Hevy account.
-
-Examples:
-  hevycli workout count           # Show workout count
-  hevycli workout count -o json   # Output as JSON`,
+	Long:  `Get the total number of workouts in your Hevy account.`,
+	Example: `  hevycli workout count          # Show workout count
+  hevycli workout count -o json  # As JSON`,
 	RunE: runCount,
 }
 

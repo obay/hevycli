@@ -13,11 +13,9 @@ import (
 var getCmd = &cobra.Command{
 	Use:   "get <folder-id>",
 	Short: "Get folder details",
-	Long: `Get detailed information about a specific routine folder.
-
-Examples:
-  hevycli folder get 12345             # Get folder by ID
-  hevycli folder get 12345 -o json     # Output as JSON`,
+	Long:  `Get detailed information about a specific routine folder.`,
+	Example: `  hevycli folder get 12345          # Get folder by ID
+  hevycli folder get 12345 -o json  # As JSON`,
 	Args: cmdutil.RequireArgs(1, "<folder-id>"),
 	RunE: runGet,
 }

@@ -30,13 +30,10 @@ Available keys:
   base-url         Hevy API base URL (empty for the default)
 
 A config file with settings that hevycli does not know, or with more
-than one YAML document, is left unchanged.
-
-Examples:
-  hevycli config set api-key your-api-key-here
-  hevycli config set units imperial
-  hevycli config set default-output json
-  hevycli config set color false`,
+than one YAML document, is left unchanged.`,
+	Example: `  hevycli config set api-key <key>        # Save your API key, after trying it
+  hevycli config set units imperial       # Show weights in pounds
+  hevycli config set default-output json  # Print JSON without -o`,
 	Args: cmdutil.RequireArgs(2, "<key> <value>"),
 	RunE: runSet,
 }

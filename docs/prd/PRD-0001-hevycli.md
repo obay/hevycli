@@ -414,6 +414,7 @@ Global Flags:
 
 On hevycli itself, without a command:
   --version          Print the version number, like hevycli version
+  --json-help        Print the help of every command as JSON
 ```
 
 ### 6.2 Configuration Commands

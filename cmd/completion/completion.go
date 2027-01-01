@@ -48,8 +48,10 @@ PowerShell:
 
   # To load completions for every new session, run:
   PS> hevycli completion powershell > hevycli.ps1
-  # and source this file from your PowerShell profile.
-`,
+  # and source this file from your PowerShell profile.`,
+	Example: `  hevycli completion bash > hevycli.bash
+  hevycli completion zsh > _hevycli
+  hevycli completion fish > hevycli.fish`,
 	DisableFlagsInUseLine: true,
 	ValidArgs:             []string{"bash", "zsh", "fish", "powershell"},
 	Args: func(cmd *cobra.Command, args []string) error {
