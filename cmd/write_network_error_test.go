@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -29,7 +31,7 @@ func TestWriteThatEndsInANetworkErrorSaysWhetherItMayBeSaved(t *testing.T) {
 		{"routine create", []string{"routine", "create", "--file", routine}, "hevycli routine list --all"},
 		{"routine update", []string{"routine", "update", "r1", "--file", routine}, "hevycli routine get r1"},
 		{"folder create", []string{"folder", "create", "Push"}, "hevycli folder list --all"},
-		{"exercise create", []string{"exercise", "create", "--title", "Squat", "--muscle", "quadriceps"}, "hevycli exercise list --custom"},
+		{"exercise create", []string{"exercise", "create", "--muscle", "quadriceps", "--title", "Squat"}, "hevycli exercise list --custom"},
 	}
 
 	noAnswer := newFakeAPI(t, dropConnection)
@@ -77,9 +79,28 @@ func TestWriteThatEndsInANetworkErrorSaysWhetherItMayBeSaved(t *testing.T) {
 				} else {
 					assert.NotContains(t, plain, "saved")
 				}
+
+				// Sent again, a create that was saved is there twice. Nothing else may be next.
+				next := strings.Fields(command.check)
+				if !server.sent {
+					next = append([]string{"hevycli"}, command.args...)
+				}
+				assertNextStep(t, c, command.args, next)
 			})
 		}
 	}
+}
+
+// assertNextStep fails unless the error of args ends with one next step, the words of want,
+// in JSON and in the view for people.
+func assertNextStep(t *testing.T, c *cli, args, want []string) {
+	t.Helper()
+	asJSON := helpOf(t, c.start(append(slices.Clone(args), "-o", "json")...).stderr)
+	view := nextLines(c.start(args...).stderr)
+	require.Len(t, asJSON, 1)
+	require.Len(t, view, 1)
+	assert.Equal(t, append(slices.Clone(want), "-o", "json"), shellWords(t, asJSON[0]))
+	assert.Equal(t, want, shellWords(t, view[0]))
 }
 
 // A read changes nothing, so there is nothing to check.
