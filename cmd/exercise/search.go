@@ -37,6 +37,9 @@ An exercise matches when its title has every word of the query, in any order and
 any capitals: "incline press" finds "Incline Bench Press (Dumbbell)". A part of a word
 is enough. Exercises with the whole query as it is written come first.
 
+--muscle also looks at the secondary muscles. A part of a name is enough for --muscle and
+--equipment. "hevycli exercise create --help" lists the names.
+
 Search before you create an exercise: the Hevy API cannot delete one.
 
 The search reads the template pages until it has --limit matches of the whole query. If
