@@ -72,9 +72,10 @@ func NextPage(cmd *cobra.Command, command string, page, pageCount int, filters .
 	return []string{Step(cmd, command, nil, append(filters, fmt.Sprintf("--page %d", page+1))...)}
 }
 
-var plainWord = regexp.MustCompile(`^[A-Za-z0-9_./:@%+,=-]+$`)
+// A leading = is not plain: zsh replaces =ls with the path of ls.
+var plainWord = regexp.MustCompile(`^[A-Za-z0-9_./:@%+,-][A-Za-z0-9_./:@%+,=-]*$`)
 
-// Quote returns value as one word of a command line for a POSIX shell.
+// Quote returns value as one word of a command line for a POSIX shell or zsh.
 func Quote(value string) string {
 	if plainWord.MatchString(value) {
 		return value
