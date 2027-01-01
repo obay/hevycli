@@ -411,10 +411,10 @@ Global Flags:
   --quiet            Leave out count lines, progress and next commands
   --verbose          Show times in full, and the build details in version
   --help             Show help for command
+  --json-help        Print the same help as JSON; without a command, of every command
 
 On hevycli itself, without a command:
   --version          Print the version number, like hevycli version
-  --json-help        Print the help of every command as JSON
 ```
 
 ### 6.2 Configuration Commands
