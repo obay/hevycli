@@ -27,16 +27,18 @@ func TestJSONErrorKeepsMessageAndDetailsApart(t *testing.T) {
 				"code":    "FORBIDDEN",
 				"message": "failed to fetch workouts: The limit is reached.",
 				"details": "some-limit",
+				"status":  float64(403),
 			},
 			"failed to fetch workouts: FORBIDDEN: The limit is reached. (some-limit)",
 		},
 		{
-			"without details", http.StatusTooManyRequests, `{}`,
+			"without details", http.StatusTeapot, `{}`,
 			map[string]any{
-				"code":    "RATE_LIMITED",
-				"message": "failed to fetch workouts: Rate limit exceeded. Please try again later",
+				"code":    "API_ERROR",
+				"message": "failed to fetch workouts: API returned status 418: {}",
+				"status":  float64(418),
 			},
-			"failed to fetch workouts: RATE_LIMITED: Rate limit exceeded. Please try again later",
+			"failed to fetch workouts: API_ERROR: API returned status 418: {}",
 		},
 	}
 	for _, tt := range tests {
