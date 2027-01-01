@@ -2,8 +2,11 @@ package toon
 
 import (
 	"encoding/json"
+	"fmt"
+	"maps"
 	"math"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -90,6 +93,70 @@ func wrongType(value any, want reflect.Type, place string) string {
 		}
 	}
 	return ""
+}
+
+// UnknownField says which name in value, a record as decoded from JSON, is not that of a
+// field, and which names there are. place says where value is, such as "routine" in double
+// quotes, and is empty for a whole file. The first of targets, structs or pointers to one,
+// has the fields that are sent; the others have fields that are accepted too. UnknownField
+// returns "" when every name is known.
+func UnknownField(value any, place string, targets ...any) string {
+	var types []reflect.Type
+	for _, target := range targets {
+		types = append(types, reflect.TypeOf(target))
+	}
+	return unknownField(value, place, types)
+}
+
+func unknownField(value any, place string, types []reflect.Type) string {
+	switch value := value.(type) {
+	case []any:
+		for i, item := range value {
+			if problem := unknownField(item, inList(i, place), types); problem != "" {
+				return problem
+			}
+		}
+	case map[string]any:
+		for _, name := range slices.Sorted(maps.Keys(value)) {
+			var fields []reflect.Type
+			for _, t := range types {
+				for i, known := range fieldNames(t) {
+					if strings.EqualFold(name, known) { // as encoding/json compares them
+						fields = append(fields, elem(t).Field(i).Type)
+					}
+				}
+			}
+			if fields == nil {
+				return fmt.Sprintf("%s is not a field that hevycli knows. The fields there are: %s",
+					inObject(name, place), strings.Join(fieldNames(types[0]), ", "))
+			}
+			if problem := unknownField(value[name], inObject(name, place), fields); problem != "" {
+				return problem
+			}
+		}
+	}
+	return ""
+}
+
+// fieldNames returns the names in JSON of the fields of a struct, or of the structs that t
+// points to or is a list of.
+func fieldNames(t reflect.Type) []string {
+	t = elem(t)
+	if t.Kind() != reflect.Struct {
+		return nil
+	}
+	names := make([]string, t.NumField())
+	for i := range names {
+		names[i], _, _ = strings.Cut(t.Field(i).Tag.Get("json"), ",")
+	}
+	return names
+}
+
+func elem(t reflect.Type) reflect.Type {
+	for t.Kind() == reflect.Pointer || t.Kind() == reflect.Slice {
+		t = t.Elem()
+	}
+	return t
 }
 
 func typeName(value any) string {

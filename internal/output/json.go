@@ -62,6 +62,10 @@ func newErrorResponse(err error) ErrorResponse {
 		errObj.Error.Message = strings.Replace(err.Error(), detailed.Error(), detailed.Message(), 1)
 		errObj.Error.Details = detailed.Details()
 	}
+	var answered interface{ Status() int }
+	if errors.As(err, &answered) {
+		errObj.Error.Status = answered.Status()
+	}
 
 	return errObj
 }
@@ -86,5 +90,6 @@ type ErrorDetail struct {
 	Code      string `json:"code"`
 	Message   string `json:"message"`
 	Details   string `json:"details,omitempty"`
+	Status    int    `json:"status,omitempty"`
 	Timestamp string `json:"timestamp"`
 }

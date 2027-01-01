@@ -1,6 +1,9 @@
 package api
 
-import "fmt"
+import (
+	"fmt"
+	"net/http"
+)
 
 // Exit codes for different error types
 const (
@@ -17,6 +20,9 @@ type APIError struct {
 	ErrorCode    string `json:"code"`
 	ErrorMessage string `json:"message"`
 	ErrorDetails string `json:"details,omitempty"`
+	// HTTPStatus is the status that Hevy answered with, or 0 when that is not why the
+	// request failed.
+	HTTPStatus int `json:"status,omitempty"`
 
 	// MayBeSaved says that Hevy may have saved the change all the same.
 	MayBeSaved bool `json:"-"`
@@ -45,6 +51,18 @@ func (e *APIError) Message() string {
 // Details returns more about the error, or "" when there is nothing to add
 func (e *APIError) Details() string {
 	return e.ErrorDetails
+}
+
+// Status returns the HTTP status of the error, or 0 when it has none
+func (e *APIError) Status() int {
+	return e.HTTPStatus
+}
+
+// WithStatus returns a copy of e with its HTTP status
+func (e *APIError) WithStatus(status int) *APIError {
+	withStatus := *e
+	withStatus.HTTPStatus = status
+	return &withStatus
 }
 
 // ExitCode returns the appropriate exit code for this error
@@ -86,23 +104,24 @@ var (
 		"INVALID_API_KEY",
 		"The provided API key is invalid or expired",
 		"Please verify your API key at https://hevy.com/settings?developer",
-	)
+	).WithStatus(http.StatusUnauthorized)
 
 	ErrForbidden = NewAPIErrorWithDetails(
 		"FORBIDDEN",
 		"Access forbidden",
 		"Hevy Pro subscription required for API access",
-	)
+	).WithStatus(http.StatusForbidden)
 
 	ErrNotFound = NewAPIError(
 		"NOT_FOUND",
 		"Resource not found",
-	)
+	).WithStatus(http.StatusNotFound)
 
-	ErrRateLimited = NewAPIError(
+	ErrRateLimited = NewAPIErrorWithDetails(
 		"RATE_LIMITED",
-		"Rate limit exceeded. Please try again later",
-	)
+		"Rate limit exceeded",
+		"Wait up to 5 minutes, or up to 24 hours for new workouts and images. Hevy does not say how long exactly",
+	).WithStatus(http.StatusTooManyRequests)
 
 	ErrNetworkError = NewAPIError(
 		"NETWORK_ERROR",

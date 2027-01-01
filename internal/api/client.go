@@ -335,7 +335,7 @@ func (c *Client) redirectedError(resp *resty.Response) *APIError {
 		"REDIRECTED",
 		fmt.Sprintf("%s redirects to %s", from, target),
 		unsent+" was not sent on to that address. Correct the API address (api.base_url or HEVYCLI_API_BASE_URL) and try again",
-	)
+	).WithStatus(resp.StatusCode())
 }
 
 // handleResponse checks for API errors based on HTTP status code
@@ -359,6 +359,7 @@ func (c *Client) handleResponse(resp *resty.Response) error {
 			return &APIError{
 				ErrorCode:    "API_ERROR",
 				ErrorMessage: fmt.Sprintf("API returned status %d: %s", resp.StatusCode(), resp.String()),
+				HTTPStatus:   resp.StatusCode(),
 				Refused:      resp.StatusCode() < 500,
 			}
 		}
@@ -377,7 +378,7 @@ func forbiddenError(body []byte) *APIError {
 	if json.Unmarshal(body, &reply) != nil || strings.TrimSpace(reply.Message) == "" {
 		return ErrForbidden
 	}
-	return NewAPIErrorWithDetails(ErrForbidden.ErrorCode, reply.Message, reply.Error)
+	return NewAPIErrorWithDetails(ErrForbidden.ErrorCode, reply.Message, reply.Error).WithStatus(http.StatusForbidden)
 }
 
 // CreateWorkout creates a new workout
@@ -703,9 +704,10 @@ func (w *write) handleResponse(resp *resty.Response) error {
 	if resp.StatusCode() < 500 || !errors.As(err, &apiErr) {
 		return err
 	}
-	saved := NewAPIErrorWithDetails(apiErr.ErrorCode, apiErr.ErrorMessage, w.details(mayBeSavedOutcome))
+	saved := *apiErr
+	saved.ErrorDetails = w.details(mayBeSavedOutcome)
 	saved.MayBeSaved = true
-	return saved
+	return &saved
 }
 
 // mayBeSavedOutcome is what is known about a write without a clear answer.

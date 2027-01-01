@@ -88,7 +88,7 @@ func TestPRDCommandReferenceListsEveryCommandAndFlag(t *testing.T) {
 		own, _, _ := strings.Cut(help.stdout, "\nGlobal Flags:\n")
 		_, own, _ = strings.Cut(own, "\nFlags:\n")
 		for _, line := range strings.Split(own, "\n") {
-			if m := flagLine.FindStringSubmatch(line); m != nil && m[1] != "--help" {
+			if m := flagLine.FindStringSubmatch(line); m != nil && m[1] != "--help" && (command == "" || m[1] != "--json-help") {
 				assert.True(t, listed[command][m[1]], "the PRD does not list hevycli %s %s", command, m[1])
 			}
 		}

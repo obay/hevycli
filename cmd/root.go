@@ -55,7 +55,8 @@ and AI agents that need structured access to fitness data.
 People get tables and text. For an agent or a script, set the format once:
   export HEVYCLI_OUTPUT_FORMAT=json
 or give -o json to each command. "hevycli --json-help" prints the help of every command
-in one call, as JSON.
+in one call, as JSON. It starts with the list of commands. With --json-help after it, each
+command or group prints its own help alone.
 
 In JSON, lists, creates and errors end with the commands that can follow, in the field
 "help". People see them after creates and errors. --quiet leaves them out, except of
@@ -78,6 +79,9 @@ Get your API key at: https://hevy.com/settings?developer
 // Execute adds all child commands to the root command and sets flags appropriately.
 func Execute() {
 	cmd, err := rootCmd.ExecuteC()
+	if err == nil {
+		err = errJSONHelp
+	}
 	if failed := output.WriteError(); failed != nil && (err == nil || !started) {
 		err = failed // not started: help or --version, for which cobra returns the bare error
 	} else if err != nil && !started {
@@ -170,7 +174,7 @@ func init() {
 	defineHelpFlags(rootCmd)
 	defineVersionFlag(rootCmd)
 	reportHelpErrorOnce(rootCmd)
-	defineJSONHelpFlag(rootCmd)
+	defineJSONHelpFlags(rootCmd)
 	hideOutputValueInUsage(rootCmd)
 	recordStart(rootCmd)
 }

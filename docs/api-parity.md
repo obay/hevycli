@@ -63,7 +63,7 @@ All from [portal]:
 
 - Each limit is a fixed window that starts with the first request. The two image uploads share one limit [portal].
 - Over the limit, the API answers `429` with an empty body and no `Retry-After` [portal]. Normal replies carry no rate limit headers either [live].
-- hevycli reports `RATE_LIMITED` with exit code 4 (`internal/api/client.go:355`, `internal/api/errors.go:97`). It does not wait, and the message does not say that the window is 5 minutes.
+- hevycli reports `RATE_LIMITED` with exit code 4 (`handleResponse` in `internal/api/client.go`, `ErrRateLimited` in `internal/api/errors.go`). It does not wait. The error says to wait up to 5 minutes, or up to 24 hours for new workouts and images (HEV-690).
 - **Agent use: medium.** A cloud agent can share its IP address, and so its limit, with others. It needs to know to wait up to 5 minutes. Rewriting a program of more than 20 routines reaches the `PUT` limit.
 
 ### Pagination

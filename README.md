@@ -327,7 +327,8 @@ hevycli is designed for AI agent consumption. Set the format once, and let the a
 
 ```bash
 export HEVYCLI_OUTPUT_FORMAT=json
-hevycli --json-help  # every command with its flags, input fields, limits and examples
+hevycli --json-help                 # the list of commands, then each with its flags, input fields, limits and examples
+hevycli workout create --json-help  # one command, or a group such as workout
 ```
 
 ```bash
@@ -356,20 +357,20 @@ A read that gets no answer within 10 seconds, or whose connection fails, is sent
 
 ### Error Codes
 
-With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ..., "details": ..., "timestamp": ...}, "help": [...]}`. `help` lists the commands to run next. `message` says what failed and why. `details` adds to it, such as how to fix the problem, and is left out when there is nothing to add. The `code` is one of:
+With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ..., "details": ..., "status": ..., "timestamp": ...}, "help": [...]}`. `help` lists the commands to run next. `message` says what failed and why. `details` adds to it, such as how to fix the problem, and is left out when there is nothing to add. `status` is the HTTP status of the answer, when Hevy answered with an error or a redirect. The `code` is one of:
 
-| Code              | Exit code | Meaning                                                         |
-| ----------------- | --------- | --------------------------------------------------------------- |
-| `INVALID_API_KEY` | 3         | The API key is missing, invalid or expired                      |
-| `FORBIDDEN`       | 1         | Not allowed: no Hevy Pro, or a free account's limit is reached  |
-| `NOT_FOUND`       | 6         | The resource does not exist                                     |
-| `RATE_LIMITED`    | 4         | Too many requests; try again later                              |
-| `API_ERROR`       | 1         | The API returned another error status                           |
-| `NETWORK_ERROR`   | 5         | The request could not be sent or its response could not be read |
-| `DECODE_ERROR`    | 1         | The response was received but did not match the expected format |
-| `REDIRECTED`      | 1         | The API address redirects, and hevycli did not follow it        |
-| `INVALID_INPUT`   | 1         | An argument, flag, value or input file is missing or not valid  |
-| `GENERAL_ERROR`   | 1         | Any other failure; the message says what went wrong             |
+| Code              | Exit code | Meaning                                                                                |
+| ----------------- | --------- | -------------------------------------------------------------------------------------- |
+| `INVALID_API_KEY` | 3         | The API key is missing, invalid or expired                                             |
+| `FORBIDDEN`       | 1         | Not allowed: no Hevy Pro, or a free account's limit is reached                         |
+| `NOT_FOUND`       | 6         | The resource does not exist                                                            |
+| `RATE_LIMITED`    | 4         | Too many requests; wait up to 5 minutes, or up to 24 hours for new workouts and images |
+| `API_ERROR`       | 1         | The API returned another error status                                                  |
+| `NETWORK_ERROR`   | 5         | The request could not be sent or its response could not be read                        |
+| `DECODE_ERROR`    | 1         | The response was received but did not match the expected format                        |
+| `REDIRECTED`      | 1         | The API address redirects, and hevycli did not follow it                               |
+| `INVALID_INPUT`   | 1         | An argument, flag, value or input file is missing or not valid                         |
+| `GENERAL_ERROR`   | 1         | Any other failure; the message says what went wrong                                    |
 
 ## Development
 

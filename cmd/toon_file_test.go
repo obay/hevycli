@@ -356,7 +356,7 @@ func TestTOONIsSwitchedOff(t *testing.T) {
 				res := c.start(append(file.args, "--file", from, "--title", "New", "-o", "json")...)
 
 				message := refusedMessage(t, res, server.requestKeys())
-				assert.Contains(t, message, "failed to parse JSON: invalid character")
+				assert.Contains(t, message, "failed to parse JSON: line 1: invalid character")
 				assert.NotContains(t, message, "end_of")
 			}
 
