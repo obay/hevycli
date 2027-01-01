@@ -286,7 +286,7 @@ The body is `{"routine": {...}}` [spec]. The schema marks no field as required.
 - **`folder_id`:** `null` moves the routine to the default "My Routines" folder [spec]. Leaving it out keeps the current folder [coach].
 - **hevycli:** `routine update <id> --file` with `--title`.
 - **Wrong:** `"folder_id": null` is removed from the request and the command reports success (`internal/api/types.go:464`) [fake]. Tracked as HEV-63.
-- **Partial:** no `--folder` flag, and the help does not mention `folder_id` (`cmd/routine/update.go:24`). Decimal `distance_meters` is refused.
+- **Partial:** no `--folder` flag. Decimal `distance_meters` is refused.
 - **Risk:** the API does not return the routine's `notes`, so an update built from `routine get` leaves them out, and hevycli gives no warning. Pull request #146 says that this deletes them; that was not confirmed here.
 - **Agent use: high.** Progressing a program means updating routines every week, so each of these is hit repeatedly.
 
@@ -310,9 +310,9 @@ The body is `{"routine": {...}}` [spec]. The schema marks no field as required.
 ### `GET /v1/exercise_templates`
 
 - **Parameters:** `page`, `pageSize` (default 100, maximum 100) [spec]. **No search or filter.** **Errors:** `400` [spec].
-- **hevycli:** `exercise list` with `--page`, `--limit`, `--all`, and `exercise search <query>` with `--muscle`, `--equipment`, `--limit`. Search reads the pages and filters in hevycli: `cmd/exercise/search.go:103`.
+- **hevycli:** `exercise list` with `--page`, `--limit`, `--all`, `--custom`, and `exercise search <query>` with `--muscle`, `--equipment`, `--custom`, `--limit`. Search and `--custom` read the pages and filter in hevycli: `cmd/exercise/search.go`.
 - **Missing:** `thumbnail_url` and the page count. `exercise list` shows 10 by default, although one request can return 100.
-- **Missing:** no filter for custom exercises, and `search` does not say when more matches exist than `--limit`.
+- **Missing:** `search` does not say in words when more matches exist than `--limit`. It only names the command with a higher limit as a next step.
 - **Agent use: medium.** Search is what an agent needs to find IDs. A cut-off result can lead it to create a duplicate custom exercise. `thumbnail_url` is low.
 
 ### `POST /v1/exercise_templates`

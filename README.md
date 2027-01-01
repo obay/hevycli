@@ -200,10 +200,14 @@ A workout or routine file can be what `get` prints with `-o json`, so an edited 
 ```bash
 hevycli exercise list             # First page of exercises
 hevycli exercise list --all       # Every template
+hevycli exercise list --custom    # Every custom exercise
 hevycli exercise get <id>         # Get exercise details
-hevycli exercise search "bench"   # Search exercises
+hevycli exercise search "incline press"  # Search exercises
+hevycli exercise search "press" --custom # Only custom exercises
 hevycli exercise create --title "My Exercise" --type weight_reps --muscle chest
 ```
+
+`exercise search` finds every exercise with all words of the query in its title, in any order: `incline press` also finds `Incline Bench Press (Dumbbell)`. Exercises with the whole query as it is written come first. Search before you create an exercise, because the Hevy API cannot delete one.
 
 ### Folders
 
@@ -268,7 +272,15 @@ hevycli workout list
 hevycli workout list --output json
 ```
 
-The times of workouts, routines and folders are in UTC. A time that Hevy did not send is left out.
+The times of workouts, routines and folders are in UTC. A field that has no value is left out.
+
+### Next steps
+
+Lists, creates and errors end with the commands that can follow. They repeat the `-o`, `--config` and filter flags that you gave:
+
+- In JSON they are the last field, `help`, a list of commands such as `hevycli workout get <workout-id> -o json`.
+- In the table view they are the lines under `Next:`, after a create or an error. Lists do not have them there.
+- `--quiet` leaves them out, except of errors. `--output plain` never has any.
 
 ### Plain (pipe-delimited)
 
@@ -311,7 +323,12 @@ Environment variables override the config file, including a file passed with `--
 
 ## AI Agent Integration
 
-hevycli is designed for AI agent consumption:
+hevycli is designed for AI agent consumption. Set the format once, and let the agent read the help of every command in one call:
+
+```bash
+export HEVYCLI_OUTPUT_FORMAT=json
+hevycli --json-help  # every command with its flags, input fields, limits and examples
+```
 
 ```bash
 # Fetch workout history as structured JSON
@@ -339,7 +356,7 @@ A read that gets no answer within 10 seconds, or whose connection fails, is sent
 
 ### Error Codes
 
-With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ..., "details": ..., "timestamp": ...}}`. `message` says what failed and why. `details` adds to it, such as how to fix the problem, and is left out when there is nothing to add. The `code` is one of:
+With `--output json`, a failure is reported as `{"error": {"code": ..., "message": ..., "details": ..., "timestamp": ...}, "help": [...]}`. `help` lists the commands to run next. `message` says what failed and why. `details` adds to it, such as how to fix the problem, and is left out when there is nothing to add. The `code` is one of:
 
 | Code              | Exit code | Meaning                                                         |
 | ----------------- | --------- | --------------------------------------------------------------- |
