@@ -113,12 +113,14 @@ func runCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create workout: %w", err)
 	}
 
+	steps := []string{cmdutil.Step(cmd, "workout get", []string{cmdutil.Quote(workout.ID)})}
 	if printer.Structured() {
-		return printer.PrintSaved("workout", workout.ID, workout)
+		return printer.PrintSaved("workout", workout.ID, workout, steps...)
 	}
 
 	output.Println("Workout created successfully!")
 	printSavedWorkout(workout, printer)
 
+	printer.Next(steps)
 	return printer.Saved("workout", workout.ID)
 }

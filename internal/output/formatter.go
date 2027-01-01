@@ -12,8 +12,8 @@ type Formatter interface {
 	// Format converts data to the appropriate output format
 	Format(data interface{}) (string, error)
 
-	// FormatError formats an error for output
-	FormatError(err error) string
+	// FormatError formats an error for output, with the next commands to run
+	FormatError(err error, help ...string) string
 }
 
 // FormatType represents the output format type
@@ -76,9 +76,9 @@ func NewFormatter(opts Options) Formatter {
 
 // PrintError outputs the formatted error to stderr, or to stdout in axi: an agent reads
 // one stream and finds the result or the error there. If stdout cannot be written, the
-// error is on stderr in axi too.
-func PrintError(f Formatter, err error) {
-	text := f.FormatError(err) + "\n"
+// error is on stderr in axi too. help are the next commands to run.
+func PrintError(f Formatter, err error, help ...string) {
+	text := f.FormatError(err, help...) + "\n"
 	if _, ok := f.(AXIFormatter); ok {
 		if _, failed := io.WriteString(Stdout, text); failed == nil {
 			return

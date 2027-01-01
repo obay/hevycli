@@ -128,7 +128,7 @@ func TestNextSteps(t *testing.T) {
 				for i := range steps {
 					for j, arg := range strings.Fields(tt.args) {
 						if arg == "FILE" || arg == "NOKEY" {
-							steps[i] = strings.ReplaceAll(steps[i], args[j], arg)
+							steps[i] = strings.ReplaceAll(strings.ReplaceAll(steps[i], "'"+args[j]+"'", arg), args[j], arg)
 						}
 					}
 				}

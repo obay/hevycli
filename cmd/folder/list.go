@@ -81,9 +81,9 @@ func (o listOptions) validate() error {
 
 // fetchFolders fetches every folder with all, otherwise one page. The result
 // is never nil, so it encodes as [] in JSON.
-func fetchFolders(client *api.Client, opts listOptions) ([]api.RoutineFolder, error) {
-	var folders []api.RoutineFolder
-	var err error
+//
+// pageCount is the number of pages that one page is of, and otherwise 0.
+func fetchFolders(client *api.Client, opts listOptions) (folders []api.RoutineFolder, pageCount int, err error) {
 	if opts.all {
 		folders, err = fetchAllFolders(client)
 	} else {
@@ -91,15 +91,16 @@ func fetchFolders(client *api.Client, opts listOptions) ([]api.RoutineFolder, er
 		resp, err = client.GetRoutineFolders(opts.page, opts.limit)
 		if resp != nil {
 			folders = resp.RoutineFolders
+			pageCount = resp.PageCount
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if folders == nil {
 		folders = []api.RoutineFolder{}
 	}
-	return folders, nil
+	return folders, pageCount, nil
 }
 
 // fetchAllFolders pages through GET /routine_folders until the last page.
@@ -131,21 +132,23 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	printer := cmdutil.NewPrinter(cmd, cfg)
 
-	allFolders, err := fetchFolders(client, opts)
+	allFolders, pageCount, err := fetchFolders(client, opts)
 	if err != nil {
 		return fmt.Errorf("failed to fetch folders: %w", err)
 	}
 
+	steps := listSteps(cmd, opts, len(allFolders), pageCount)
 	if printer.Structured() {
 		result := map[string]interface{}{
 			"routine_folders": allFolders,
 			"count":           len(allFolders),
 		}
-		return printer.Print(result)
+		return printer.PrintWithNext(result, steps)
 	}
 
 	if len(allFolders) == 0 {
 		output.Println("No routine folders found.")
+		printer.NextAfterList(steps)
 		return nil
 	}
 
@@ -159,6 +162,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		output.Printf("\nShowing %d folder(s)\n", len(allFolders))
 	}
 
+	printer.NextAfterList(steps)
 	return nil
 }
 
@@ -177,4 +181,16 @@ func folderTable(folders []api.RoutineFolder, cfg *config.Config) *output.Simple
 	}
 
 	return table
+}
+
+// listSteps returns the next commands after a list of count folders.
+func listSteps(cmd *cobra.Command, opts listOptions, count, pageCount int) []string {
+	switch {
+	case count > 0:
+		return append([]string{cmdutil.Step(cmd, "routine list", nil, "--folder <folder-id>")},
+			cmdutil.NextPage(cmd, "folder list", opts.page, pageCount, cmdutil.Given(cmd, "limit")...)...)
+	case opts.page > 1:
+		return []string{cmdutil.Step(cmd, "folder list", nil)}
+	}
+	return []string{cmdutil.Step(cmd, "folder create", []string{"<title>"})}
 }

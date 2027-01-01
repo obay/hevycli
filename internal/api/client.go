@@ -359,6 +359,7 @@ func (c *Client) handleResponse(resp *resty.Response) error {
 			return &APIError{
 				ErrorCode:    "API_ERROR",
 				ErrorMessage: fmt.Sprintf("API returned status %d: %s", resp.StatusCode(), resp.String()),
+				Refused:      resp.StatusCode() < 500,
 			}
 		}
 		return nil
@@ -532,7 +533,7 @@ func (c *Client) GetRoutineFolder(id int) (*RoutineFolder, error) {
 // the request the API accepted.
 func (c *Client) CreateCustomExercise(req *CreateCustomExerciseRequest) (*ExerciseTemplate, error) {
 	var result ExerciseTemplateResponse
-	write := c.newWrite("hevycli exercise list --all")
+	write := c.newWrite("hevycli exercise list --custom")
 	resp, err := write.
 		SetBody(req).
 		SetResult(&result).
@@ -684,8 +685,10 @@ func (w *write) failed(err error) *APIError {
 	switch {
 	case apiErr.ErrorCode == "DECODE_ERROR":
 		apiErr.ErrorDetails = w.details("Hevy accepted the request, so the change was probably saved")
+		apiErr.MayBeSaved = true
 	case w.connected.Load():
 		apiErr.ErrorDetails = w.details(mayBeSavedOutcome)
+		apiErr.MayBeSaved = true
 	}
 	return apiErr
 }
@@ -700,7 +703,9 @@ func (w *write) handleResponse(resp *resty.Response) error {
 	if resp.StatusCode() < 500 || !errors.As(err, &apiErr) {
 		return err
 	}
-	return NewAPIErrorWithDetails(apiErr.ErrorCode, apiErr.ErrorMessage, w.details(mayBeSavedOutcome))
+	saved := NewAPIErrorWithDetails(apiErr.ErrorCode, apiErr.ErrorMessage, w.details(mayBeSavedOutcome))
+	saved.MayBeSaved = true
+	return saved
 }
 
 // mayBeSavedOutcome is what is known about a write without a clear answer.

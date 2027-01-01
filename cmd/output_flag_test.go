@@ -33,7 +33,7 @@ func TestUnknownOutputFormatIsAnError(t *testing.T) {
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
 			assert.Equal(t, `Error: invalid argument "`+tt.value+
-				`" for "-o, --output" flag: must be json, table or plain`+"\n", res.stderr)
+				`" for "-o, --output" flag: must be json, table or plain`+"\n", res.errorText())
 		})
 	}
 }

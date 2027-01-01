@@ -30,7 +30,7 @@ func TestEmptyConfigFlagIsAnError(t *testing.T) {
 
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
-			assert.Equal(t, "Error: "+emptyConfigFlagErr+"\n", res.stderr)
+			assert.Equal(t, "Error: "+emptyConfigFlagErr+"\n", res.errorText())
 			assert.Empty(t, server.requestKeys(), "a request was sent")
 			assert.Equal(t, before, readFile(t, c.defaultConfig()), "the default file changed")
 		})

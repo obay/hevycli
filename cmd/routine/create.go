@@ -115,12 +115,17 @@ func runRoutineCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create routine: %w", err)
 	}
 
+	steps := []string{
+		cmdutil.Step(cmd, "routine get", []string{cmdutil.Quote(routine.ID)}),
+		cmdutil.Step(cmd, "routine update", []string{cmdutil.Quote(routine.ID)}, "--file <routine.json>"),
+	}
 	if printer.Structured() {
-		return printer.PrintSaved("routine", routine.ID, routine)
+		return printer.PrintSaved("routine", routine.ID, routine, steps...)
 	}
 
 	output.Println("Routine created successfully!")
 	printSavedRoutine(routine, printer)
 
+	printer.Next(steps)
 	return printer.Saved("routine", routine.ID)
 }

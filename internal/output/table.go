@@ -1,7 +1,7 @@
 package output
 
 import (
-	"fmt"
+	"strings"
 
 	"github.com/charmbracelet/lipgloss"
 	"github.com/charmbracelet/lipgloss/table"
@@ -48,16 +48,20 @@ func (f *TableFormatter) Format(data interface{}) (string, error) {
 }
 
 // FormatError formats an error for table output
-func (f *TableFormatter) FormatError(err error) string {
+func (f *TableFormatter) FormatError(err error, help ...string) string {
+	text := SanitizeLines(err.Error())
+	if next := NextSteps(help); next != "" {
+		text += "\n" + strings.TrimSuffix(next, "\n")
+	}
 	if f.opts.NoColor {
-		return fmt.Sprintf("Error: %s", SanitizeLines(err.Error()))
+		return "Error: " + text
 	}
 
 	errorStyle := lipgloss.NewStyle().
 		Foreground(lipgloss.Color("196")).
 		Bold(true)
 
-	return errorStyle.Render("Error: ") + SanitizeLines(err.Error())
+	return errorStyle.Render("Error: ") + text
 }
 
 // borderStyle returns the border style based on color settings

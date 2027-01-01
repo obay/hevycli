@@ -177,24 +177,23 @@ func (o listOptions) validate() error {
 // fetchWorkouts fetches workouts according to opts: every workout with all,
 // a date range with since/until, otherwise one page. The result is never nil,
 // so it encodes as [] in JSON. Date-range results are sorted newest first.
-func fetchWorkouts(client *api.Client, opts listOptions) ([]api.Workout, error) {
-	var workouts []api.Workout
-	var err error
+// pageCount is the number of pages that one page is of, and otherwise 0.
+func fetchWorkouts(client *api.Client, opts listOptions) (workouts []api.Workout, pageCount int, err error) {
 	switch {
 	case !opts.dates.isZero():
 		workouts, err = fetchDateRange(client, opts.dates)
 	case opts.all:
 		workouts, err = fetchAllWorkouts(client, nil)
 	default:
-		workouts, err = fetchWorkoutsPage(client, opts.page, opts.limit)
+		workouts, pageCount, err = fetchWorkoutsPage(client, opts.page, opts.limit)
 	}
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if workouts == nil {
 		workouts = []api.Workout{}
 	}
-	return workouts, nil
+	return workouts, pageCount, nil
 }
 
 // fetchDateRange returns the workouts within r, newest first.
@@ -210,13 +209,13 @@ func fetchDateRange(client *api.Client, r dateRange) ([]api.Workout, error) {
 	return workouts, nil
 }
 
-// fetchWorkoutsPage returns one page of GET /workouts.
-func fetchWorkoutsPage(client *api.Client, page, limit int) ([]api.Workout, error) {
+// fetchWorkoutsPage returns one page of GET /workouts, and how many there are.
+func fetchWorkoutsPage(client *api.Client, page, limit int) ([]api.Workout, int, error) {
 	resp, err := client.GetWorkouts(page, limit)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return resp.Workouts, nil
+	return resp.Workouts, resp.PageCount, nil
 }
 
 // fetchAllWorkouts pages through GET /workouts until the last page or stop.
@@ -272,17 +271,18 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	printer := cmdutil.NewPrinter(cmd, cfg)
 
-	allWorkouts, err := fetchWorkouts(client, opts)
+	allWorkouts, pageCount, err := fetchWorkouts(client, opts)
 	if err != nil {
 		return fmt.Errorf("failed to fetch workouts: %w", err)
 	}
 
+	steps := listSteps(cmd, opts, len(allWorkouts), pageCount)
 	if printer.Structured() {
 		result := map[string]interface{}{
 			"workouts": allWorkouts,
 			"count":    len(allWorkouts),
 		}
-		return printer.Print(result)
+		return printer.PrintWithNext(result, steps)
 	}
 
 	// Table or plain output
@@ -310,6 +310,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		output.Printf("\nShowing %d workout(s)\n", len(allWorkouts))
 	}
 
+	printer.NextAfterList(steps)
 	return nil
 }
 
@@ -350,4 +351,16 @@ func formatDuration(d time.Duration) string {
 		return fmt.Sprintf("%dh %dm", hours, minutes)
 	}
 	return fmt.Sprintf("%dm", minutes)
+}
+
+// listSteps returns the next commands after a list of count workouts.
+func listSteps(cmd *cobra.Command, opts listOptions, count, pageCount int) []string {
+	switch {
+	case count > 0:
+		return append([]string{cmdutil.Step(cmd, "workout get", []string{"<workout-id>"})},
+			cmdutil.NextPage(cmd, "workout list", opts.page, pageCount, cmdutil.Given(cmd, "limit")...)...)
+	case opts.page > 1 || cmd.Flags().Changed("since") || cmd.Flags().Changed("until"):
+		return []string{cmdutil.Step(cmd, "workout list", nil)}
+	}
+	return []string{cmdutil.Step(cmd, "workout create", nil, "--file <workout.json>")}
 }

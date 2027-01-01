@@ -47,7 +47,7 @@ func TestInvalidFetchFlagsSendNoRequest(t *testing.T) {
 			res := newCLI(t, server.URL).run(strings.Fields(tt.args)...)
 
 			assert.Equal(t, 1, res.exitCode)
-			assert.Equal(t, "Error: "+tt.want+"\n", res.stderr)
+			assert.Equal(t, "Error: "+tt.want+"\n", res.errorText())
 			assert.Empty(t, res.stdout)
 			assert.Empty(t, server.requestKeys(), "the command called the API")
 		})
