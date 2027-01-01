@@ -39,14 +39,10 @@ Fetching every page is not a consistent snapshot: a template added while it page
 shift an item onto the next page (it is returned once), and an item can be
 missed. Run the command again to check; this cannot be ruled out. If the number
 of pages changes while it pages, the fetch starts again once; if it changes
-again, the command fails and prints no list.
-
-Examples:
-  hevycli exercise list              # First page
-  hevycli exercise list --all        # Every template
-  hevycli exercise list --custom     # Every custom exercise
-  hevycli exercise list --page 2 --limit 50
-  hevycli exercise list -o json      # Output as JSON`,
+again, the command fails and prints no list.`,
+	Example: `  hevycli exercise list --page 2 --limit 100  # The second hundred
+  hevycli exercise list --custom              # Every custom exercise
+  hevycli exercise list --all -o json         # Every template, as JSON`,
 	RunE: runList,
 }
 

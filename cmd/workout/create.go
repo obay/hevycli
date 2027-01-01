@@ -41,6 +41,27 @@ The JSON file should contain the workout data in the following format:
   }
 }
 
+Fields:
+  title                     text, required
+  description               text
+  start_time                time such as 2024-01-15T09:00:00Z, required
+  end_time                  as start_time, required
+  is_private                true or false; without it Hevy makes the workout public
+  exercises                 list, required ([] for none); each exercise has:
+    exercise_template_id    ID from "hevycli exercise search <query>"; required
+    superset_id             whole number, the same for all exercises of a superset
+    notes                   text; Hevy ignores it when pinned_notes is there
+    pinned_notes            list of notes, which replaces all notes of the exercise:
+      content               text of 1 to 10,000 characters
+    sets                    list, required; each set has:
+      type                  normal, warmup, failure or dropset; required
+      weight_kg             kilograms, whatever the units setting
+      reps                  whole number
+      distance_meters       whole number
+      duration_seconds      whole number
+      custom_metric         number of floors or steps
+      rpe                   6, 7, 7.5, 8, 8.5, 9, 9.5 or 10
+
 The file can also hold the workout alone, without the outer "workout" key, as
 "hevycli workout get <workout-id> -o json" prints it.
 It then needs "start_time" and "end_time". A routine is refused.
@@ -53,10 +74,10 @@ Hevy then ignores the older "notes" field, which holds a single note.
 "notes". When a file has both and their text differs, the command stops and sends
 nothing.
 
-Examples:
-  hevycli workout create --file workout.json          # Create from JSON file
-  hevycli workout create --file - < workout.json      # Read standard input
-  hevycli workout create --file workout.json -o json  # Output as JSON`,
+The Hevy API takes 1,000 workouts in 24 hours, and cannot delete one.`,
+	Example: `  hevycli workout create --file workout.json            # Create from a JSON file
+  hevycli workout create --file workout.json --private  # Make it private
+  hevycli workout create --file - < workout.json        # Read standard input`,
 	RunE: runCreate,
 }
 

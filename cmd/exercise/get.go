@@ -14,11 +14,9 @@ import (
 var getCmd = &cobra.Command{
 	Use:   "get <exercise-id>",
 	Short: "Get exercise template details",
-	Long: `Get detailed information about a specific exercise template.
-
-Examples:
-  hevycli exercise get ABC123       # Get exercise by ID
-  hevycli exercise get ABC123 -o json  # Output as JSON`,
+	Long:  `Get detailed information about a specific exercise template.`,
+	Example: `  hevycli exercise get 05293BCA          # Get exercise by ID
+  hevycli exercise get 05293BCA -o json  # As JSON`,
 	Args: cmdutil.RequireArgs(1, "<exercise-id>"),
 	RunE: runGet,
 }

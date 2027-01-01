@@ -31,6 +31,27 @@ The JSON file should contain the updated workout data in the following format:
   }
 }
 
+Fields:
+  title                     text, required
+  description               text
+  start_time                time such as 2024-01-15T09:00:00Z, required
+  end_time                  as start_time, required
+  is_private                true or false, required
+  exercises                 list, required ([] for none); each exercise has:
+    exercise_template_id    ID from "hevycli exercise search <query>"; required
+    superset_id             whole number, the same for all exercises of a superset
+    notes                   text; Hevy ignores it when pinned_notes is there
+    pinned_notes            list of notes, which replaces all notes of the exercise:
+      content               text of 1 to 10,000 characters
+    sets                    list, required; each set has:
+      type                  normal, warmup, failure or dropset; required
+      weight_kg             kilograms, whatever the units setting
+      reps                  whole number
+      distance_meters       whole number
+      duration_seconds      whole number
+      custom_metric         number of floors or steps
+      rpe                   6, 7, 7.5, 8, 8.5, 9, 9.5 or 10
+
 "is_private" is required. The Hevy API makes a workout public when it is
 omitted, and "workout get" does not return it, so set it explicitly.
 
@@ -47,10 +68,11 @@ list removes the exercise's notes.
 "notes". When a file has both and their text differs, the update stops and sends
 nothing.
 
-Examples:
-  hevycli workout update <id> --file workout.json          # Update from JSON file
-  hevycli workout update <id> --file - < workout.json      # Read standard input
-  hevycli workout update <id> --file workout.json -o json  # Output as JSON`,
+The update replaces the whole workout, so start from what "workout get" prints: every
+exercise and set that should stay must be in the file. Its id, index and other fields that
+are not above are ignored.`,
+	Example: `  hevycli workout update <workout-id> --file workout.json      # Update from a JSON file
+  hevycli workout update <workout-id> --file - < workout.json  # Read standard input`,
 	Args: cmdutil.RequireArgs(1, "<workout-id>"),
 	RunE: runUpdate,
 }

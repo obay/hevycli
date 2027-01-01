@@ -25,19 +25,6 @@ var createCmd = &cobra.Command{
 
 You can create from a JSON file or using command-line flags.
 
-Exercise Types:
-  weight_reps, reps_only, bodyweight_reps, bodyweight_assisted_reps,
-  duration, weight_duration, distance_duration, short_distance_weight
-
-Muscle Groups:
-  chest, shoulders, biceps, triceps, forearms, lats, upper_back, traps,
-  lower_back, abdominals, quadriceps, hamstrings, glutes, calves,
-  abductors, adductors, cardio, neck, full_body, other
-
-Equipment:
-  none, barbell, dumbbell, kettlebell, machine, plate,
-  resistance_band, suspension, other
-
 JSON file format:
 {
   "exercise": {
@@ -49,11 +36,26 @@ JSON file format:
   }
 }
 
-Examples:
-  hevycli exercise create --file exercise.json
-  hevycli exercise create --file - < exercise.json   # Read standard input
-  hevycli exercise create --title "Cable Fly" --type weight_reps --muscle chest --equipment machine
-  hevycli exercise create --title "Plank" --type duration --muscle abdominals --equipment none`,
+Fields:
+  title                     text, required
+  exercise_type             weight_reps, reps_only, bodyweight_reps,
+                            bodyweight_assisted_reps, duration, weight_duration,
+                            distance_duration or short_distance_weight; required
+  muscle_group              chest, shoulders, biceps, triceps, forearms, lats,
+                            upper_back, traps, lower_back, abdominals, quadriceps,
+                            hamstrings, glutes, calves, abductors, adductors, cardio,
+                            neck, full_body or other; required
+  equipment_category        none, barbell, dumbbell, kettlebell, machine, plate,
+                            resistance_band, suspension or other; required
+  other_muscles             list of further muscle groups
+
+--title, --type, --muscle and --equipment take the same values, and override the file.
+
+Search first with "hevycli exercise search <query>": the Hevy API cannot delete an
+exercise. A free account can have 7 custom exercises.`,
+	Example: `  hevycli exercise create --title "Cable Fly" --muscle chest --equipment machine
+  hevycli exercise create --file exercise.json                                    # Create from a JSON file
+  hevycli exercise create --file - < exercise.json                                # Read standard input`,
 	RunE: runExerciseCreate,
 }
 

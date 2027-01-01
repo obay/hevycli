@@ -10,16 +10,11 @@ import (
 var Cmd = &cobra.Command{
 	Use:   "workout",
 	Short: "Manage workouts",
-	Long: `View and manage your Hevy workouts.
-
-Examples:
-  hevycli workout list              # First page of workouts
-  hevycli workout list --all        # Every workout
-  hevycli workout get <id>          # Get workout details
-  hevycli workout count             # Get total workout count
-  hevycli workout create --file w.json  # Create from JSON
-  hevycli workout update <id> --file w.json  # Update workout
-  hevycli workout events --since 2024-01-01  # Get change events`,
+	Long:  `View and manage your Hevy workouts.`,
+	Example: `  hevycli workout list                          # First page of workouts, newest first
+  hevycli workout get <workout-id>              # Get workout details
+  hevycli workout create --file <workout.json>  # Create from a JSON file
+  hevycli workout events --since 2024-01-01     # Changes since a date`,
 }
 
 func init() {

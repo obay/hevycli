@@ -22,6 +22,9 @@ By default, sensitive values like the API key are masked.
 Use --show-secrets to reveal them.
 
 The output is YAML, or JSON with --output json.`,
+	Example: `  hevycli config show                         # As YAML, with the API key masked
+  hevycli config show -o json                 # As JSON
+  hevycli config show --config <config.yaml>  # Of another config file`,
 	RunE: runShow,
 }
 
