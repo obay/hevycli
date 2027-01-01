@@ -30,6 +30,14 @@ func TestOutputThatCannotBeWritten(t *testing.T) {
 		"folder create":   "the folder was saved in Hevy, do not send it again",
 		"config set":      "the setting was saved",
 	}
+	reads := map[string]string{ // the next step, which must not send the record again
+		"workout create":  "hevycli workout get x1",
+		"workout update":  "hevycli workout get x1",
+		"routine create":  "hevycli routine get x1",
+		"routine update":  "hevycli routine get x1",
+		"exercise create": "hevycli exercise get 123",
+		"folder create":   "hevycli folder get 9007199254740991",
+	}
 	check := func(name, want string, c *cli, args ...string) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -41,6 +49,19 @@ func TestOutputThatCannotBeWritten(t *testing.T) {
 			assert.Contains(t, res.stderr, "the output could not be written: ")
 			assert.Contains(t, res.stderr, want)
 			assert.Equal(t, 1, strings.Count(res.stderr, "could not be written"), res.stderr)
+
+			if len(args) < 2 || reads[args[0]+" "+args[1]] == "" {
+				return
+			}
+			read := reads[args[0]+" "+args[1]]
+			switch format := args[len(args)-1]; format {
+			case "table":
+				assert.Equal(t, []string{read + " -o table"}, nextLines(res.stderr))
+			case "json":
+				assert.Equal(t, []string{read + " -o json"}, helpOf(t, res.stderr))
+			case "axi":
+				assert.Contains(t, res.stderr, "\nhelp[1]: "+read+" -o axi\n")
+			}
 		})
 	}
 	for _, command := range allCommands(rootCmd) {
