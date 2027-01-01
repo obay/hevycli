@@ -509,5 +509,6 @@ func TestAXIIsSwitchedOff(t *testing.T) {
 			require.Equal(t, 0, res.exitCode, command)
 			assert.NotRegexp(t, `(?i)toon|\baxi\b|end_of`, res.stdout, command)
 		}
+		assert.NotRegexp(t, `(?i)toon|\baxi\b|end_of`, newRun(t).start("--json-help").stdout)
 	})
 }
