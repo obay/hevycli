@@ -80,7 +80,7 @@ func TestEarlyErrorsUseConfiguredFormat(t *testing.T) {
 		c.env = []string{"HEVYCLI_OUTPUT_FORMAT=json"}
 		res := c.run("workout", "get", "-o", "table")
 		assert.Equal(t, 1, res.exitCode)
-		assert.Equal(t, "Error: "+wantErr+"\n", res.stderr)
+		assert.Equal(t, "Error: "+wantErr+"\n", res.errorText())
 	})
 }
 
@@ -93,7 +93,7 @@ func TestEarlyErrorsStayTextWithoutOutputFlag(t *testing.T) {
 		t.Run(args, func(t *testing.T) {
 			res := newCLI(t, defaultURL).run(strings.Fields(args)...)
 			assert.Equal(t, 1, res.exitCode)
-			assert.Equal(t, "Error: too many arguments provided\n", res.stderr)
+			assert.Equal(t, "Error: too many arguments provided\n", res.errorText())
 		})
 	}
 }

@@ -97,9 +97,9 @@ func (o listOptions) validate() error {
 // fetchRoutines fetches routines according to opts: every routine with all,
 // every routine of one folder with folderSet, otherwise one page. The result
 // is never nil, so it encodes as [] in JSON.
-func fetchRoutines(client *api.Client, opts listOptions) ([]api.Routine, error) {
-	var routines []api.Routine
-	var err error
+//
+// pageCount is the number of pages that one page is of, and otherwise 0.
+func fetchRoutines(client *api.Client, opts listOptions) (routines []api.Routine, pageCount int, err error) {
 	switch {
 	case opts.folderSet:
 		routines, err = fetchAllRoutines(client)
@@ -111,15 +111,16 @@ func fetchRoutines(client *api.Client, opts listOptions) ([]api.Routine, error) 
 		resp, err = client.GetRoutines(opts.page, opts.limit)
 		if resp != nil {
 			routines = resp.Routines
+			pageCount = resp.PageCount
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if routines == nil {
 		routines = []api.Routine{}
 	}
-	return routines, nil
+	return routines, pageCount, nil
 }
 
 // fetchAllRoutines pages through GET /routines until the last page.
@@ -157,17 +158,18 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	printer := cmdutil.NewPrinter(cmd, cfg)
 
-	allRoutines, err := fetchRoutines(client, opts)
+	allRoutines, pageCount, err := fetchRoutines(client, opts)
 	if err != nil {
 		return fmt.Errorf("failed to fetch routines: %w", err)
 	}
 
+	steps := listSteps(cmd, opts, len(allRoutines), pageCount)
 	if printer.Structured() {
 		result := map[string]interface{}{
 			"routines": allRoutines,
 			"count":    len(allRoutines),
 		}
-		return printer.Print(result)
+		return printer.PrintWithNext(result, steps)
 	}
 
 	out, err := printer.Formatter.Format(routineTable(allRoutines, cfg))
@@ -180,6 +182,7 @@ func runList(cmd *cobra.Command, args []string) error {
 		output.Printf("\nShowing %d routine(s)\n", len(allRoutines))
 	}
 
+	printer.NextAfterList(steps)
 	return nil
 }
 
@@ -217,4 +220,18 @@ func filterByFolder(routines []api.Routine, id int) []api.Routine {
 		}
 	}
 	return filtered
+}
+
+// listSteps returns the next commands after a list of count routines.
+func listSteps(cmd *cobra.Command, opts listOptions, count, pageCount int) []string {
+	switch {
+	case count > 0:
+		return append([]string{cmdutil.Step(cmd, "routine get", []string{"<routine-id>"})},
+			cmdutil.NextPage(cmd, "routine list", opts.page, pageCount, cmdutil.Given(cmd, "limit")...)...)
+	case opts.folderSet:
+		return []string{cmdutil.Step(cmd, "routine list", nil), cmdutil.Step(cmd, "folder list", nil)}
+	case opts.page > 1:
+		return []string{cmdutil.Step(cmd, "routine list", nil)}
+	}
+	return []string{cmdutil.Step(cmd, "routine create", nil, "--file <routine.json>")}
 }

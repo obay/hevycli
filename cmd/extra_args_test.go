@@ -45,7 +45,7 @@ func TestExtraArgumentIsAnError(t *testing.T) {
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
 			assert.Equal(t, `Error: unexpected argument "2026-12-01": "hevycli `+path+
-				`" takes no arguments`+"\n", res.stderr)
+				`" takes no arguments`+"\n", res.errorText())
 			assert.Empty(t, server.requestKeys(), "nothing may reach the API")
 			after, err := os.ReadFile(c.defaultConfig())
 			require.NoError(t, err)

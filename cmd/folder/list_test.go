@@ -92,7 +92,7 @@ func TestFetchFolders(t *testing.T) {
 		defer srv.Close()
 
 		client := api.NewClient("k", api.WithBaseURL(srv.URL))
-		got, err := fetchFolders(client, listOptions{all: true})
+		got, _, err := fetchFolders(client, listOptions{all: true})
 		require.NoError(t, err)
 		require.Len(t, got, 2)
 		assert.Equal(t, 2, got[1].ID)
@@ -109,7 +109,7 @@ func TestFetchFolders(t *testing.T) {
 		defer srv.Close()
 
 		client := api.NewClient("k", api.WithBaseURL(srv.URL))
-		got, err := fetchFolders(client, listOptions{page: 2, limit: 3})
+		got, _, err := fetchFolders(client, listOptions{page: 2, limit: 3})
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Contains(t, query, "page=2")
@@ -125,7 +125,7 @@ func TestFetchFolders(t *testing.T) {
 
 		client := api.NewClient("k", api.WithBaseURL(srv.URL))
 		for _, all := range []bool{true, false} {
-			got, err := fetchFolders(client, listOptions{all: all, page: 1, limit: 10})
+			got, _, err := fetchFolders(client, listOptions{all: all, page: 1, limit: 10})
 			require.NoError(t, err)
 			assert.NotNil(t, got)
 			assert.Empty(t, got)
@@ -141,7 +141,7 @@ func TestFetchFoldersErrors(t *testing.T) {
 	client := api.NewClient("k", api.WithBaseURL(srv.URL))
 
 	for _, opts := range []listOptions{{all: true}, {page: 1, limit: 10}} {
-		got, err := fetchFolders(client, opts)
+		got, _, err := fetchFolders(client, opts)
 		require.Error(t, err)
 		assert.Nil(t, got)
 	}
@@ -155,7 +155,7 @@ func TestFetchFoldersOutOfRangePage(t *testing.T) {
 	defer srv.Close()
 	client := api.NewClient("k", api.WithBaseURL(srv.URL))
 
-	got, err := fetchFolders(client, listOptions{page: 5, limit: 10})
+	got, _, err := fetchFolders(client, listOptions{page: 5, limit: 10})
 	require.NoError(t, err)
 	assert.NotNil(t, got)
 	assert.Empty(t, got)

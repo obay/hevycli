@@ -408,8 +408,8 @@ Global Flags:
   --config string    Config file (default: ~/.hevycli/config.yaml)
   --output string    Output format: json, table, plain (default: table)
   --no-color         Disable colored output
-  --quiet            Suppress non-essential output
-  --verbose          Enable verbose/debug output
+  --quiet            Leave out count lines, progress and next commands
+  --verbose          Show times in full, and the build details in version
   --help             Show help for command
 
 On hevycli itself, without a command:
@@ -626,11 +626,15 @@ hevycli workout list --limit 1 --output json
         }
       ]
     }
+  ],
+  "help": [
+    "hevycli workout get <workout-id> -o json",
+    "hevycli workout list --limit 1 --page 2 -o json"
   ]
 }
 ```
 
-`count` is the number of workouts in this output, not in the account. Optional fields without a value, such as the RPE of the first set, are left out.
+`help` holds the commands that can follow. Lists, creates and errors have it, and `--quiet` leaves it out, except of errors. `count` is the number of workouts in this output, not in the account. Optional fields without a value, such as the RPE of the first set, are left out.
 
 ### 7.3 Plain Text Format (Minimal, Scriptable)
 
@@ -736,7 +740,8 @@ Errors go to stderr. This is what `hevycli workout list --output json` prints wh
     "message": "failed to fetch workouts: The provided API key is invalid or expired",
     "details": "Please verify your API key at https://hevy.com/settings?developer",
     "timestamp": "2024-12-17T10:00:00Z"
-  }
+  },
+  "help": ["hevycli config set api-key <key> -o json"]
 }
 ```
 

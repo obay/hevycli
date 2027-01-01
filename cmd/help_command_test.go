@@ -26,7 +26,7 @@ func TestHelpRejectsUnknownCommand(t *testing.T) {
 			res := c.run(strings.Fields(tt.args)...)
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
-			assert.Equal(t, "Error: "+tt.wantErr+"\n", res.stderr)
+			assert.Equal(t, "Error: "+tt.wantErr+"\n", res.errorText())
 
 			assertJSONError(t, c.run(strings.Fields(tt.args+" -o json")...), tt.wantErr)
 		})

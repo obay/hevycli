@@ -32,7 +32,7 @@ func TestMissingConfigFlagFileIsAnError(t *testing.T) {
 
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
-			assert.Equal(t, "Error: failed to load config: the --config file does not exist: "+typo+"\n", res.stderr)
+			assert.Equal(t, "Error: failed to load config: the --config file does not exist: "+typo+"\n", res.errorText())
 			assert.Empty(t, server.requestKeys(), "a request was sent")
 			assert.NoFileExists(t, typo)
 		})

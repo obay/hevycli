@@ -1,7 +1,6 @@
 package output
 
 import (
-	"encoding/json"
 	"fmt"
 
 	"github.com/obay/hevycli/internal/toon"
@@ -13,7 +12,7 @@ type AXIFormatter struct{}
 
 // Format converts data to TOON.
 func (AXIFormatter) Format(data interface{}) (string, error) {
-	text, err := json.Marshal(data)
+	text, err := marshal(data)
 	if err != nil {
 		return "", err
 	}
@@ -25,8 +24,8 @@ func (AXIFormatter) Format(data interface{}) (string, error) {
 
 // FormatError formats an error with the fields that it has in JSON. They are texts, and
 // every text fits TOON.
-func (f AXIFormatter) FormatError(err error) string {
-	text, _ := f.Format(newErrorResponse(err))
+func (f AXIFormatter) FormatError(err error, help ...string) string {
+	text, _ := f.Format(WithHelp{newErrorResponse(err), help})
 	return text
 }
 

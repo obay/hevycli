@@ -434,7 +434,7 @@ func TestHumanViewOfRecords(t *testing.T) {
 				c := newCLI(t, newFakeAPI(t, respond(run.status, run.reply)).URL)
 				c.env = []string{"TZ=" + humanZone}
 				args := run.arguments(t, command)
-				asJSON := c.start(append(args, "-o", "json")...)
+				asJSON := c.start(append(args, "-o", "json", "--quiet")...) // without the next commands
 				require.Zero(t, asJSON.exitCode, asJSON.stderr)
 
 				for _, verbose := range []bool{false, true} {
@@ -444,7 +444,9 @@ func TestHumanViewOfRecords(t *testing.T) {
 
 					require.Zero(t, res.exitCode, res.stderr)
 					assert.Empty(t, res.stderr)
-					compareRecord(t, command, asJSON.stdout, dropMissing(res.stdout), verbose)
+					view, _, hasNext := strings.Cut(res.stdout, "\nNext:\n")
+					assert.Equal(t, strings.HasSuffix(command, "create"), hasNext)
+					compareRecord(t, command, asJSON.stdout, dropMissing(view), verbose)
 				}
 			})
 		}

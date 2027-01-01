@@ -25,6 +25,9 @@ type Printer struct {
 	Config *config.Config
 	// Verbose is --verbose. In the view for people it shows times in full.
 	Verbose bool
+	// quiet is --quiet: it leaves out the next commands.
+	quiet bool
+	cmd   *cobra.Command
 	// Formatter lays out tables, for the view for people and for plain.
 	Formatter output.Formatter
 }
@@ -38,11 +41,14 @@ func NewPrinter(cmd *cobra.Command, cfg *config.Config) Printer {
 	}
 	color := useColor(cmd, cfg)
 	verbose, _ := cmd.Flags().GetBool("verbose")
+	quiet, _ := cmd.Flags().GetBool("quiet")
 	return Printer{
 		Format:  format,
 		Color:   color,
 		Config:  cfg,
 		Verbose: verbose,
+		quiet:   quiet,
+		cmd:     cmd,
 		Formatter: output.NewFormatter(output.Options{
 			Format:  format,
 			NoColor: !color,
@@ -73,6 +79,29 @@ func (p Printer) Print(result any) error {
 	return p.print(result, "")
 }
 
+// PrintWithNext prints a result as JSON or axi that ends with the next commands to run.
+func (p Printer) PrintWithNext(result any, steps []string) error {
+	if p.quiet {
+		steps = nil
+	}
+	return p.Print(output.WithHelp{Result: result, Help: steps})
+}
+
+// Next ends the view for people with the next commands to run.
+func (p Printer) Next(steps []string) {
+	if p.Human() && !p.quiet {
+		output.Printf("%s", output.NextSteps(steps))
+	}
+}
+
+// NextAfterList is Next for a list. Scripts read the rows of a list line by line, so its
+// view changes only once, when axi is switched on.
+func (p Printer) NextAfterList(steps []string) {
+	if toon.On {
+		p.Next(steps)
+	}
+}
+
 // PrintRecord prints a workout or routine that a user may edit and send back. In axi it
 // ends with the end mark that a TOON file needs.
 func (p Printer) PrintRecord(kind string, record any) error {
@@ -83,16 +112,18 @@ func (p Printer) PrintRecord(kind string, record any) error {
 }
 
 // PrintSaved prints the record that Hevy has just saved. If the record does not fit the
-// format, the error says that it is saved: whoever sends it again has it twice.
-func (p Printer) PrintSaved(kind, id string, record any) error {
-	err := p.Print(record)
+// format, the error says that it is saved: whoever sends it again has it twice. steps are
+// the next commands to run.
+func (p Printer) PrintSaved(kind, id string, record any, steps ...string) error {
+	err := p.PrintWithNext(record, steps)
 	if failed := p.Saved(kind, id); failed != nil {
 		return failed
 	}
 	var notTOON *output.NotTOONError
 	if errors.As(err, &notTOON) {
-		return fmt.Errorf("the %s was saved in Hevy, do not send it again. It cannot be printed with -o axi: %w. To read it, run: hevycli %s get %s -o json",
-			kind, notTOON.Reason, kind, id)
+		_ = p.cmd.Flags().Set("output", string(output.FormatJSON)) // for the next command
+		return WithNext(fmt.Errorf("the %s was saved in Hevy, do not send it again. It cannot be printed with -o axi: %w. To read it, run: hevycli %s get %s -o json",
+			kind, notTOON.Reason, kind, id), Step(p.cmd, kind+" get", []string{Quote(id)}))
 	}
 	return err
 }
@@ -100,7 +131,8 @@ func (p Printer) PrintSaved(kind, id string, record any) error {
 // Saved returns an error if the output could not be written after Hevy saved a record.
 func (p Printer) Saved(kind, id string) error {
 	if err := output.WriteError(); err != nil {
-		return fmt.Errorf("the %s was saved in Hevy, do not send it again. %w. To read it, run: hevycli %s get %s", kind, err, kind, id)
+		return WithNext(fmt.Errorf("the %s was saved in Hevy, do not send it again. %w. To read it, run: hevycli %s get %s", kind, err, kind, id),
+			Step(p.cmd, kind+" get", []string{Quote(id)}))
 	}
 	return nil
 }

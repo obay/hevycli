@@ -135,8 +135,9 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create exercise: %w", err)
 	}
 
+	steps := []string{cmdutil.Step(cmd, "exercise list", nil, "--custom")}
 	if printer.Structured() {
-		return printer.PrintSaved("exercise", exercise.ID, exercise)
+		return printer.PrintSaved("exercise", exercise.ID, exercise, steps...)
 	}
 
 	output.Println("Custom exercise created successfully!")
@@ -148,6 +149,7 @@ func runExerciseCreate(cmd *cobra.Command, args []string) error {
 	printer.PrintText("Secondary Muscles", strings.Join(exercise.SecondaryMuscleGroups, ", "))
 	printer.PrintText("Custom", yesNo(exercise.IsCustom))
 
+	printer.Next(steps)
 	return printer.Saved("exercise", exercise.ID)
 }
 

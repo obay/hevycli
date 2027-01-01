@@ -21,7 +21,7 @@ func TestExerciseSearchRejectsALimitBelowOne(t *testing.T) {
 
 			assert.Equal(t, api.ExitGeneralError, res.exitCode)
 			assert.Empty(t, res.stdout)
-			assert.Equal(t, "Error: invalid --limit "+limit+": must be a positive integer\n", res.stderr)
+			assert.Equal(t, "Error: invalid --limit "+limit+": must be a positive integer\n", res.errorText())
 			assert.Empty(t, server.requestKeys(), "requests sent")
 		})
 	}

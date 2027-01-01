@@ -12,6 +12,12 @@ func (e *pageCountError) Error() string {
 	return fmt.Sprintf("page %d reported %d pages, but page 1 reported %d", e.page, e.got, e.want)
 }
 
+// PagesChanged reports whether err says that the page count changed on both tries.
+func PagesChanged(err error) bool {
+	var changed *pageCountError
+	return errors.As(err, &changed)
+}
+
 // FetchAllPages calls fetch for page 1, 2, ... until the last page or until
 // stop returns true for a page. It returns the items in API order.
 //

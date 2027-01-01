@@ -1,6 +1,7 @@
 package output
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"strings"
@@ -23,41 +24,31 @@ func NewJSONFormatter(opts Options) *JSONFormatter {
 
 // Format converts data to JSON format
 func (f *JSONFormatter) Format(data interface{}) (string, error) {
-	var b []byte
-	var err error
-
-	if f.indent {
-		b, err = json.MarshalIndent(data, "", "  ")
-	} else {
-		b, err = json.Marshal(data)
+	b, err := marshal(data)
+	if err != nil || !f.indent {
+		return string(b), err
 	}
-
-	if err != nil {
+	var indented bytes.Buffer
+	if err := json.Indent(&indented, b, "", "  "); err != nil {
 		return "", err
 	}
-	return string(b), nil
+	return indented.String(), nil
 }
 
 // FormatError formats an error as JSON
-func (f *JSONFormatter) FormatError(err error) string {
-	b, _ := json.MarshalIndent(newErrorResponse(err), "", "  ")
-	return string(b)
+func (f *JSONFormatter) FormatError(err error, help ...string) string {
+	text, _ := f.Format(WithHelp{newErrorResponse(err), help})
+	return text
 }
 
 // newErrorResponse returns the fields of err that JSON and axi show.
 func newErrorResponse(err error) ErrorResponse {
 	errObj := ErrorResponse{
 		Error: ErrorDetail{
-			Code:      "GENERAL_ERROR", // unless err has its own
+			Code:      ErrorCode(err),
 			Message:   err.Error(),
 			Timestamp: time.Now().UTC().Format(time.RFC3339),
 		},
-	}
-
-	// Commands wrap errors that have a code with %w, so search the whole chain for a code.
-	var coder interface{ Code() string }
-	if errors.As(err, &coder) {
-		errObj.Error.Code = coder.Code()
 	}
 
 	// The text of such an error also holds its code and details. Keep only its
@@ -73,6 +64,16 @@ func newErrorResponse(err error) ErrorResponse {
 	}
 
 	return errObj
+}
+
+// ErrorCode returns the code of err. Commands wrap errors that have one with %w, so this
+// searches the whole chain.
+func ErrorCode(err error) string {
+	var coder interface{ Code() string }
+	if errors.As(err, &coder) {
+		return coder.Code()
+	}
+	return "GENERAL_ERROR"
 }
 
 // ErrorResponse represents an error in JSON and axi

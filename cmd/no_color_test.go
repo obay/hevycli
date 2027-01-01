@@ -21,7 +21,7 @@ func TestColorCanBeTurnedOff(t *testing.T) {
 				args := run.arguments(t, command)
 				start := func(flag, variable string) string {
 					c.env = []string{cliColorEnv + "=1", "CLICOLOR_FORCE=1", "TERM=xterm-256color", "NO_COLOR=", variable}
-					res := c.start(append(args, flag)...)
+					res := c.start(append(args, strings.Fields(flag)...)...)
 					return res.stdout + res.stderr
 				}
 
@@ -31,12 +31,12 @@ func TestColorCanBeTurnedOff(t *testing.T) {
 					assert.Contains(t, colored, "\x1b")
 				}
 				text := regexp.MustCompile(`\x1b\[[0-9;]*m`).ReplaceAllString(colored, "")
-				assert.Equal(t, text, start("--no-color", "HEVYCLI_COLOR=true"))
+				assert.Equal(t, text, start("-o=table --no-color", "HEVYCLI_COLOR=true"))
 				assert.Equal(t, text, start("-o=table", "HEVYCLI_NO_COLOR=1"))
 				assert.Equal(t, text, start("-o=table", "NO_COLOR=1"))
 				// With the setting, the cells of a table have no space around them either, as always.
 				assert.NotContains(t, start("-o=table", "HEVYCLI_COLOR=false"), "\x1b")
-				assert.Equal(t, strings.Contains(colored, "\x1b"), strings.Contains(start("--no-color=false", "HEVYCLI_COLOR=false"), "\x1b"))
+				assert.Equal(t, strings.Contains(colored, "\x1b"), strings.Contains(start("-o=table --no-color=false", "HEVYCLI_COLOR=false"), "\x1b"))
 			})
 		}
 	}
