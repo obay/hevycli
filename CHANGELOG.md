@@ -2,22 +2,52 @@
 
 Changes that people and scripts using hevycli need to know about, by version and release date (UTC). The generated list of commits for each release is on the [Releases](https://github.com/obay/hevycli/releases) page.
 
-## Unreleased
+## v0.5.1 - 2027-01-01
 
-### Changes scripts may notice
+**Update, and check what you sent with an older version.** v0.5.0 and earlier could send a workout, routine or exercise with parts missing and report success. An update could so remove every exercise of a routine or workout. This version sends nothing when the file is not complete, and the error says what to correct.
 
-- **A workout or routine file without the outer key is now sent, not dropped.** `create` and `update` read a record as `get` prints it with `-o json`, so it can be edited and sent straight back. Before, `routine create`, `routine update` and `workout create` with `--title` dropped everything in such a file, also when it was the unchanged output of `get`: Hevy got the new title without any exercises, and the command reported success. `routine update` could so remove every exercise of a routine. Without `--title`, and in `workout update`, such a file was an error. **What to check:** if you gave one of these three commands a file without the outer key `"workout"` or `"routine"`, together with `--title`, look at that routine or workout in Hevy. **What the file needs:** without the outer key, a workout must have `start_time` and `end_time` and cannot have `folder_id`; a routine cannot have `start_time`, `end_time`, `routine_id`, `description` or `is_private`. `workout update` also needs `is_private`, which Hevy does not return. A file with the outer key works as before, and `exercise create` still needs the outer key `"exercise"`.
-- **`create` and `update` for workouts and routines stop when the file holds no workout or routine.** They send nothing, and end with exit code 1 and `INVALID_INPUT`. The error says how to correct the file. This concerns a file that has neither the outer key `"workout"` or `"routine"` nor a title or exercises of its own, a file where the key is `null` or empty, and a workout file given to a routine command, or the other way round. An empty file and a list instead of a record were errors before too, and now get the same advice. Before, `routine create`, `routine update` and `workout create` accepted such a file when `--title` was given: its content was not sent, Hevy got the new title without any exercises, and the command reported success. **What to check:** if you used `--title` with such a file, look at that routine or workout in Hevy. A file with the outer key works as before.
-- **`exercise create --file` stops when the file holds no exercise, or one without a type, muscle or equipment.** It sends nothing, and ends with exit code 1 and `INVALID_INPUT`. The exercise must be inside the outer key `"exercise"`; for a file without that key, with another one, with nothing in it, or with a list instead of an exercise, the error shows how to correct it. When `exercise_type`, `muscle_group` or `equipment_category` is missing or empty, the error names it and the flag that can give it: `--type`, `--muscle` or `--equipment`. The defaults of these flags are not used for a file. Before, the command sent an exercise with these fields empty and reported success; with `--title`, it did so even when nothing was read from the file. **What to check:** if you created an exercise from such a file, look at it in Hevy. The API cannot delete a custom exercise. A complete file works as before.
-- **`create` and `update` for workouts and routines stop when the record in the file is not complete.** They send nothing, and end with exit code 1 and `INVALID_INPUT`. This concerns a workout or routine without `exercises`, an exercise without `exercise_template_id` or `sets`, and a set without `type`. A field that is `null` or misspelled counts as missing, and so does an empty ID or type. The error names the field and where it is, such as `exercise 2 has no "sets"`. `--title`, `--folder` and `--private` do not change this. Before, hevycli sent `null` or an empty value and reported success, and an update could remove every exercise. **What to change:** if a script leaves out `exercises` or `sets` on purpose, write the empty list: `"exercises": []`. **What to check:** if you sent such a file, look at that workout or routine in Hevy. What `get` prints works as it is; `workout update` also needs `is_private`, as before.
-- **`exercise create` stops when `--type`, `--muscle` or `--equipment` is empty, also without a file.** `--type "$UNSET"`, with the variable not set, sends nothing, ends with exit code 1 and `INVALID_INPUT`, and the error names the flag. Before, the command sent the exercise with that field empty and reported success. A flag that is left out works as before. **What to check:** if a script may have done this, look at the exercise in Hevy. The API cannot delete it.
-- **`exercise create` stops when `--file` is empty.** `--file "$UNSET"`, with the variable not set, sends nothing and ends with exit code 1 and `INVALID_INPUT`. Before, the command ignored it, created the exercise from the other flags and reported success. **What to check:** if a script may have done this, look at the exercise in Hevy. The API cannot delete it.
-- **`--file -` reads standard input,** in every command that takes a file. A file that is really named `-` has to be given as `./-`.
-- **`get`, `create` and `update` show every field in the table view.** That is the default output. Before, much of a record was only in JSON. Now a workout or routine also shows the time it ended, was created and updated, the routine it came from, the rest time, superset and template ID of each exercise, its separate notes, and distance, duration, rep range and custom metric of each set. `create` and `update` show the saved record with its exercises. A line or column that only some records have is left out when there is no value. **What stays:** the lines and columns from before have their labels and their order, new columns follow on the right, and `-o plain` and JSON are unchanged. **What to check:** a script that expects a fixed number of lines or columns.
-- **The table view of `get`, `create` and `update` shows weights and RPE exactly as Hevy has them.** A weight of 62.25 kg is shown as `62.25 kg`; before, it was `62.2 kg`. `stats progress` shows its values exactly as in JSON, and also has its analysis when there is only one day. `stats records` does not change: it still rounds weights to one decimal, in every format. Weights in pounds are still rounded to one decimal, and so is `-o plain`.
+**Who should check what in Hevy:**
+
+- **You used `routine create`, `routine update` or `workout create` with `--title` and a file without the outer key `"routine"` or `"workout"`,** such as the output of `get`. Everything in the file was dropped and only the title was sent, for `workout create` with empty times. The same happened with a file of the other kind, or with nothing in it but `{}`. Look whether that routine or workout has its exercises.
+- **You used `create` or `update` for a workout or routine with a file in which a name was missing or misspelled:** `exercises`, `exercise_template_id`, `sets`, or the `type` of a set. hevycli sent `null` or an empty value in its place. Look whether that routine or workout has all its exercises and sets.
+- **You used `exercise create`** with a file without the outer key `"exercise"` and with `--title`, with a file without a type, muscle or equipment, or with an empty `--type`, `--equipment` or `--file`, such as from a variable that was not set. Look at the title, type, muscle and equipment of that exercise. The API cannot delete a custom exercise.
+
+Scripts may notice three more things: some files are now an error, the default output of `get`, `create` and `update` has more lines and columns, and a command whose output cannot be written now fails. The fields of JSON output and the lines of `-o plain` are unchanged.
+
+### Files that are not complete are refused
+
+Each of these sends nothing, and ends with exit code 1 and `INVALID_INPUT`. A complete file with its outer key works as before.
+
+- **A workout or routine file must hold a complete record.** It needs `exercises`, each exercise needs `exercise_template_id` and `sets`, and each set needs `type`. A field that is `null` counts as missing, and so does an empty ID or type. The error names the field and where it is, such as `exercise 2 has no "sets"`. **What to change:** if a script leaves out `exercises` or `sets` on purpose, write the empty list: `"exercises": []`.
+- **A workout or routine command stops when the file holds no workout or routine,** or one of the other kind, also with `--title`. The error shows what the file should look like, now also for an empty file or a list, which were errors before.
+- **`exercise create --file` needs the outer key `"exercise"`, and a type, muscle and equipment.** When `exercise_type`, `muscle_group` or `equipment_category` is missing or empty, the error names it and the flag that can give it: `--type`, `--muscle` or `--equipment`. The defaults of these flags are not used for a file.
+- **`exercise create` stops when `--type`, `--equipment` or `--file` is given but empty.** A flag that is left out works as before. An empty `--muscle` without a file was an error before.
+
+**Still not refused:** a workout file with the outer key `"workout"` but without `start_time` or `end_time` is sent with empty times. Check that both are in the file.
+
+### An edited record can be sent straight back
+
+- **`create` and `update` for workouts and routines read a record as `get` prints it with `-o json`,** without the outer key. Before, such a file was an error, or with `--title` its content was dropped.
+  - A workout without the outer key needs `start_time` and `end_time`, and cannot have `folder_id`. A routine without it cannot have `start_time`, `end_time`, `routine_id`, `description` or `is_private`. This is how hevycli tells the two apart.
+  - `workout update` also needs `is_private` in the file, as before, because Hevy does not return it.
+  - A distance with decimals, such as `100.5`, is still an error, although `get` can print one.
+- **`--file -` reads standard input,** in every command that takes a file. **What to change:** a file that is really named `-` has to be given as `./-`.
+
+### The default output shows the whole record
+
+- **`get`, `create` and `update` show every field in the table view,** which is the default output. Before, much of a record was only in JSON.
+  - A workout or routine now also shows the routine it came from, when a workout ended, when it was created and updated, and for each exercise the template ID, superset, rest time and separate notes. Sets also have distance, duration, rep range and custom metric.
+  - `create` and `update` show the saved record with its exercises and sets.
+  - A new line or column without any value is left out. Those from before keep their labels and their order; new lines can stand between them, and new columns follow on the right.
+  - **What to change:** a script that expects a fixed number of lines or columns should read JSON output.
+- **Weights in kilograms and RPE are exact in the table view of `get`, `create` and `update`.** 62.25 kg is shown as `62.25 kg`; before, it was `62.2 kg`. Weights in pounds are still rounded to one decimal.
+- **`stats progress` shows exact values in the table view,** and its analysis also when there is only one day. `stats records` still rounds weights to one decimal, in every format.
 - **`--verbose` shows full times in the table view of `get`, `create` and `update`:** to the second, with the offset, such as `2026-12-24T18:00:00-08:00`.
-- **`--no-color` and `HEVYCLI_NO_COLOR` now turn off the colour of tables.** Before, tables ignored them; only `NO_COLOR` and the setting `color` worked. The setting now also turns off the colour of `workout events`, which ignored it. `--no-color=false` turns colour on when the setting has it off.
-- **A command whose output cannot be written ends with exit code 1 and an error,** for example when the disk is full. Before, it ended with 0 and an incomplete file. After `create` and `update` the error says that the record was saved: do not send it again.
+
+### Other fixes
+
+- **`--no-color` and `HEVYCLI_NO_COLOR` turn off the colour of tables.** Before, only `NO_COLOR` and the setting `color` did. The setting now also works for `workout events`, and `--no-color=false` turns colour on when the setting has it off.
+- **A command whose output cannot be written ends with exit code 1 and an error,** for example when the disk is full. Before, most commands ended with 0 and left an incomplete file. After `create` and `update` the error says that the record was saved: do not send it again.
 
 ## v0.5.0 - 2026-12-31
 
