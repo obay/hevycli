@@ -592,6 +592,7 @@ Showing 3 workout(s)
 hevycli workout list --limit 1 --output json
 ```
 
+<!-- prettier-ignore -->
 ```json
 {
   "count": 1,
