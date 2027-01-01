@@ -10,7 +10,7 @@ Changes that people and scripts using hevycli need to know about, by version and
 
 - **You used `routine create`, `routine update` or `workout create` with `--title` and a file without the outer key `"routine"` or `"workout"`,** such as the output of `get`. Everything in the file was dropped and only the title was sent, for `workout create` with empty times. The same happened with a file of the other kind, or with nothing in it but `{}`. Look whether that routine or workout has its exercises.
 - **You used `create` or `update` for a workout or routine with a file in which a name was missing or misspelled:** `exercises`, `exercise_template_id`, `sets`, or the `type` of a set. hevycli sent `null` or an empty value in its place. Look whether that routine or workout has all its exercises and sets.
-- **You used `exercise create`** with a file without the outer key `"exercise"` and with `--title`, with a file without a type, muscle or equipment, or with an empty `--type`, `--equipment` or `--file`, such as from a variable that was not set. Look at the title, type, muscle and equipment of that exercise. The API cannot delete a custom exercise.
+- **You used `exercise create`** with a file without the outer key `"exercise"` and with `--title`, with a file without a type, muscle or equipment, or with an empty `--type`, `--equipment` or `--file`, or an empty `--muscle` together with a file, such as from a variable that was not set. Look at the title, type, muscle and equipment of that exercise. The API cannot delete a custom exercise.
 
 Scripts may notice three more things: some files are now an error, the default output of `get`, `create` and `update` has more lines and columns, and a command whose output cannot be written now fails. The fields of JSON output and the lines of `-o plain` are unchanged.
 
@@ -21,7 +21,7 @@ Each of these sends nothing, and ends with exit code 1 and `INVALID_INPUT`. A co
 - **A workout or routine file must hold a complete record.** It needs `exercises`, each exercise needs `exercise_template_id` and `sets`, and each set needs `type`. A field that is `null` counts as missing, and so does an empty ID or type. The error names the field and where it is, such as `exercise 2 has no "sets"`. **What to change:** if a script leaves out `exercises` or `sets` on purpose, write the empty list: `"exercises": []`.
 - **A workout or routine command stops when the file holds no workout or routine,** or one of the other kind, also with `--title`. The error shows what the file should look like, now also for an empty file or a list, which were errors before.
 - **`exercise create --file` needs the outer key `"exercise"`, and a type, muscle and equipment.** When `exercise_type`, `muscle_group` or `equipment_category` is missing or empty, the error names it and the flag that can give it: `--type`, `--muscle` or `--equipment`. The defaults of these flags are not used for a file.
-- **`exercise create` stops when `--type`, `--equipment` or `--file` is given but empty.** A flag that is left out works as before. An empty `--muscle` without a file was an error before.
+- **`exercise create` stops when `--type`, `--muscle`, `--equipment` or `--file` is given but empty.** A flag that is left out works as before. Only an empty `--muscle` without a file was already an error.
 
 **Still not refused:** a workout file with the outer key `"workout"` but without `start_time` or `end_time` is sent with empty times. Check that both are in the file.
 
@@ -36,7 +36,7 @@ Each of these sends nothing, and ends with exit code 1 and `INVALID_INPUT`. A co
 ### The default output shows the whole record
 
 - **`get`, `create` and `update` show every field in the table view,** which is the default output. Before, much of a record was only in JSON.
-  - A workout or routine now also shows the routine it came from, when a workout ended, when it was created and updated, and for each exercise the template ID, superset, rest time and separate notes. Sets also have distance, duration, rep range and custom metric.
+  - A workout or routine now also shows the routine it came from, when a workout ended, when it was created and updated, and for each exercise the template ID, superset, rest time and separate notes. Sets also have distance, duration, rep range and custom metric, and the sets of a routine also RPE.
   - `create` and `update` show the saved record with its exercises and sets.
   - A new line or column without any value is left out. Those from before keep their labels and their order; new lines can stand between them, and new columns follow on the right.
   - **What to change:** a script that expects a fixed number of lines or columns should read JSON output.
