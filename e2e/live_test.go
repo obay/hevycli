@@ -281,6 +281,14 @@ func (s *suite) folderGet(t *testing.T) {
 func (s *suite) exerciseList(t *testing.T) {
 	need(t, s.exercises, "exercise templates")
 	s.checkList(t, s.json(t, "exercise", "list", "--all"), "exercise_templates", s.exercises)
+	var custom []object
+	for _, e := range s.exercises {
+		if e["is_custom"] == true {
+			custom = append(custom, e)
+		}
+	}
+	s.checkList(t, s.json(t, "exercise", "list", "--custom"), "exercise_templates", custom)
+	s.checkList(t, s.json(t, "exercise", "search", "", "--custom", "--limit", "1000"), "exercise_templates", custom)
 	want := s.api.page(t, "/exercise_templates", "exercise_templates", 2, 3)
 	s.checkList(t, s.json(t, "exercise", "list", "--page", "2", "--limit", "3"), "exercise_templates", want)
 	s.checkRows(t, []string{"exercise", "list", "--page", "2", "--limit", "3"}, "exercise(s)", want, func(e object) []string {
@@ -320,9 +328,33 @@ func (s *suite) exerciseSearch(t *testing.T) {
 	s.checkList(t, s.json(t, "exercise", "search", "PRESS", "--limit", "5"), "exercise_templates", press[:5])
 	s.checkList(t, s.json(t, "exercise", "search", "press", "--muscle", "chest", "--limit", "1000"), "exercise_templates", chest)
 	s.checkList(t, s.json(t, "exercise", "search", noMatch), "exercise_templates", nil)
+
+	// The whole query first, then its words in any order.
+	var whole, words []object
+	for _, e := range s.exercises {
+		switch title := strings.ToLower(str(e, "title")); {
+		case strings.Contains(title, "incline bench"):
+			whole = append(whole, e)
+		case strings.Contains(title, "incline") && strings.Contains(title, "bench"):
+			words = append(words, e)
+		}
+	}
+	s.checkList(t, s.json(t, "exercise", "search", "incline bench", "--limit", "1000"), "exercise_templates", append(whole, words...))
+	s.checkList(t, s.json(t, "exercise", "search", "bench incline", "--limit", "1"), "exercise_templates", firstWith(s.exercises, "bench", "incline"))
 	s.checkRows(t, []string{"exercise", "search", "press", "--limit", "5"}, "exercise(s)", press[:5], func(e object) []string {
 		return []string{str(e, "id"), str(e, "primary_muscle_group")}
 	})
+}
+
+// firstWith returns the first exercise with both words in its title.
+func firstWith(exercises []object, a, b string) []object {
+	for _, e := range exercises {
+		title := strings.ToLower(str(e, "title"))
+		if strings.Contains(title, a) && strings.Contains(title, b) {
+			return []object{e}
+		}
+	}
+	return nil
 }
 
 // ---- Stats ----
