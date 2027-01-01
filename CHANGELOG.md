@@ -9,15 +9,18 @@ Changes that people and scripts using hevycli need to know about, by version and
 - **Lists, creates and errors end with the commands that can follow.** In JSON they are a new last field, `help`, such as `"help": ["hevycli workout get <workout-id> -o json"]`. In the table view, `create` and errors end with them, under `Next:`. Lists do not change there, and `-o plain` does not change at all. They repeat the `-o`, `--config` and filter flags that were given, and never hold an API key. `--quiet` leaves them out, except of errors. **What to check:** a script that compares a whole JSON result or the whole text of an error, or that refuses fields it does not know. A file made from the JSON of `create` can still be sent back.
 - **`exercise search` finds the words of the query in any order.** `incline press` now also finds `Incline Bench Press (Dumbbell)`. Exercises with the whole query as it is written come first, in the same order as before, so the first results stay the same. **What to check:** a script that takes "no result" or the number of results as an answer.
 - **When it is not known whether `exercise create` was saved,** the error now names `hevycli exercise list --custom` to check with. Before, it was `exercise list --all`.
+- **JSON errors have a new field, `status`,** when Hevy answered with an error or a redirect: the HTTP status, such as `"status": 404`. Codes and exit codes are the same. **What to check:** a script that compares a whole error, or that refuses fields it does not know.
+- **The error for a rate limit says how long to wait:** up to 5 minutes, or up to 24 hours for new workouts and images. This is in `details`, and `message` no longer ends with "Please try again later". The code is still `RATE_LIMITED`, with exit code 4.
 
 ### New
 
 - **`--custom` in `exercise list` and `exercise search`** shows only custom exercises. `exercise list --custom` reads every page, so it cannot be combined with `--page` or `--limit`.
-- **`hevycli --json-help` prints the help of every command as JSON,** in one call: flags, arguments, input fields, limits and examples.
+- **`hevycli --json-help` prints the help of every command as JSON,** in one call: flags, arguments, input fields, limits and examples. It starts with the list of commands. After a command or a group, such as `hevycli workout create --json-help`, it prints the help of that one alone.
 - **The help says more.** The commands that write list every field of their file with the values that Hevy takes, and the limits of the API. Every command has examples, and the help of `hevycli` says how an agent sets its format once.
 
 ### Fixes
 
+- **Errors about a `--file` say where the mistake is.** For broken JSON they name the line. For a value of the wrong type they name the field and its place, such as `"weight_kg" in item 2 of "sets" in item 1 of "exercises"`, and say how to write it.
 - **Two errors about output that cannot be written read better.** Help reports it once; before, it was there twice. After a record or setting was saved, the error now says "Only the output could not be written". Exit codes are the same.
 
 ## v0.5.1 - 2027-01-01
