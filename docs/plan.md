@@ -247,7 +247,7 @@ A short record has the names and nesting of the full one, without the long parts
 | `exercise list`, `exercise search` | `id`, `title`, `type`, `primary_muscle_group`, `equipment`, `is_custom`                                              |
 | `folder list`                      | The whole record, which is short already. `--full` changes nothing                                                   |
 
-- **The `stats` commands print figures, not records.** They stay as they are and have no `--full`. One gap is left in the human view: `stats records` shows neither the workout of a record nor the repetitions behind an estimated 1RM. It has one row per record, as a list has, so it gets them together with the lists.
+- **The `stats` commands print figures, not records.** They stay as they are and have no `--full`. Two gaps are left in `stats records`. Its human view shows neither the workout of a record nor the repetitions behind an estimated 1RM; it has one row per record, as a list has, so it gets them together with the lists. And it rounds a stored weight to one decimal in every format, so 62.25 kg is shown as 62.3 kg (HEV-711).
 - **A list leaves long fields out, it never cuts them.** While it is short, a next step names `--full`.
 - **`--full` prints whole records in every format:** what `-o json` prints today, and in the human view what `get` prints.
 
