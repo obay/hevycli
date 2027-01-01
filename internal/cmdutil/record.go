@@ -4,19 +4,27 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"reflect"
+	"slices"
+	"strconv"
 	"strings"
 
+	"github.com/obay/hevycli/internal/api"
 	"github.com/obay/hevycli/internal/toon"
 )
 
 // recordKinds are the records that hevycli writes with ParseRecord. Each is also the
 // outer key of its file, which a routine or workout can leave out. withArticle is the
-// kind in a sentence, and example shows the fields in the advice of an error.
-var recordKinds = []struct{ kind, withArticle, example string }{
-	{"routine", "a routine", `"title": "...", "exercises": [...]`},
-	{"workout", "a workout", `"title": "...", "exercises": [...]`},
-	{"exercise", "an exercise", `"title": "...", "exercise_type": "...", "muscle_group": "...", "equipment_category": "..."`},
+// kind in a sentence, and example shows the fields in the advice of an error. printed is
+// what get prints of it, when a file can have those fields too.
+var recordKinds = []struct {
+	kind, withArticle, example string
+	printed                    any
+}{
+	{"routine", "a routine", `"title": "...", "exercises": [...]`, api.Routine{}},
+	{"workout", "a workout", `"title": "...", "exercises": [...]`, api.Workout{}},
+	{"exercise", "an exercise", `"title": "...", "exercise_type": "...", "muscle_group": "...", "equipment_category": "..."`, nil},
 }
 
 // ParseRecord reads data, the content of a file, into req, a pointer to the request.
@@ -30,9 +38,11 @@ var recordKinds = []struct{ kind, withArticle, example string }{
 // It also refuses a routine or workout that is not whole; see checkWhole.
 //
 // The file is JSON or, with toon.On, TOON. TOON is turned into JSON first, so that what
-// is sent and refused does not depend on the format.
+// is sent and refused does not depend on the format. Only a field that hevycli does not
+// know is refused in TOON and dropped in JSON; see checkFields.
 func ParseRecord(kind string, data []byte, req, record any) error {
 	failed := func(_ any, err error) error { return InvalidInputf("failed to parse JSON: %w", err) }
+	known := func() error { return nil }
 	if toon.On && isTOON(data) {
 		var err error
 		if data, err = recordFromTOON(kind, data); err != nil {
@@ -44,6 +54,7 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 			}
 			return InvalidInputf("failed to read the file as TOON: %w; nothing was sent", err)
 		}
+		known = func() error { return checkFields(kind, data, record) }
 	}
 
 	if fields := standsAlone(kind, data); fields != nil {
@@ -53,6 +64,9 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 		if err := checkKind(kind, fields, record); err != nil {
 			return err
 		}
+		if err := known(); err != nil {
+			return err
+		}
 		return checkWhole(kind, record)
 	}
 
@@ -60,6 +74,9 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 	// Whether something was read decides, not which keys the file has: encoding/json
 	// also accepts a key in other capitals, and such a file is fine.
 	if err == nil && !reflect.ValueOf(record).Elem().IsZero() {
+		if err := known(); err != nil {
+			return err
+		}
 		if kind == "exercise" {
 			return nil // its flags can fill the gaps, so exercise create checks it
 		}
@@ -80,6 +97,44 @@ func ParseRecord(kind string, data []byte, req, record any) error {
 			problem, kind, kind, kind, kind, example)
 	}
 	return failed(req, err)
+}
+
+// checkFields refuses a field in data, made from a TOON file, that hevycli does not know.
+// The second line of a text looks like one, such as Rest: 90 below notes: Slow, and would be
+// lost. The fields that get prints and nothing sends, such as index, are known. record is
+// what the file was read into.
+func checkFields(kind string, data []byte, record any) error {
+	var file map[string]any
+	if err := json.Unmarshal(data, &file); err != nil {
+		return err
+	}
+	delete(file, toon.EndMarkName)
+
+	var value any = file
+	place := ""
+	for name, inside := range file {
+		if strings.EqualFold(name, kind) {
+			value, place = inside, strconv.Quote(name)
+		}
+	}
+	if place != "" {
+		for _, name := range slices.Sorted(maps.Keys(file)) {
+			if !strings.EqualFold(name, kind) {
+				return InvalidInputf(`%q beside %s would not be sent; nothing was sent. Move it into %s or remove it`, name, place, place)
+			}
+		}
+	}
+
+	targets := []any{record}
+	for _, k := range recordKinds {
+		if k.kind == kind && k.printed != nil {
+			targets = append(targets, k.printed)
+		}
+	}
+	if problem := toon.UnknownField(value, place, targets...); problem != "" {
+		return InvalidInputf(`%s; nothing was sent. If it is the second line of a text, put the whole text on one line in double quotes, such as "First\nSecond". Otherwise correct its name or remove it`, problem)
+	}
+	return nil
 }
 
 // withArticle returns the kind of a record as it stands in a sentence.

@@ -40,12 +40,19 @@ func FromJSON(data []byte) ([]byte, error) {
 	if _, err := decoder.Token(); !errors.Is(err, io.EOF) {
 		return nil, errors.New("more than one JSON value")
 	}
-	return lib.Marshal(value)
+	text, err := lib.Marshal(value)
+	if err != nil {
+		return nil, err
+	}
+	return quoteSingle(text), nil
 }
+
+// EndMarkName is the name in the line of EndMark.
+const EndMarkName = "end_of"
 
 // EndMark returns the last line of a TOON file that holds a record of kind, such as
 // "routine". TOON does not show by itself that the end of a file is missing.
-func EndMark(kind string) string { return "end_of: " + kind }
+func EndMark(kind string) string { return EndMarkName + ": " + kind }
 
 // ordered reads the next value of decoder. It returns an object as the library's own
 // type, because the library sorts the fields of a Go map. place says where the value is.
@@ -98,14 +105,14 @@ func ordered(decoder *json.Decoder, place string) (any, error) {
 //
 // It is stricter than TOON where a mistake would change a record without a word: a number
 // that the library would change, a field given twice in other capitals, which JSON takes
-// for the same, and the signs of a text with several lines that is not in quotes.
+// for the same, and what lostText finds.
 func ToJSON(data []byte) ([]byte, error) {
 	value, err := lib.Decode(data) // strict: a wrong number of rows and a field given twice are errors
 	if err != nil {
 		return nil, err
 	}
-	if line := unquotedBackslash(data); line > 0 {
-		return nil, fmt.Errorf(`line %d: a \ outside quotes is not read as a line break or another character; put the whole text in double quotes, such as "First\nSecond", and write a \ that belongs to it as \\`, line)
+	if err := lostText(data); err != nil {
+		return nil, err
 	}
 	if err := check(value, ""); err != nil {
 		return nil, err

@@ -1,8 +1,10 @@
 package toon
 
 import (
+	"encoding/json"
 	"fmt"
 	"math/rand/v2"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,7 +41,8 @@ func TestBackslashOutsideQuotesIsRefused(t *testing.T) {
 		{"table in an item", "l[1]:\n  - r[1|]{a|b}:\n      1|x, \"a\\nb\"", 3},
 		{"keyed table", "l[1:]{a,b}:\n  k: 1,x | \"a\\nb\"", 2},
 		{"field after a table", "l[1|]{a|b}:\n  1|2\nnotes: x| \"a\\nb\"", 3},
-		{"after a comment in a table", "l[2]{a,b}:\n  1,2\n# \\n\n  1,x: \"a\\nb\"", 4},
+		{"second row of a table", "l[2]{a,b}:\n  1,2\n  1,x: \"a\\nb\"", 3},
+		{"after a comment", "# \\n\n\nnotes: a\\nb", 3},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -49,6 +52,16 @@ func TestBackslashOutsideQuotesIsRefused(t *testing.T) {
 			assert.Contains(t, err.Error(), fmt.Sprintf("line %d: a \\ outside quotes", tt.line))
 		})
 	}
+}
+
+// unquotedBackslash returns the number of the first line with a backslash outside quotes.
+func unquotedBackslash(data []byte) int {
+	for line := range linesOf(data) {
+		if slices.ContainsFunc(line.values, hasBareBackslash) {
+			return line.number
+		}
+	}
+	return 0
 }
 
 // The library decides what is quoted. No quoted text here stands for a backslash, so one
@@ -129,4 +142,115 @@ func TestBackslashInQuotesIsAccepted(t *testing.T) {
 			require.Zero(t, unquotedBackslash(text), "%s", text)
 		}
 	}
+}
+
+// The library decides which text is in single quotes, as for a backslash. No text in
+// double quotes here has single quotes around it.
+func TestSingleQuotesAgreeWithTheLibrary(t *testing.T) {
+	random := rand.New(rand.NewPCG(706, 1))
+	pieces := []string{"'", "'", "'", "''", ",", "|", ":", ": ", " ", "- ", "{", "[", "a", "1", "é"}
+	text := func() string {
+		var b strings.Builder
+		for range random.IntN(6) {
+			b.WriteString(pieces[random.IntN(len(pieces))])
+		}
+		switch random.IntN(4) {
+		case 0:
+			return `"x` + b.String() + `"`
+		case 1:
+			return "'" + b.String() + "'"
+		}
+		return b.String()
+	}
+	quoted := func(value any) bool {
+		text, ok := value.(string)
+		return ok && len(text) > 1 && text[0] == '\'' && text[len(text)-1] == '\''
+	}
+	found, clean := 0, 0
+	for range 50_000 {
+		d := []string{",", "|"}[random.IntN(2)]
+		mark := strings.TrimPrefix(d, ",")
+		document := []string{
+			"a: " + text() + "\nb: " + text(),
+			"l[2]:\n  - " + text() + "\n  - a: " + text() + "\n    b: " + text(),
+			"l[2" + mark + "]: " + text() + d + text() + "\nb: " + text(),
+			"l[1" + mark + "]{a" + d + "b}:\n  " + text() + d + text() + "\nb: " + text(),
+			"l[1]:\n  - r[1" + mark + "]{a" + d + "b}:\n      " + text() + d + text() + "\n    b: " + text(),
+			"l[1:" + mark + "]{a" + d + "b}:\n  k: " + text() + d + text() + "\nb: " + text(),
+		}[random.IntN(6)]
+		value, err := lib.Decode([]byte(document))
+		if err != nil {
+			continue
+		}
+		want := anyValue(value, quoted)
+		if want {
+			found++
+		} else {
+			clean++
+		}
+
+		err = lostText([]byte(document))
+
+		require.Equal(t, want, err != nil, "%s\nread as %#v, error: %v", document, value, err)
+	}
+	assert.Greater(t, found, 10_000)
+	assert.Greater(t, clean, 5_000)
+}
+
+// anyValue reports whether is is true for a value anywhere in value.
+func anyValue(value any, is func(any) bool) bool {
+	switch value := value.(type) {
+	case []any:
+		return slices.ContainsFunc(value, func(item any) bool { return anyValue(item, is) })
+	case map[string]any:
+		for _, field := range value {
+			if anyValue(field, is) {
+				return true
+			}
+		}
+		return false
+	}
+	return is(value)
+}
+
+// What FromJSON writes is read back as the same value and never refused, also with single
+// quotes around a text. Everything else is as the library writes it.
+func TestSingleQuotesSurviveTOON(t *testing.T) {
+	random := rand.New(rand.NewPCG(706, 2))
+	pieces := []string{"'", "'", "'", `"`, `\`, ",", ":", " ", "\n", "#", "- ", "[2]", "{", "a", "1", "é", "null"}
+	text := func() string {
+		var b strings.Builder
+		for range random.IntN(6) {
+			b.WriteString(pieces[random.IntN(len(pieces))])
+		}
+		if random.IntN(2) == 0 {
+			return "'" + b.String() + "'"
+		}
+		return b.String()
+	}
+	quoted := 0
+	for range 20_000 {
+		value := map[string]any{
+			"a": text(), "b": []any{text(), text()},
+			"c": []any{map[string]any{"x": text(), "y": text()}, map[string]any{"x": text(), "y": 1.5}},
+			"d": []any{map[string]any{"x": text(), "y": []any{map[string]any{"z": text()}}}, text()},
+		}
+		data, err := json.Marshal(value)
+		require.NoError(t, err)
+
+		written, err := FromJSON(data)
+
+		require.NoError(t, err)
+		got, err := ToJSON(written)
+		require.NoError(t, err, "%s", written)
+		require.JSONEq(t, string(data), string(got), "%s", written)
+		plain, err := lib.Marshal(value)
+		require.NoError(t, err)
+		if lostText(plain) == nil {
+			require.Equal(t, string(plain), string(written))
+		} else {
+			quoted++
+		}
+	}
+	assert.Greater(t, quoted, 5_000)
 }

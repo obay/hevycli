@@ -27,7 +27,7 @@ func recordFromTOON(kind string, data []byte) ([]byte, error) {
 	converted, err := toon.ToJSON(data)
 
 	lines := strings.Split(strings.TrimRight(string(data), " \r\n"), "\n")
-	name, marked := strings.CutPrefix(lines[len(lines)-1], "end_of:")
+	name, marked := strings.CutPrefix(lines[len(lines)-1], toon.EndMarkName+":")
 	name = strings.Trim(name, ` "`)
 	if !marked || name != kind {
 		for _, other := range recordKinds {
