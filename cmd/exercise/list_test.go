@@ -92,7 +92,7 @@ func TestFetchExercises(t *testing.T) {
 		defer srv.Close()
 
 		client := api.NewClient("k", api.WithBaseURL(srv.URL))
-		got, err := fetchExercises(client, listOptions{all: true})
+		got, _, err := fetchExercises(client, listOptions{all: true})
 		require.NoError(t, err)
 		require.Len(t, got, 2)
 		assert.Equal(t, "e2", got[1].ID)
@@ -109,7 +109,7 @@ func TestFetchExercises(t *testing.T) {
 		defer srv.Close()
 
 		client := api.NewClient("k", api.WithBaseURL(srv.URL))
-		got, err := fetchExercises(client, listOptions{page: 2, limit: 50})
+		got, _, err := fetchExercises(client, listOptions{page: 2, limit: 50})
 		require.NoError(t, err)
 		require.Len(t, got, 1)
 		assert.Contains(t, query, "page=2")
@@ -124,7 +124,7 @@ func TestFetchExercises(t *testing.T) {
 		defer srv.Close()
 
 		client := api.NewClient("k", api.WithBaseURL(srv.URL))
-		got, err := fetchExercises(client, listOptions{all: true})
+		got, _, err := fetchExercises(client, listOptions{all: true})
 		require.NoError(t, err)
 		assert.NotNil(t, got)
 		assert.Empty(t, got)
@@ -139,7 +139,7 @@ func TestFetchExercisesErrors(t *testing.T) {
 	client := api.NewClient("k", api.WithBaseURL(srv.URL))
 
 	for _, opts := range []listOptions{{all: true}, {page: 1, limit: 10}} {
-		got, err := fetchExercises(client, opts)
+		got, _, err := fetchExercises(client, opts)
 		require.Error(t, err)
 		assert.Nil(t, got)
 	}

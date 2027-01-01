@@ -140,7 +140,7 @@ func TestFetchRoutines(t *testing.T) {
 	t.Run("folder finds routine on page 2", func(t *testing.T) {
 		var sizes []string
 		client := routinesClient(t, pages, &sizes)
-		got, err := fetchRoutines(client, listOptions{folder: 2, folderSet: true})
+		got, _, err := fetchRoutines(client, listOptions{folder: 2, folderSet: true})
 		require.NoError(t, err)
 		require.Len(t, got, 2)
 		assert.Equal(t, "r2", got[0].ID)
@@ -151,7 +151,7 @@ func TestFetchRoutines(t *testing.T) {
 	t.Run("no-match folder gives empty slice", func(t *testing.T) {
 		var sizes []string
 		client := routinesClient(t, pages, &sizes)
-		got, err := fetchRoutines(client, listOptions{folder: 99, folderSet: true})
+		got, _, err := fetchRoutines(client, listOptions{folder: 99, folderSet: true})
 		require.NoError(t, err)
 		assert.NotNil(t, got)
 		assert.Empty(t, got)
@@ -163,7 +163,7 @@ func TestFetchRoutines(t *testing.T) {
 	t.Run("all fetches every page", func(t *testing.T) {
 		var sizes []string
 		client := routinesClient(t, pages, &sizes)
-		got, err := fetchRoutines(client, listOptions{all: true})
+		got, _, err := fetchRoutines(client, listOptions{all: true})
 		require.NoError(t, err)
 		assert.Len(t, got, 4)
 	})
@@ -171,7 +171,7 @@ func TestFetchRoutines(t *testing.T) {
 	t.Run("page mode requests one page", func(t *testing.T) {
 		var sizes []string
 		client := routinesClient(t, pages, &sizes)
-		got, err := fetchRoutines(client, listOptions{page: 2, limit: 3})
+		got, _, err := fetchRoutines(client, listOptions{page: 2, limit: 3})
 		require.NoError(t, err)
 		assert.Len(t, got, 2)
 		assert.Equal(t, []string{"3"}, sizes)
@@ -180,7 +180,7 @@ func TestFetchRoutines(t *testing.T) {
 	t.Run("empty feed gives empty slice", func(t *testing.T) {
 		var sizes []string
 		client := routinesClient(t, nil, &sizes)
-		got, err := fetchRoutines(client, listOptions{page: 1, limit: 10})
+		got, _, err := fetchRoutines(client, listOptions{page: 1, limit: 10})
 		require.NoError(t, err)
 		assert.NotNil(t, got)
 		assert.Empty(t, got)
@@ -217,7 +217,7 @@ func TestFetchRoutinesErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := fetchRoutines(failingClient(t, tt.failPage), tt.opts)
+			got, _, err := fetchRoutines(failingClient(t, tt.failPage), tt.opts)
 			require.Error(t, err)
 			assert.Nil(t, got)
 		})
@@ -227,7 +227,7 @@ func TestFetchRoutinesErrors(t *testing.T) {
 func TestFetchRoutinesOutOfRangePage(t *testing.T) {
 	var sizes []string
 	client := routinesClient(t, [][][2]int{{{1, 1}}}, &sizes)
-	got, err := fetchRoutines(client, listOptions{page: 5, limit: 10})
+	got, _, err := fetchRoutines(client, listOptions{page: 5, limit: 10})
 	require.NoError(t, err)
 	assert.NotNil(t, got)
 	assert.Empty(t, got)

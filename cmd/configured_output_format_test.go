@@ -37,7 +37,7 @@ func TestUnknownConfiguredOutputFormatIsAnError(t *testing.T) {
 
 				assert.Equal(t, 1, res.exitCode)
 				assert.Empty(t, res.stdout)
-				assert.Equal(t, `Error: invalid output format "xml" in `+name+rest, res.stderr)
+				assert.Equal(t, `Error: invalid output format "xml" in `+name+rest, res.errorText())
 				assert.Empty(t, server.requestKeys())
 			})
 		}
@@ -50,7 +50,7 @@ func TestUnknownConfiguredOutputFormatIsAnError(t *testing.T) {
 
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
-			assert.Equal(t, `Error: invalid output format "JSON" in `+c.defaultConfig()+rest, res.stderr)
+			assert.Equal(t, `Error: invalid output format "JSON" in `+c.defaultConfig()+rest, res.errorText())
 		})
 
 		t.Run(args+" --config file", func(t *testing.T) {
@@ -62,7 +62,7 @@ func TestUnknownConfiguredOutputFormatIsAnError(t *testing.T) {
 
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
-			assert.Equal(t, `Error: invalid output format "xml" in `+other+rest, res.stderr)
+			assert.Equal(t, `Error: invalid output format "xml" in `+other+rest, res.errorText())
 		})
 	}
 }

@@ -148,7 +148,7 @@ func TestFetchWorkouts(t *testing.T) {
 			{"2024-02-20T10:00:00Z", "2024-02-10T10:00:00Z"},
 			{"2024-01-05T10:00:00Z"},
 		}, &requested)
-		got, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-03-01", "")})
+		got, _, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-03-01", "")})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"2024-03-05T10:00:00Z", "2024-03-01T10:00:00Z"}, ids(got))
 		assert.Equal(t, []int{1, 2}, requested)
@@ -159,7 +159,7 @@ func TestFetchWorkouts(t *testing.T) {
 		client := workoutsClient(t, [][]string{
 			{"2024-03-01T10:00:00Z", "2024-03-05T10:00:00Z", "2024-03-03T10:00:00Z"},
 		}, &requested)
-		got, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-01-01", "")})
+		got, _, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-01-01", "")})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"2024-03-05T10:00:00Z", "2024-03-03T10:00:00Z", "2024-03-01T10:00:00Z"}, ids(got))
 	})
@@ -170,7 +170,7 @@ func TestFetchWorkouts(t *testing.T) {
 			{"2024-03-02T00:00:00Z", "2024-03-01T23:59:59Z", "2024-03-01T00:00:00Z"},
 			{"2024-02-28T00:00:00Z"},
 		}, &requested)
-		got, err := fetchWorkouts(client, listOptions{dates: dr(t, "", "2024-03-01")})
+		got, _, err := fetchWorkouts(client, listOptions{dates: dr(t, "", "2024-03-01")})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"2024-03-01T23:59:59Z", "2024-03-01T00:00:00Z", "2024-02-28T00:00:00Z"}, ids(got))
 		assert.Equal(t, []int{1, 2}, requested)
@@ -179,7 +179,7 @@ func TestFetchWorkouts(t *testing.T) {
 	t.Run("range with no workouts gives empty slice", func(t *testing.T) {
 		var requested []int
 		client := workoutsClient(t, [][]string{{"2024-03-05T10:00:00Z"}}, &requested)
-		got, err := fetchWorkouts(client, listOptions{dates: dr(t, "2023-01-01", "2023-01-31")})
+		got, _, err := fetchWorkouts(client, listOptions{dates: dr(t, "2023-01-01", "2023-01-31")})
 		require.NoError(t, err)
 		assert.NotNil(t, got)
 		out, err := json.Marshal(got)
@@ -190,7 +190,7 @@ func TestFetchWorkouts(t *testing.T) {
 	t.Run("all fetches every page", func(t *testing.T) {
 		var requested []int
 		client := workoutsClient(t, [][]string{{"2024-03-05T10:00:00Z"}, {"2024-03-01T10:00:00Z"}}, &requested)
-		got, err := fetchWorkouts(client, listOptions{all: true})
+		got, _, err := fetchWorkouts(client, listOptions{all: true})
 		require.NoError(t, err)
 		assert.Len(t, got, 2)
 	})
@@ -198,7 +198,7 @@ func TestFetchWorkouts(t *testing.T) {
 	t.Run("page mode requests one page", func(t *testing.T) {
 		var requested []int
 		client := workoutsClient(t, [][]string{{"2024-03-05T10:00:00Z"}, {"2024-03-01T10:00:00Z"}}, &requested)
-		got, err := fetchWorkouts(client, listOptions{page: 2, limit: 3})
+		got, _, err := fetchWorkouts(client, listOptions{page: 2, limit: 3})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"2024-03-01T10:00:00Z"}, ids(got))
 		assert.Equal(t, []int{2}, requested)
@@ -207,7 +207,7 @@ func TestFetchWorkouts(t *testing.T) {
 	t.Run("empty feed gives empty slice", func(t *testing.T) {
 		var requested []int
 		client := workoutsClient(t, nil, &requested)
-		got, err := fetchWorkouts(client, listOptions{page: 1, limit: 10})
+		got, _, err := fetchWorkouts(client, listOptions{page: 1, limit: 10})
 		require.NoError(t, err)
 		assert.NotNil(t, got)
 		assert.Empty(t, got)
@@ -261,7 +261,7 @@ func TestFetchWorkoutsErrors(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, err := fetchWorkouts(failingClient(t, tt.failPage), tt.opts)
+			got, _, err := fetchWorkouts(failingClient(t, tt.failPage), tt.opts)
 			require.Error(t, err)
 			assert.Nil(t, got)
 		})
@@ -277,7 +277,7 @@ func TestFetchWorkoutsBoundariesAndPageSize(t *testing.T) {
 			{"2024-02-29T23:59:59Z"},
 			{"2024-02-01T10:00:00Z"},
 		}, &requested)
-		got, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-03-01", "")})
+		got, _, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-03-01", "")})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"2024-03-05T10:00:00Z", "2024-03-01T00:00:00Z"}, ids(got))
 		assert.Equal(t, []int{1, 2}, requested)
@@ -289,7 +289,7 @@ func TestFetchWorkoutsBoundariesAndPageSize(t *testing.T) {
 			{"2024-03-10T10:00:00Z", "2024-03-05T10:00:00Z", "2024-03-01T00:00:00Z"},
 			{"2024-02-28T10:00:00Z"},
 		}, &requested)
-		got, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-03-01", "2024-03-05")})
+		got, _, err := fetchWorkouts(client, listOptions{dates: dr(t, "2024-03-01", "2024-03-05")})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"2024-03-05T10:00:00Z", "2024-03-01T00:00:00Z"}, ids(got))
 	})
@@ -308,11 +308,11 @@ func TestFetchWorkoutsBoundariesAndPageSize(t *testing.T) {
 		}))
 		defer srv.Close()
 		client := api.NewClient("k", api.WithBaseURL(srv.URL))
-		_, err := fetchWorkouts(client, listOptions{all: true})
+		_, _, err := fetchWorkouts(client, listOptions{all: true})
 		require.NoError(t, err)
-		_, err = fetchWorkouts(client, listOptions{dates: dr(t, "2024-01-01", "")})
+		_, _, err = fetchWorkouts(client, listOptions{dates: dr(t, "2024-01-01", "")})
 		require.NoError(t, err)
-		_, err = fetchWorkouts(client, listOptions{page: 1, limit: 3})
+		_, _, err = fetchWorkouts(client, listOptions{page: 1, limit: 3})
 		require.NoError(t, err)
 		assert.Equal(t, []string{"10", "10", "3"}, sizes)
 	})
@@ -415,7 +415,7 @@ func TestFetchWorkoutsPageCountChanges(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			got, err := fetchWorkouts(api.NewClient("k", api.WithBaseURL(srv.URL)), opts)
+			got, _, err := fetchWorkouts(api.NewClient("k", api.WithBaseURL(srv.URL)), opts)
 			require.NoError(t, err)
 			assert.Equal(t, []string{"2024-03-03T10:00:00Z", "2024-03-02T10:00:00Z", "2024-03-01T10:00:00Z"}, ids(got))
 		})

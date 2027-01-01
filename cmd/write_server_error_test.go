@@ -29,7 +29,7 @@ func TestWriteAnsweredWithAnErrorStatusSaysWhetherItMayBeSaved(t *testing.T) {
 		{"routine create", []string{"routine", "create", "--file", routine}, "hevycli routine list --all"},
 		{"routine update", []string{"routine", "update", "r1", "--file", routine}, "hevycli routine get r1"},
 		{"folder create", []string{"folder", "create", "Push"}, "hevycli folder list --all"},
-		{"exercise create", []string{"exercise", "create", "--title", "Squat", "--muscle", "quadriceps"}, "hevycli exercise list --all"},
+		{"exercise create", []string{"exercise", "create", "--title", "Squat", "--muscle", "quadriceps"}, "hevycli exercise list --custom"},
 	}
 	replies := []struct {
 		status     int

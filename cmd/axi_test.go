@@ -241,6 +241,8 @@ func TestAXIHasWhatJSONHas(t *testing.T) {
 					mark = "end_of: " + args[0] + "\n"
 				}
 
+				value = strings.ReplaceAll(value, `-o json"`, `-o axi"`) // the next commands
+
 				// The text shows the order, which reading it back loses.
 				text, err := toon.FromJSON([]byte(value))
 				require.NoError(t, err, value)
@@ -283,12 +285,12 @@ func TestAXIText(t *testing.T) {
 			"id: r1\ntitle: \"100\"\nfolder_id: 42\n" + exerciseText + "end_of: routine\n"},
 		{"workout get w1", 200, workout,
 			"id: w1\ntitle: Push Day\nstart_time: \"2026-12-17T10:00:00Z\"\nend_time: \"2026-12-17T11:15:00Z\"\n" + exerciseText + "end_of: workout\n"},
-		{"workout list", 200, axiPage("workouts"), "count: 0\nworkouts: []\n"},
+		{"workout list", 200, axiPage("workouts"), "count: 0\nworkouts: []\nhelp[1]: hevycli workout create --file <workout.json> -o axi\n"},
 		{"workout count", 200, `{"workout_count":42}`, "workout_count: 42\n"},
 		{"folder list", 200, axiPage("routine_folders", `{"id":7,"title":"Push, Pull","index":0}`, `{"id":8,"title":"Legs","index":1}`),
-			"count: 2\nroutine_folders[2]{id,title,index}:\n  7,\"Push, Pull\",0\n  8,Legs,1\n"},
+			"count: 2\nroutine_folders[2]{id,title,index}:\n  7,\"Push, Pull\",0\n  8,Legs,1\nhelp[1]: hevycli routine list --folder <folder-id> -o axi\n"},
 		{"workout get abc", 404, `{}`,
-			"error:\n  code: NOT_FOUND\n  message: \"failed to fetch workout: Resource not found\"\n  timestamp: now\n"},
+			"error:\n  code: NOT_FOUND\n  message: \"failed to fetch workout: Resource not found\"\n  timestamp: now\nhelp[1]: hevycli workout list -o axi\n"},
 		{"config set units metric", 200, ``, "set: units\n"},
 		{"config set api-key new", 200, axiPage("workouts"), "set: api-key\nvalidated: true\n"},
 		{"version", 200, ``, "version: dev\ncommit: none\nbuilt: unknown\n"},
@@ -441,7 +443,7 @@ func TestAXIIsSwitchedOff(t *testing.T) {
 				assert.True(t, strings.HasPrefix(res.stderr, `Error: unknown command "bogus"`), res.stderr)
 				continue
 			}
-			assert.Equal(t, flagError, res.stderr, command)
+			assert.Equal(t, flagError, res.errorText(), command)
 		}
 	})
 
@@ -459,7 +461,7 @@ func TestAXIIsSwitchedOff(t *testing.T) {
 			res := c.start("workout", "count")
 			assert.Equal(t, 1, res.exitCode)
 			assert.Empty(t, res.stdout)
-			assert.Equal(t, `Error: invalid output format "axi" in `+source+": must be json, table or plain\n", res.stderr)
+			assert.Equal(t, `Error: invalid output format "axi" in `+source+": must be json, table or plain\n", res.errorText())
 
 			for args, want := range map[string]string{
 				"workout get":             "Error: missing required argument: <workout-id>\n",
@@ -469,7 +471,7 @@ func TestAXIIsSwitchedOff(t *testing.T) {
 				res := c.start(strings.Fields(args)...)
 				assert.Equal(t, 1, res.exitCode, args)
 				assert.Empty(t, res.stdout, args)
-				assert.Equal(t, want, res.stderr, args)
+				assert.Equal(t, want, res.errorText(), args)
 			}
 			for args, want := range map[string]string{
 				"version":                 "hevycli dev\n",
@@ -487,7 +489,7 @@ func TestAXIIsSwitchedOff(t *testing.T) {
 
 		assert.Equal(t, 1, res.exitCode)
 		assert.Empty(t, res.stdout)
-		assert.Equal(t, "Error: invalid output format: axi (must be json, table, or plain)\n", res.stderr)
+		assert.Equal(t, "Error: invalid output format: axi (must be json, table, or plain)\n", res.errorText())
 	})
 
 	// What these print as JSON is new, and comes with axi.

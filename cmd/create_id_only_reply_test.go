@@ -20,7 +20,7 @@ func TestExerciseCreate_IDOnlyReply(t *testing.T) {
 
 	run := func(t *testing.T, reply, format string) string {
 		server := newFakeAPI(t, respond(http.StatusOK, reply))
-		res := newCLI(t, server.URL).run("exercise", "create", "--file", file, "-o", format)
+		res := newCLI(t, server.URL).run("exercise", "create", "--file", file, "-o", format, "--quiet")
 		require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
 		assert.Len(t, server.requestKeys(), 1)
 		return res.stdout
@@ -57,7 +57,7 @@ Custom: Yes
 func TestFolderCreate_BareReply(t *testing.T) {
 	server := newFakeAPI(t, respond(http.StatusOK, `{"id":42,"index":0,"title":"Push"}`))
 
-	res := newCLI(t, server.URL).run("folder", "create", "Push", "-o", "table")
+	res := newCLI(t, server.URL).run("folder", "create", "Push", "-o", "table", "--quiet")
 
 	require.Equal(t, 0, res.exitCode, "stderr: %s", res.stderr)
 	assert.Equal(t, "Folder created successfully!\nID: 42\nTitle: Push\nIndex: 0\n", res.stdout)

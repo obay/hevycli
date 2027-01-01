@@ -82,6 +82,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 	// that takes the first match got the former when only that matched.
 	var whole, words []api.ExerciseTemplate
 	var seen map[string]bool
+	allRead := false // the last page was read, so there are no more matches
 
 	_, err = cmdutil.FetchAllPages(func(page int) ([]api.ExerciseTemplate, int, int, error) {
 		if page == 1 {
@@ -115,6 +116,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 			}
 			seen[ex.ID] = true
 		}
+		allRead = page >= resp.PageCount
 		return resp.ExerciseTemplates, resp.Page, resp.PageCount, nil
 	}, func([]api.ExerciseTemplate) bool { return len(whole) >= searchLimit })
 
@@ -127,7 +129,9 @@ func runSearch(cmd *cobra.Command, args []string) error {
 
 	// results is never nil, so it encodes as [] in JSON.
 	results := append(append([]api.ExerciseTemplate{}, whole...), words...)
+	more := len(results) > searchLimit || !allRead
 	results = results[:min(len(results), searchLimit)]
+	steps := searchSteps(cmd, args[0], len(results), more)
 
 	if printer.Structured() {
 		result := map[string]interface{}{
@@ -135,11 +139,12 @@ func runSearch(cmd *cobra.Command, args []string) error {
 			"count":              len(results),
 			"query":              query,
 		}
-		return printer.Print(result)
+		return printer.PrintWithNext(result, steps)
 	}
 
 	if len(results) == 0 {
 		output.Println("No exercises found matching your search criteria.")
+		printer.NextAfterList(steps)
 		return nil
 	}
 
@@ -164,6 +169,7 @@ func runSearch(cmd *cobra.Command, args []string) error {
 		output.Printf("\nFound %d exercise(s)\n", len(results))
 	}
 
+	printer.NextAfterList(steps)
 	return nil
 }
 
@@ -220,4 +226,22 @@ func matchesFilters(ex api.ExerciseTemplate, muscle, equipment string, custom bo
 	}
 
 	return true
+}
+
+// searchSteps returns the next commands after a search that printed count exercises. more
+// says that there can be others.
+func searchSteps(cmd *cobra.Command, query string, count int, more bool) []string {
+	same := []string{cmdutil.Quote(query)}
+	filters := cmdutil.Given(cmd, "muscle", "equipment", "custom")
+	switch {
+	case count > 0:
+		steps := []string{cmdutil.Step(cmd, "exercise get", []string{"<exercise-id>"})}
+		if more {
+			steps = append(steps, cmdutil.Step(cmd, "exercise search", same, append(filters, fmt.Sprintf("--limit %d", 2*searchLimit))...))
+		}
+		return steps
+	case len(filters) > 0:
+		return []string{cmdutil.Step(cmd, "exercise search", same)}
+	}
+	return []string{cmdutil.Step(cmd, "exercise search", []string{"<query>"}), "hevycli exercise create --help"}
 }

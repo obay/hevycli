@@ -78,6 +78,13 @@ type cliResult struct {
 	stderr   string
 }
 
+// errorText returns stderr without the next commands that an error ends with. TestNextSteps
+// has those.
+func (r cliResult) errorText() string {
+	text, _, _ := strings.Cut(r.stderr, "\nNext:\n")
+	return text
+}
+
 // newCLI returns a cli whose default config file holds testAPIKey and baseURL.
 func newCLI(t *testing.T, baseURL string) *cli {
 	t.Helper()

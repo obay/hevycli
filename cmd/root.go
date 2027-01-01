@@ -73,15 +73,20 @@ func Execute() {
 		err = cmdutil.InvalidInput(err)
 	}
 	if err != nil {
+		code := exitCode(err)
+		next := nextSteps(cmd, err, started)
 		// Format error based on output format
 		if formatter != nil {
-			output.PrintError(formatter, err)
+			output.PrintError(formatter, err, next...)
 		} else if format := requestedFormat(cmd, os.Args[1:]); format.Structured() {
-			output.PrintError(output.NewFormatter(output.Options{Format: format}), err)
+			output.PrintError(output.NewFormatter(output.Options{Format: format}), err, next...)
 		} else {
 			fmt.Fprintln(os.Stderr, "Error:", err)
+			if format != output.FormatPlain {
+				_, _ = fmt.Fprint(os.Stderr, output.NextSteps(next))
+			}
 		}
-		os.Exit(exitCode(err))
+		os.Exit(code)
 	}
 }
 

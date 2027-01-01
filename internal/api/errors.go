@@ -17,6 +17,11 @@ type APIError struct {
 	ErrorCode    string `json:"code"`
 	ErrorMessage string `json:"message"`
 	ErrorDetails string `json:"details,omitempty"`
+
+	// MayBeSaved says that Hevy may have saved the change all the same.
+	MayBeSaved bool `json:"-"`
+	// Refused says that Hevy answered with a 4xx that has no code of its own.
+	Refused bool `json:"-"`
 }
 
 // Error implements the error interface

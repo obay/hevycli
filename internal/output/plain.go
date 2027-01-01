@@ -36,7 +36,7 @@ func (f *PlainFormatter) Format(data interface{}) (string, error) {
 	return strings.Join(lines, "\n"), nil
 }
 
-// FormatError formats an error as plain text
-func (f *PlainFormatter) FormatError(err error) string {
+// FormatError formats an error as plain text, which has no help: its lines stay as they are
+func (f *PlainFormatter) FormatError(err error, _ ...string) string {
 	return fmt.Sprintf("error: %s", SanitizeLines(err.Error()))
 }

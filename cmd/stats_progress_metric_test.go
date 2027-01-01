@@ -27,7 +27,7 @@ func TestStatsProgressRejectsAnUnknownMetric(t *testing.T) {
 				assert.Empty(t, res.stdout)
 				assert.Empty(t, server.requestKeys(), "requests sent")
 				if format == "table" {
-					assert.Equal(t, "Error: "+want+"\n", res.stderr)
+					assert.Equal(t, "Error: "+want+"\n", res.errorText())
 					return
 				}
 				assertErrorCode(t, res, "INVALID_INPUT")

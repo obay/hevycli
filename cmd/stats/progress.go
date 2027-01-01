@@ -112,7 +112,9 @@ func runProgress(cmd *cobra.Command, args []string) error {
 	progressData := computeProgress(allWorkouts, exerciseName, progressMetric, startDate, now)
 
 	if len(progressData.DataPoints) == 0 {
-		return fmt.Errorf("no data found for exercise '%s'", exerciseName)
+		return cmdutil.WithNext(fmt.Errorf("no data found for exercise '%s'", exerciseName),
+			cmdutil.Step(cmd, "stats records", nil, "--limit 100"),
+			cmdutil.Step(cmd, "exercise search", []string{cmdutil.Quote(exerciseName)}))
 	}
 
 	if printer.Structured() {

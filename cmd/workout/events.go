@@ -115,16 +115,19 @@ func runEvents(cmd *cobra.Command, args []string) error {
 	}
 	filteredEvents := filterEventsByType(res.WorkoutEvents, eventsType)
 
+	steps := eventsSteps(cmd, filteredEvents, res, fetchAll)
+
 	// Output based on format
 	switch {
 	case printer.Structured():
-		return printer.Print(map[string]interface{}{
+		return printer.PrintWithNext(map[string]interface{}{
 			"events": filteredEvents,
 			"pagination": map[string]interface{}{
 				"page":       res.Page,
 				"page_count": res.PageCount,
 			},
-		})
+		}, steps)
+
 	case printer.Format == output.FormatPlain:
 		for _, event := range filteredEvents {
 			output.Printf("%s|%s|%s\n",
@@ -139,6 +142,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 			} else {
 				output.Println("No workout events found")
 			}
+			printer.NextAfterList(steps)
 			return nil
 		}
 
@@ -191,6 +195,7 @@ func runEvents(cmd *cobra.Command, args []string) error {
 		}
 	}
 
+	printer.NextAfterList(steps)
 	return nil
 }
 
@@ -323,4 +328,21 @@ func formatEventTime(e api.WorkoutEvent, layout string) string {
 		return ""
 	}
 	return t.Local().Format(layout)
+}
+
+// eventsSteps returns the next commands after these events. A deleted workout cannot be
+// read again.
+func eventsSteps(cmd *cobra.Command, events []api.WorkoutEvent, res *api.WorkoutEventsResponse, fetchedAll bool) []string {
+	first := cmdutil.Step(cmd, "workout list", nil)
+	for _, event := range events {
+		if event.Workout != nil {
+			first = cmdutil.Step(cmd, "workout get", []string{"<workout-id>"})
+			break
+		}
+	}
+	steps := []string{first}
+	if !fetchedAll {
+		steps = append(steps, cmdutil.NextPage(cmd, "workout events", res.Page, res.PageCount, cmdutil.Given(cmd, "type", "limit")...)...)
+	}
+	return steps
 }

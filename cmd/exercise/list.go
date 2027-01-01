@@ -87,9 +87,9 @@ func (o listOptions) validate() error {
 
 // fetchExercises fetches every template with all, every custom one with custom, otherwise
 // one page. The result is never nil, so it encodes as [] in JSON.
-func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplate, error) {
-	var exercises []api.ExerciseTemplate
-	var err error
+//
+// pageCount is the number of pages that one page is of, and otherwise 0.
+func fetchExercises(client *api.Client, opts listOptions) (exercises []api.ExerciseTemplate, pageCount int, err error) {
 	if opts.all || opts.custom {
 		exercises, err = cmdutil.FetchAllExercises(client)
 		if opts.custom {
@@ -100,15 +100,16 @@ func fetchExercises(client *api.Client, opts listOptions) ([]api.ExerciseTemplat
 		resp, err = client.GetExerciseTemplates(opts.page, opts.limit)
 		if resp != nil {
 			exercises = resp.ExerciseTemplates
+			pageCount = resp.PageCount
 		}
 	}
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	if exercises == nil {
 		exercises = []api.ExerciseTemplate{}
 	}
-	return exercises, nil
+	return exercises, pageCount, nil
 }
 
 func runList(cmd *cobra.Command, args []string) error {
@@ -124,17 +125,18 @@ func runList(cmd *cobra.Command, args []string) error {
 
 	printer := cmdutil.NewPrinter(cmd, cfg)
 
-	allExercises, err := fetchExercises(client, opts)
+	allExercises, pageCount, err := fetchExercises(client, opts)
 	if err != nil {
 		return fmt.Errorf("failed to fetch exercises: %w", err)
 	}
 
+	steps := listSteps(cmd, opts, len(allExercises), pageCount)
 	if printer.Structured() {
 		result := map[string]interface{}{
 			"exercise_templates": allExercises,
 			"count":              len(allExercises),
 		}
-		return printer.Print(result)
+		return printer.PrintWithNext(result, steps)
 	}
 
 	table := output.NewSimpleTable([]string{"ID", "Title", "Primary Muscle", "Equipment", "Custom"})
@@ -164,5 +166,17 @@ func runList(cmd *cobra.Command, args []string) error {
 		output.Printf("\nShowing %d exercise(s)\n", len(allExercises))
 	}
 
+	printer.NextAfterList(steps)
 	return nil
+}
+
+// listSteps returns the next commands after a list of count exercises. A search finds one
+// of several hundred sooner than the next page does.
+func listSteps(cmd *cobra.Command, opts listOptions, count, pageCount int) []string {
+	steps := []string{cmdutil.Step(cmd, "exercise search", []string{"<query>"})}
+	if count == 0 {
+		return steps
+	}
+	steps = append(steps, cmdutil.Step(cmd, "exercise get", []string{"<exercise-id>"}))
+	return append(steps, cmdutil.NextPage(cmd, "exercise list", opts.page, pageCount, cmdutil.Given(cmd, "limit")...)...)
 }

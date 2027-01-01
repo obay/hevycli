@@ -52,8 +52,9 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("failed to create folder: %w", err)
 	}
 
+	steps := []string{cmdutil.Step(cmd, "routine create", nil, fmt.Sprintf("--folder %d", folder.ID), "--file <routine.json>")}
 	if printer.Structured() {
-		return printer.PrintSaved("folder", strconv.Itoa(folder.ID), folder)
+		return printer.PrintSaved("folder", strconv.Itoa(folder.ID), folder, steps...)
 	}
 
 	output.Println("Folder created successfully!")
@@ -63,5 +64,6 @@ func runFolderCreate(cmd *cobra.Command, args []string) error {
 	printer.PrintTime("Created", folder.CreatedAt)
 	printer.PrintTime("Updated", folder.UpdatedAt)
 
+	printer.Next(steps)
 	return printer.Saved("folder", strconv.Itoa(folder.ID))
 }
