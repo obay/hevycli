@@ -290,6 +290,10 @@ func TestNextStepsAreQuoted(t *testing.T) {
 	res = c.start("exercise", "search", "-o", "json", "--", "-5")
 	assert.Equal(t, []string{"hevycli", "exercise", "search", "-o", "json", "--", "-5"}, shellWords(t, helpOf(t, res.stderr)[0]))
 
+	// zsh replaces an unquoted =ls with the path of ls.
+	res = c.start("exercise", "search", "=ls", "--muscle", "=ls", "--equipment", "a=b", "-o", "json")
+	assert.Equal(t, "hevycli exercise search '=ls' --equipment a=b --muscle '=ls' -o json", helpOf(t, res.stderr)[0])
+
 	res = c.start("exercise", "list", "--all=false", "-o", "json")
 	assert.Equal(t, "hevycli exercise list --all=false -o json", helpOf(t, res.stderr)[0])
 
