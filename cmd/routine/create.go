@@ -33,7 +33,8 @@ The JSON file should contain the routine data in the following format:
         "notes": "Stay controlled",
         "sets": [
           {"type": "warmup", "weight_kg": 60, "reps": 10},
-          {"type": "normal", "weight_kg": 100, "reps": 8}
+          {"type": "normal", "weight_kg": 100, "reps": 8},
+          {"type": "normal", "weight_kg": 90, "rep_range": {"start": 8, "end": 12}}
         ]
       }
     ]
