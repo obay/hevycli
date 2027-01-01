@@ -308,3 +308,12 @@ func TestNextStepAfterASavedRecordThatDoesNotFit(t *testing.T) {
 	assert.Equal(t, 1, res.exitCode)
 	assert.Contains(t, res.stdout, "\nhelp[1]: hevycli folder get 7 -o json\n")
 }
+
+// HEVYCLI_API_KEY wins over the config file, so config set would not change the key.
+func TestNextStepForAKeyFromTheEnvironment(t *testing.T) {
+	c := newCLI(t, newFakeAPI(t, respond(http.StatusUnauthorized, `{}`)).URL)
+	c.env = []string{"HEVYCLI_API_KEY=from-variable"}
+
+	assert.Equal(t, []string{"hevycli config show"}, nextLines(c.start("workout", "count").stderr))
+	assert.Equal(t, []string{"hevycli config set api-key <key>"}, nextLines(c.start("config", "set", "api-key", "new").stderr))
+}
