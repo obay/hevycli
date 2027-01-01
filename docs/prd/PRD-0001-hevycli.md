@@ -500,14 +500,16 @@ hevycli exercise list [flags]
   --limit int        Number of exercises to fetch
   --page int         Page number
   --all              Fetch all exercises
+  --custom           Fetch every custom exercise, and no others
 
 # Get single exercise template
 hevycli exercise get <exercise-id>
 
-# Search exercises
+# Search exercises: every word of the query, in any order
 hevycli exercise search <query> [flags]
   --muscle string    Filter by muscle group
   --equipment string Filter by equipment type
+  --custom           Only custom exercises
   --limit int        Maximum number of results (default: 20)
 
 # Create custom exercise from a JSON file or from flags
